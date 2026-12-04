@@ -3704,3 +3704,10 @@ division; the derivative is 1 w.r.t. x and the one w.r.t. y is held in
 dL.  Hessian-vector products, sphes, duthes and fullhes were wrong for
 c mod y, x mod c in some contexts, expression operands, and mod as a
 factor; heswork and hfg_fwd stopped with "bad *o" on mod.
+  solvers2/fg_read.c, fg_write.c:  x less y in fg_read:  the reader
+wrote the operation in a layout that eval1 does not read (a crash at
+the first evaluation); it now writes the result, the operands, then the
+two derivative-block pointers, as eval1 and fg_write read them.
+Gradients through less also counted the derivatives preceding it twice
+and lost those of defined variables shared by several functions.
+fg_write now steps over the pointers.

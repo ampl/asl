@@ -982,21 +982,20 @@ eread(EdRead *R, uint *deriv, uint atop)
 					free_a(S, ia);
 				if (!(ka = atop))
 					ka = new_a(S);
-				op = nextop(S, alignnum(6,8));
-				if (isodd(op,1)) {
-					op[0] = OPLESSalign;
-					op[1] = rv;
-					pdb = (derpblock**)&op[2];
-					op = (int*)&pdb[2];
-					}
-				else {
-					op[0] = nOPLESS1;
-					pdb = (derpblock**)&op[1];
-					op = (int*)&pdb[2];
-					*op++ = rv;
-					}
-				op[0] = i;
-				op[1] = j;
+				/* eval1.c and fg_write.c read nOPLESS1 as rv, i, j, */
+				/* then two derpblock pointers; OPLESSalign (skipped */
+				/* by Opalign) precedes it when they would be unaligned. */
+				op = nextop(S, alignnum(6,9));
+#ifdef X64_bit_pointers
+				if (!isodd(op,1))
+					*op++ = OPLESSalign;
+#endif
+				op[0] = nOPLESS1;
+				op[1] = rv;
+				op[2] = i;
+				op[3] = j;
+				pdb = (derpblock**)&op[4];
+				op = (int*)&pdb[2];
 				*deriv = ka;
 				if (ia)
 					new_derp(S, ia, ka, S->one);
@@ -1007,6 +1006,14 @@ eread(EdRead *R, uint *deriv, uint atop)
 					}
 				db = pdb[0] = (derpblock*)mem(sizeof(derpblock));
 				*db = S->curdb;
+				/* like pdb[1] below: a chain that ends here must */
+				/* reach the derps of the shared defined variables */
+				if (!db->nxt && !db->next)
+					note_firstdb(S, db);
+				/* the derps so far are reached through pdb[0] or */
+				/* pdb[1] (eval1 links one at w[rv+1]): start an */
+				/* empty block, as min/max and if do */
+				S->curdb.de = S->curdb.d0;
 				S->curdb.next = 0;
 				S->curdb.nxt = rv + 1;
 				db = pdb[1] = (derpblock*)mem(sizeof(derpblock));
@@ -1014,7 +1021,7 @@ eread(EdRead *R, uint *deriv, uint atop)
 				if (!dbsave.nxt && !dbsave.next)
 					note_firstdb(S, db);
 				wlast = rv + 2;
-				opnext = op + 2;
+				opnext = op;
 				return rv;
 				}
 			}

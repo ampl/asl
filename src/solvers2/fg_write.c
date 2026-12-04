@@ -384,11 +384,19 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 	  case nOPsignpow4:
 		op = OPsignpow;
 		goto bin;
-	  Opalign(OPLESSalign)
 	  case nOPLESS0:
-	  case nOPLESS1:
 		op = OPLESS;
 		goto bin;
+	  Opalign(OPLESSalign)
+	  case nOPLESS1:	/* rv, L, R, then two derpblock pointers */
+		e = Ealloc(S, sizeof(expr));
+		e->opno = OPLESS;
+		e->opcl = Binop;
+		e->L = w[o[2]];
+		e->R = w[o[3]];
+		w[o[1]] = e;
+		o = (int*)((derpblock**)(o + 4) + 2);
+		goto top;
 	  Opalign(OPMINLIST1align)
 	  case nOPMINLIST0:
 	  case nOPMINLIST1:
