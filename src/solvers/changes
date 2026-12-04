@@ -3693,3 +3693,8 @@ nerror) did not test ASL_redo_x: after an evaluation error in the
 shared defined variables at x (e.g., in objval or hvinite), they
 computed with the values that the failed evaluation left and reported
 no error.  Now they evaluate at x again and report the error again.
+  solvers2/opnos.hd, pfghread.c, pshvprod.c:  atan2 with one constant
+operand:  pfgh_read stopped with "awalk: unexpected optype[78] = 0";
+since the renumbering of 20260107, opnos.hd gave the operations the
+numbers 77 and 78, unused entries of op_type.hd (now 91 and 92).
+heswork and hfg_fwd now step over the operation's 5 ints.

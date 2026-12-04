@@ -6613,8 +6613,6 @@ alignarg(more_CPOW1:)
 		case OP_asin1:
 		case OP_asinh1:
 		case OP_atan1:
-		case OP_atan201:
-		case OP_atan210:
 		case OP_atanh1:
 		case OP_cos1:
 		case OP_cosh1:
@@ -6634,6 +6632,10 @@ alignarg(more_CPOW1:)
 
 		case nOPPOW1i:
 		case nOPsignpow1i:
+		/* atan2 with one constant operand: unary work, but 5 ints */
+		/* (result, variable operand, constant), as eval2.c reads it */
+		case OP_atan201:
+		case OP_atan210:
 			n += 6;
 			o += 5;
 			break;

@@ -962,6 +962,7 @@ hfg_fwd(Ops *O, real *w)
 		case nOPPOW01:
 		case nOPsignpow01:
 		case OP_atan201:
+		case OP_atan210:
 /*		case Hv_binaryLR:*/
 		case n_OPPOW2:
 		case n_OPsignpow2:
