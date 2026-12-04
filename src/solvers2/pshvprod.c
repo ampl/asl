@@ -550,6 +550,7 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			break;
 
 		case nOPLESS01:
+		alignarg(case OPLESS01align:)
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
 			R->adO += r->adO * r->dL;
@@ -599,6 +600,7 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			break;
 
 		case nOPLESS2:
+		alignarg(case OPLESS2align:)
 			r = (Eresult*)(w + o[2]);	/* r->dR holds a derpblock* */
 			L = (Eresult*)(w + o[3]);	/* nOPLESS2 uses r->dL2 instead of r->dR */
 			R = (Eresult*)(w + o[4]);
@@ -614,6 +616,7 @@ hv_back(int *o, real *w, real aO0, real adO0)
 		case nOPREM01:
 		case nOPREM10:
 		case nOPLESS10:
+		alignarg(case OPLESS10align:)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->adO += r->adO * r->dL;
@@ -958,7 +961,6 @@ hfg_fwd(Ops *O, real *w)
 		case OPDIV01:
 		case nOPPOW01:
 		case nOPsignpow01:
-		case nOPLESS01:
 		case OP_atan201:
 /*		case Hv_binaryLR:*/
 		case n_OPPOW2:
@@ -966,7 +968,6 @@ hfg_fwd(Ops *O, real *w)
 		case OP_atan22:
 		case OPDIV2:
 		case nOPREM2:
-		case nOPLESS2:
 /*		case Hv_timesLR:*/
 		case OPMULT2:
 /*		case Hv_plusR:	*/
@@ -990,9 +991,25 @@ hfg_fwd(Ops *O, real *w)
 			o = (int*)&rp[1];
 			break;
 
+		/* less: 5 ints (6 when aligned) followed by two derpblock */
+		/* pointers, as the reader builds it and hv_fwd skips it */
+#ifdef X64_bit_pointers
+		case OPLESS01align:
+		case OPLESS10align:
+		case OPLESS2align:
+			r = (Eresult*)&w[o[2]];
+			o += 6 + 2*sizeof(derpblock*)/sizeof(int);
+			break;
+#endif
+		case nOPLESS01:
+		case nOPLESS10:
+		case nOPLESS2:
+			r = (Eresult*)&w[o[2]];
+			o += 5 + 2*sizeof(derpblock*)/sizeof(int);
+			break;
+
 /*		case Hv_unary:	*/
 		case n_OPABS1:
-		case nOPLESS10:
 		case OP_acos1:
 		case OP_acosh1:
 		case OP_asin1:
@@ -1169,6 +1186,7 @@ hfg_back(Ops *O, real *w)
 		case nOPPOW01:
 		case nOPsignpow01:
 		case nOPLESS01:
+		alignarg(case OPLESS01align:)
 		case OP_atan201:
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
@@ -1197,6 +1215,7 @@ hfg_back(Ops *O, real *w)
 			break;
 
 		case nOPLESS2:
+		alignarg(case OPLESS2align:)
 			r = (Eresult*)(w + o[2]);	/* r->dR holds a derpblock* */
 			L = (Eresult*)(w + o[3]);	/* nOPLESS2 uses r->dL2 instead of r->dR */
 			R = (Eresult*)(w + o[4]);
@@ -1209,6 +1228,7 @@ hfg_back(Ops *O, real *w)
 		case n_OPABS1:
 		case nOPREM10:
 		case nOPLESS10:
+		alignarg(case OPLESS10align:)
 		case nOPCPOW1:
 		alignarg(case OPCPOW1align:)
 		case nOPPOW10:

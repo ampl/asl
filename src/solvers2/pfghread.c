@@ -3702,10 +3702,8 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			ka = new_a(S);
 		*deriv = ka;
 		op = nextopp(S, 6 + 2*sizeof(derpblock*)/sizeof(int));
-		if (needalign(op,5)) {
+		if (needalign(op,5))
 			pdb = (derpblock**)&op[6];
-			k = OPLESS01align - 1;
-			}
 		else {
 			pdb = (derpblock**)&op[5];
 			opnext = (int*)&pdb[2];
@@ -3724,6 +3722,11 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			}
 		else
 			k += 2;
+		if (pdb == (derpblock**)&op[6])
+			/* aligned form of the same operation: nOPLESS10 (variable */
+			/* left operand) is OPLESS10align, not OPLESS01align */
+			k = k == nOPLESS10 ? OPLESS10align
+			  : k == nOPLESS01 ? OPLESS01align : OPLESS2align;
 		op[0] = k;
 		op[2] = rv;
 		op[3] = i;
@@ -6585,10 +6588,21 @@ alignarg(more_CPOW1:)
 			o += 5 + 2*sizeof(derpblock*)/sizeof(int);
 			break;
 
+		/* both operands variable: binaryLR work, as OPDIV2 below */
+		case nOPLESS2:
+			n += 14;
+			o += 5 + 2*sizeof(derpblock*)/sizeof(int);
+			break;
+
 #ifdef X64_bit_pointers
 		case OPLESS01align:
 		case OPLESS10align:
 			n += 6;
+			o += 6 + 2*sizeof(derpblock*)/sizeof(int);
+			break;
+
+		case OPLESS2align:
+			n += 14;
 			o += 6 + 2*sizeof(derpblock*)/sizeof(int);
 			break;
 #endif

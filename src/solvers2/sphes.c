@@ -472,6 +472,7 @@ hv_back1(int *o, real *w, int *oend)
 /*		case Hv_binaryR: */
 		case OPDIV01:
 		case nOPLESS01:
+		alignarg(case OPLESS01align:)
 		case nOPPOW01:
 		case nOPsignpow01:
 		case nOPREM01:
@@ -515,6 +516,7 @@ hv_back1(int *o, real *w, int *oend)
 
 		case nOPREM2:
 		case nOPLESS2:
+		alignarg(case OPLESS2align:)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
@@ -529,6 +531,7 @@ hv_back1(int *o, real *w, int *oend)
 		case n_OPABS1:
 		case nOPREM10:
 		case nOPLESS10:
+		alignarg(case OPLESS10align:)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->adO += r->adO;

@@ -3677,3 +3677,12 @@ next evaluation at x reported no error.
 functions at x first if necessary, as hvinit does and as hvinite does
 in solvers; after xknown(x), hvinite followed by hvcomp used the
 Hessian of an earlier x or faulted.
+
+20261210
+  solvers2/pfghread.c, pshvprod.c, sphes.c:  x less y in pfgh_read:
+the reader numbered the aligned forms of the operation the wrong way
+round (x less c became OPLESS01align), the backward Hessian passes had
+no cases for the aligned forms, and heswork and hfg_fwd (Hessians of
+defined variables used nonlinearly in several places) stepped over the
+operation with a wrong length or not at all.  Gradients, Hessian-vector
+products and sphes were wrong, or the program stopped with "bad *o".
