@@ -2784,8 +2784,16 @@ ewalk(Static *S, expr *e, int deriv)
 		case 2:	/* binary */
 			e->dL = 1.;
 			e->dR = dvalue[k];	/* for PLUS, MINUS, REM */
-			if (dvalue[k] == 11)
-				return;
+			if (dvalue[k] == 11) {
+				/* round, trunc, precision, div: piecewise constant, */
+				/* derivatives 0 as for FLOOR and CEIL; the operands */
+				/* are walked as usual, so that they get their */
+				/* evaluation routines (set at the end of ewalk) */
+				e->dL = e->dR = 0.;
+#ifdef PSHVREAD
+				e->dL2 = 0.;
+#endif
+				}
 			ewalk(S, e->L.e, deriv);
 			ewalk(S, e->R.e, deriv);
 			if (deriv)

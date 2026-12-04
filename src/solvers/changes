@@ -3711,3 +3711,9 @@ two derivative-block pointers, as eval1 and fg_write read them.
 Gradients through less also counted the derivatives preceding it twice
 and lost those of defined variables shared by several functions.
 fg_write now steps over the pointers.
+  fgh_read.c, pfg_read.c:  round, trunc, precision and div:  pfgh_read
+left the operation number where the evaluation routine belongs (a crash
+at the first evaluation); fgh_read gave wrong derivatives (an unset
+index; in a typical build an extra derivative w.r.t. the first
+variable).  As for floor and ceil, their derivatives are now 0 and
+their operands are read as usual.
