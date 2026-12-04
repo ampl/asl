@@ -6578,6 +6578,7 @@ alignarg(more_CPOW1:)
 		case nOPsignpow01:
 		case nOPsignpow10:
 		case nOPREM10:
+		case nOPREM01:
 			n += 6;
 			o += 5;
 			break;
@@ -6651,6 +6652,7 @@ alignarg(more_CPOW1:)
 		case n_OPPOW2:
 		case n_OPsignpow2:
 		case OP_atan22:
+		case nOPREM2:
 			n += 14;
 			o += 5;
 			break;

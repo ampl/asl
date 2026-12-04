@@ -166,11 +166,20 @@ alignarg(more_OPLESS01:)
 		case n_OPsignpow2:
 		case OP_atan22:
 		case OPDIV2:
-		case nOPREM2:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			r->dO = L->dO*r->dL + R->dO*r->dR;
+			o += 5;
+			break;
+
+		/* x mod y: the derivative is 1 w.r.t. x and r->dL w.r.t. y */
+		/* (eval2.c stores d/dy in dL; the reader's derps use 1 and dL) */
+		case nOPREM2:
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			R = (Eresult*)(w + o[4]);
+			r->dO = L->dO + R->dO*r->dL;
 			o += 5;
 			break;
 
@@ -549,8 +558,10 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			R->aO += r->aO * r->dL  +  r->adO * R->dO * r->dL2;
 			break;
 
+		/* piecewise linear in the variable right operand (o[4]) */
 		case nOPLESS01:
 		alignarg(case OPLESS01align:)
+		case nOPREM01:
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
 			R->adO += r->adO * r->dL;
@@ -588,15 +599,15 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			R->aO  += r->aO*r->dR + t1*r->dLR + t2*r->dL2;
 			break;
 
-		case nOPREM2:
+		case nOPREM2:	/* d/dx = 1, d/dy = r->dL; see hv_fwd */
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			adO = r->adO;
-			L->aO  += r->aO*r->dL;
-			R->aO  += r->aO*r->dR;
-			L->adO += adO * r->dL;
-			R->adO += adO * r->dR;
+			L->aO  += r->aO;
+			R->aO  += r->aO*r->dL;
+			L->adO += adO;
+			R->adO += adO * r->dL;
 			break;
 
 		case nOPLESS2:
@@ -613,8 +624,6 @@ hv_back(int *o, real *w, real aO0, real adO0)
 
 /*		case Hv_unary: */
 		case n_OPABS1:
-		case nOPREM01:
-		case nOPREM10:
 		case nOPLESS10:
 		alignarg(case OPLESS10align:)
 			r = (Eresult*)(w + o[2]);
@@ -757,6 +766,7 @@ hv_back(int *o, real *w, real aO0, real adO0)
 /*		case Hv_plusL: */
 		case OPPLUS10:
 		case OPMINUS10:
+		case nOPREM10:	/* x mod c: derivative 1 w.r.t. x, as in hv_fwd */
 			L = (Eresult*)(w + o[3]);
  plus_end:
 			r = (Eresult*)(w + o[2]);
@@ -961,6 +971,7 @@ hfg_fwd(Ops *O, real *w)
 		case OPDIV01:
 		case nOPPOW01:
 		case nOPsignpow01:
+		case nOPREM01:
 		case OP_atan201:
 		case OP_atan210:
 /*		case Hv_binaryLR:*/
@@ -969,6 +980,8 @@ hfg_fwd(Ops *O, real *w)
 		case OP_atan22:
 		case OPDIV2:
 		case nOPREM2:
+/*		case Hv_plusL (x mod constant), as in hv_fwd: */
+		case nOPREM10:
 /*		case Hv_timesLR:*/
 		case OPMULT2:
 /*		case Hv_plusR:	*/
@@ -1188,6 +1201,7 @@ hfg_back(Ops *O, real *w)
 		case nOPsignpow01:
 		case nOPLESS01:
 		alignarg(case OPLESS01align:)
+		case nOPREM01:
 		case OP_atan201:
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
@@ -1207,12 +1221,19 @@ hfg_back(Ops *O, real *w)
 		case OP_atan22:
 /*		case Hv_timesLR: */
 		case OPDIV2:
-		case nOPREM2:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			L->aO  += r->aO*r->dL;
 			R->aO  += r->aO*r->dR;
+			break;
+
+		case nOPREM2:	/* d/dx = 1, d/dy = r->dL; see hv_fwd */
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			R = (Eresult*)(w + o[4]);
+			L->aO  += r->aO;
+			R->aO  += r->aO*r->dL;
 			break;
 
 		case nOPLESS2:
@@ -1227,7 +1248,6 @@ hfg_back(Ops *O, real *w)
 /*		case Hv_unary: */
 /*		case Hv_timesL: */
 		case n_OPABS1:
-		case nOPREM10:
 		case nOPLESS10:
 		alignarg(case OPLESS10align:)
 		case nOPCPOW1:
@@ -1357,6 +1377,7 @@ hfg_back(Ops *O, real *w)
 /*		case Hv_plusL: */
 		case OPPLUS10:
 		case OPMINUS10:
+		case nOPREM10:	/* x mod c: derivative 1 w.r.t. x */
 			L = (Eresult*)(w + o[3]);
  plus_end:
 			r = (Eresult*)(w + o[2]);

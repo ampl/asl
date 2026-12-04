@@ -3698,3 +3698,9 @@ operand:  pfgh_read stopped with "awalk: unexpected optype[78] = 0";
 since the renumbering of 20260107, opnos.hd gave the operations the
 numbers 77 and 78, unused entries of op_type.hd (now 91 and 92).
 heswork and hfg_fwd now step over the operation's 5 ints.
+  solvers2/pfghread.c, pshvprod.c:  x mod y in pfgh_read:  the
+Hessian passes treated the partial derivatives of mod as those of a
+division; the derivative is 1 w.r.t. x and the one w.r.t. y is held in
+dL.  Hessian-vector products, sphes, duthes and fullhes were wrong for
+c mod y, x mod c in some contexts, expression operands, and mod as a
+factor; heswork and hfg_fwd stopped with "bad *o" on mod.
