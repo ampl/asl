@@ -3655,3 +3655,11 @@ of x^p and of a constant base 0 at the singular points have consistent
 signs in both libraries.
   misc.c, mqpcheckv.c, solvers2/fg_read.c, pfghread.c:  no pointer
 arithmetic on a null pointer (reported by UBSan).
+
+20261208
+  solvers2/pshvprod.c:  new static function hv_elem for the code that
+hvcomp, hvcompd and hvcomps repeated for each element of a function
+(as hv_elem in solvers/pshvprod.c).  pshv_prod_ASL now also checks, as
+the others did, that an element without derivative code that returns
+a single value returns that of a cell, not a constant.  Behavior should
+not otherwise change.

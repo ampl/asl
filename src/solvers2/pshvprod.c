@@ -845,6 +845,26 @@ hv_back(int *o, real *w, real aO0, real adO0)
 	}
 
  static void
+hv_elem(psb_elem *b, real *w, real t)
+	/* Seed the backward pass of element b with weight t.  An element */
+	/* that is a single cell (perhaps a defined variable that other */
+	/* functions or elements use too) accumulates.  Any other element */
+	/* without derivative code does not depend on the variables (e.g. */
+	/* max(0.5, floor(x)), count()) and contributes nothing; its ops */
+	/* do not start with a cell index.  OPRET with a negative cell */
+	/* returns a constant. */
+{
+	int *e;
+
+	if ((e = b->o.f)) {
+		hv_fwd(e, w);
+		hv_back(b->o.b, w, 0., t);
+		}
+	else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
+		((Varval*)&w[e[1]])->adO += t;
+	}
+
+ static void
 hv_fwd0f(EvalWorkspace *ew, cexp *c, Varval *v, int usefun);
 
  static void
@@ -1639,27 +1659,13 @@ hvp0comp(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, c
 		if (cscale)
 			t2 *= cscale[i];
 		f = f0 + i;
-		for(b = f->pi.b, be = f->pi.be; b < be; b++) {
-			if ((e = b->o.f)) {
-				hv_fwd(e, W);
-				hv_back(b->o.b, W, 0., t2);
-				}
-			else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-				((Varval*)&W[e[1]])->adO += t2; /* a defined variable */
-			/* Otherwise no derivative code: no contribution */
-			}
+		for(b = f->pi.b, be = f->pi.be; b < be; b++)
+			hv_elem(b, W, t2);
 		for(g = f->g, ge = f->ge; g < ge; g++) {
 			gm = g->gm;
 			g1 = W[gm+1];
-			for(b = g->pi.b, be = g->pi.be; b < be; b++) {
-				if ((e = b->o.f)) {
-					hv_fwd(e, W);
-					hv_back(b->o.b, W, 0., t2*g1);
-					}
-				else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-					((Varval*)&W[e[1]])->adO += t2*g1; /* a defined variable */
-				/* Otherwise no derivative code: no contribution */
-				}
+			for(b = g->pi.b, be = g->pi.be; b < be; b++)
+				hv_elem(b, W, t2*g1);
 			if ((g2 = W[gm+2])) {
 				oc = W + gm + 3;
 				ov = g->ov;
@@ -1678,27 +1684,13 @@ hvp0comp(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, c
 	for(; no < noe; no++) {
 	    if ((t2 = *ow++)) {
 		f = asl->P.ops + no;
-		for(b = f->pi.b, be = f->pi.be; b < be; b++) {
-			if ((e = b->o.f)) {
-				hv_fwd(e, W);
-				hv_back(b->o.b, W, 0., t2);
-				}
-			else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-				((Varval*)&W[e[1]])->adO += t2; /* a defined variable */
-			/* Otherwise no derivative code: no contribution */
-			}
+		for(b = f->pi.b, be = f->pi.be; b < be; b++)
+			hv_elem(b, W, t2);
 		for(g = f->g, ge = f->ge; g < ge; g++) {
 			gm = g->gm;
 			g1 = W[gm+1];
-			for(b = g->pi.b, be = g->pi.be; b < be; b++) {
-				if ((e = b->o.f)) {
-					hv_fwd(e, W);
-					hv_back(b->o.b, W, 0., t2*g1);
-					}
-				else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-					((Varval*)&W[e[1]])->adO += t2*g1; /* a defined variable */
-				/* Otherwise no derivative code: no contribution */
-				}
+			for(b = g->pi.b, be = g->pi.be; b < be; b++)
+				hv_elem(b, W, t2*g1);
 			if ((g2 = W[gm+2])) {
 				t = 0.;
 				oc = W + gm + 3;
@@ -2667,18 +2659,7 @@ pshv_prod_ASL(EvalWorkspace *ew, range *r, int nobj, const real *ow, const real 
 			if (asl->P.pshv_g1)
 				t *= w[g->gm+1];
 			}
-		if ((e = b->o.f)) {
-			hv_fwd(e, w);
-			hv_back(b->o.b, w, 0., t);
-			}
-		else if (*(e = b->o.e) == OPRET) {	/* a single cell */
-			v = (Varval*)&w[e[1]];
-			v->adO += t;
-			}
-		/* Otherwise the element has no derivative code: it does not */
-		/* depend on the variables (e.g. max(0.5, floor(x)), count()) */
-		/* and contributes nothing.  Its ops do not start with a */
-		/* cell index (o.e[2] can be part of a pointer). */
+		hv_elem(b, w, t);
 		}
 	while(cei > cei0) {
 		i = *--cei;
@@ -2985,27 +2966,13 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 			hv_fwd0f(ew, c + j, vp + j, 0);
 			}
 		}
-	for(b = f->pi.b, be = f->pi.be; b < be; b++) {
-		if ((e = b->o.f)) {
-			hv_fwd(e, w);
-			hv_back(b->o.b, w, 0., t2);
-			}
-		else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-			((Varval*)&w[e[1]])->adO += t2; /* a defined variable */
-		/* Otherwise no derivative code: no contribution */
-		}
+	for(b = f->pi.b, be = f->pi.be; b < be; b++)
+		hv_elem(b, w, t2);
 	for(g = f->g, ge = f->ge; g < ge; g++) {
 		gm = g->gm;
 		g1 = w[gm + 1];
-		for(b = g->pi.b, be = g->pi.be; b < be; b++) {
-			if ((e = b->o.f)) {
-				hv_fwd(e, w);
-				hv_back(b->o.b, w, 0., t2*g1);
-				}
-			else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-				((Varval*)&w[e[1]])->adO += t2*g1; /* a defined variable */
-			/* Otherwise no derivative code: no contribution */
-			}
+		for(b = g->pi.b, be = g->pi.be; b < be; b++)
+			hv_elem(b, w, t2*g1);
 		if ((g2 = w[gm+2]) && (nov = g->nov) > 0) {
 			ov = g->ov;
 			oc = w + gm + 3;
@@ -3260,27 +3227,13 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 			hv_fwd0f(ew, c + j, vp + j, 0);
 			}
 		}
-	for(b = f->pi.b, be = f->pi.be; b < be; b++) {
-		if ((e = b->o.f)) {
-			hv_fwd(e, w);
-			hv_back(b->o.b, w, 0., t2);
-			}
-		else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-			((Varval*)&w[e[1]])->adO += t2; /* a defined variable */
-		/* Otherwise no derivative code: no contribution */
-		}
+	for(b = f->pi.b, be = f->pi.be; b < be; b++)
+		hv_elem(b, w, t2);
 	for(g = f->g, ge = f->ge; g < ge; g++) {
 		gm = g->gm;
 		g1 = w[gm + 1];
-		for(b = g->pi.b, be = g->pi.be; b < be; b++) {
-			if ((e = b->o.f)) {
-				hv_fwd(e, w);
-				hv_back(b->o.b, w, 0., t2*g1);
-				}
-			else if ((e = b->o.e) && *e == OPRET && e[1] >= 0)
-				((Varval*)&w[e[1]])->adO += t2*g1; /* a defined variable */
-			/* Otherwise no derivative code: no contribution */
-			}
+		for(b = g->pi.b, be = g->pi.be; b < be; b++)
+			hv_elem(b, w, t2*g1);
 		if ((g2 = w[gm+2]) && (nov = g->nov) > 0) {
 			ov = g->ov;
 			oc = w + gm + 3;
