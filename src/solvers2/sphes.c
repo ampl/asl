@@ -2175,8 +2175,8 @@ sphes_ew_ASL(EvalWorkspace *ew, SputInfo **pspi, real *H, int nobj, const real *
 		no = nobj;
 		noe = no + 1;
 		owi = ow ? ow + no : &edag_one_ASL;
-		/* ow stays: pshv_prod applies ow[nobj] (0: no objective), */
-		/* as in duthes and fullhes */
+		/* ow is kept: pshv_prod applies ow[nobj] (0: no */
+		/* objective), as in duthes and fullhes */
 		}
 	else {
 		nobj = -1;

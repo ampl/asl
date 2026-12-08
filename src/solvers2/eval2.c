@@ -484,8 +484,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
  badpowder:
 				introuble2("pow'",L,R,2);
 				/* a derivative error is deferred (it returns): the */
-				/* result is stored and o advanced, go on (a break */
-				/* ended the whole evaluation with this term's value) */
+				/* result is stored and o advanced, so go on */
 				goto top;
 				}
 			if (R > 1.) {

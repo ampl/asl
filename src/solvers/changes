@@ -3540,6 +3540,43 @@ A larger temporary block is now used when the scratch area is too small.
 of abs twice, so two later cells could coincide and gradients could be
 wrong, e.g. for "minimize o: (x/(2 + x^2) - 0.8) - d;" with
 d = abs(1.64 - x).
+  duthes.c, fullhes.c, obj_adj.c, pshvprod.c, sphes.c, xp2known.c
+(solvers and solvers2):  the Hessian routines with an nerror argument
+(sphese, fullhese, duthese, hvcompe, hvcompde, hvcompse, hvinite and
+the objective-adjusting variants) stored *nerror without checking for
+nerror == 0.  With nerror == 0 they now act as the routines without
+nerror.
+  solvers2/pshvprod.c:  fix Hessian-vector products with defined
+variables.  A function whose body is a single defined variable now
+adds its weight; the backward pass of a split defined variable comes
+before those of its segments; hvcomp (also with ihd_limit = 0) no
+longer visits the defined variables of functions with weight 0, which
+need not have been evaluated at x; hvcompd and hvcomps evaluate the
+function at x if necessary, visit only the defined variables the
+function uses, and do not use Hessian funnels; hvcomps used P.dvsp0
+for P.ndvsp (crash).  pshv_prod_ASL checks the weights only for ranges
+with defined variables.
+  solvers2/eval2.c:  set ASL_need_funnel again when shared or
+single-function defined variables are computed, so hvcomp after a
+product for some of the functions does not use stale Hessian funnels.
+  solvers2/sphes.c:  sphes now does its own setup (no sphsetup, or a
+new workspace, such as one per thread) before evaluating, as the setup
+uses cells that evaluations fill; with an if expression, the first
+sparse Hessian was wrong.  sphsetup marks x as new, so the next sphes
+or hvcomp evaluates again, and sphsetup called after an evaluation
+error at the current x no longer ends the run.
+  solvers2/fg_read.c, solvers2/pfghread.c:  fix derivatives of min and
+max (operand links; the derivatives computed before a min or max whose
+operands have none, needed in pfgh_read when its block of derivatives
+overflows inside the operands and defensive in fg_read), of if (result
+cells; crash), of a defined variable shared by the objective and a
+constraint before a later min or max, and of funnels of kind 2 with a
+linear argument.
+  solvers2/degree.c:  degree_ASL took an element without derivative
+code that depends on variables, such as min(1, floor(z)), for a
+constant, so it called x*y + min(1, floor(z)) quadratic, which
+mqpcheckv rejected.  Such an element now makes the function general
+nonlinear.
 
 20261123
   solvers2/asl.h:  with 64-bit MinGW-w64 GCC, setjmp is now
@@ -3566,6 +3603,30 @@ direction was set, and used Hessian funnels that could be stale for a
 function evaluated since; the same two defects as above also applied.
 They now visit only the defined variables of the function, in
 evaluation order, and use no funnels.
+  pfg_read.c and solvers2/pfghread.c:  pfgh_read cut chains of its
+hash table of linear arguments.  After a rehash, a new linear argument
+can head a chain; clearing its link dropped the rest of the chain, and
+a later equal linear argument became a duplicate (e.g., twice in one
+range).  In solvers2 the Hessian kept by hvcomp then counted that
+column twice; in solvers, gradients and Hessian-vector products were
+wrong.
+  pfg_read.c:  for a term of a split defined variable whose body is a
+bare variable, pfgh_read took the cell from varp[k-Ncom], an expr_v
+without a0, so comsubs remapped an unrelated cell, and a defined
+variable used in another split one lost derivatives (e.g., the
+objective gradient for "minimize o: d3 + d2;" with d1 = x1*x2,
+d2 = x3^2 + d1, d3 = d2^2 + d1).
+  misc.c, fg_read.c, fgh_read.c, pfg_read.c, solvers2/misc.c,
+solvers2/fg_read.c, solvers2/pfghread.c:  the readers check the
+variables in the linear parts of defined variables (new linvarno_ASL).
+AMPL (20261117 and earlier) can count as linear a variable that enters
+only through the linear part of a defined variable used nonlinearly;
+evaluations then used 0 for it.  x0len now covers such a variable, and
+new nlvhes_ASL lets sphes and the solvers2 workspaces cover it too.
+When the variable appears nowhere else, AMPL may drop it from the
+problem and keep its internal index in the V segment; the readers then
+read and wrote out of bounds.  Such files are now rejected
+(ASL_readerr_corrupt).
 
 20261125
   Hessian evaluation errors (both libraries):  an undefined second

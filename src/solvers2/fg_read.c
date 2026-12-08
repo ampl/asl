@@ -1206,10 +1206,9 @@ eread(EdRead *R, uint *deriv, uint atop)
 			if (!db) {
 				/* No operand has derivatives (so none created derps): */
 				/* continue the block of the derps that precede this */
-				/* min/max, which S->curdb.de = dbsave.d0 above left out. */
-				/* Defensive: no known model differs without it (the */
-				/* chaining of db2 above gives the same chain here; */
-				/* cf. pfghread.c, where it is needed). */
+				/* min/max, which S->curdb.de = dbsave.d0 above left out */
+				/* (the chaining of db2 above gives the same chain; */
+				/* cf. pfghread.c, where the chaining can leave none). */
 				S->curdb = dbsave;
 				}
 			if (db) {

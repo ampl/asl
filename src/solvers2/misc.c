@@ -559,10 +559,8 @@ badread(EdRead *R)
 /* Check the variable of a linear term in a defined variable's V segment:
    an index outside the variables and defined variables that the header
    declares (in the file's numbering) would be used to address the
-   evaluation arrays.  AMPL has written such files (a variable that enters
-   only through the linear part of a defined variable was dropped from the
-   problem, and its internal index kept).  Call it before the evaluation
-   workspaces and Lastx are allocated: it may enlarge x0len.  Returns i. */
+   evaluation arrays.  Call it before the evaluation workspaces and Lastx
+   are allocated: it may enlarge x0len.  Returns i. */
 
  int
 linvarno_ASL(EdRead *R, int i)
@@ -577,9 +575,8 @@ linvarno_ASL(EdRead *R, int i)
 			"variable %d, not one of the %d variables and defined variables\n",
 			R->Line, filename, i, n);
 	/* The values of the first x0len/sizeof(real) variables (the nonlinear */
-	/* ones, by the header) are copied for evaluations.  AMPL has counted */
-	/* a variable as linear that enters a defined variable used nonlinearly */
-	/* only through its linear part: copy that variable's value too. */
+	/* ones, by the header) are copied for evaluations: copy also that */
+	/* of a variable beyond them in a defined variable's linear part. */
 	if (i < asl->i.n_var0 && x0len < (i + 1)*sizeof(real))
 		x0len = (i + 1)*sizeof(real);
 	return i;

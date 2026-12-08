@@ -1289,9 +1289,6 @@ afree(Static *S, ograd *og, expr **ep)
 		asl->P.lalist = la;
 		/* No la->hnext = 0 here: lahash has linked la into the */
 		/* hash table, and after a rehash it can head a chain. */
-		/* Clearing hnext dropped the rest of the chain, and a */
-		/* later linear argument equal to a dropped one became a */
-		/* duplicate. */
 		}
 	else {
 		/* !!? Eventually create or adjust la1->v to save cycles. */
@@ -2169,8 +2166,7 @@ termwalk(Static *S, expr **ep, PSfind *p)
 	/* Scratch for the range, followed by the ncp+1 ints of cp0 and at */
 	/* most nv0x+1 ints of ui.  rnz has room for them before zc1 only */
 	/* when ncp is small; the segments of split defined variables are */
-	/* not counted in its size.  Writing into zc1, which must stay */
-	/* zero, dropped variables from getgroup()'s g->ov. */
+	/* not counted in its size.  zc1 must stay zero (getgroup()). */
 	ncp = nzc - k;
 	r = r0 = (range *)rnz;
 	kr = -1;
@@ -3664,11 +3660,8 @@ cexp_walk(Static *S, int k)
 		ce->z.i = la0;
 	else {
 		/* The cell of the expression itself.  A term k >= Ncom of a */
-		/* split defined variable has its expr_vx in varp[k] (ce_split). */
-		/* varp[k-Ncom] was &var_ex[k-Ncom], an expr_v without a0: comsubs */
-		/* then remapped an unrelated cell, and a defined variable used */
-		/* in another split one (d2 = x3^2 + d1, d3 = d2^2 + d1, both */
-		/* used linearly) lost derivatives. */
+		/* split defined variable has its expr_vx in varp[k] (ce_split); */
+		/* varp[k-Ncom] is an expr_v without a0. */
 		ce->z.i = k < Ncom ? ka : ((expr_vx*)varp[k])->a0;
 		na = 1;
 		}

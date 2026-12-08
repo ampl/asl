@@ -1586,10 +1586,6 @@ afree(Static *S, ograd *og, expr **ep)
 		asl->P.lalist = la;
 		/* No la->hnext = 0 here: lahash has linked la into the */
 		/* hash table, and after a rehash it can head a chain. */
-		/* Clearing hnext dropped the rest of the chain, and a */
-		/* later linear argument equal to a dropped one became a */
-		/* duplicate (e.g. twice in one range: wrong stored */
-		/* Hessian in hvcomp). */
 		}
 	else {
 		/* !!? Eventually create or adjust la1->v to save cycles. */
@@ -2520,8 +2516,7 @@ termwalk(Static *S, expr **ep, PSfind *p)
 	/* Scratch for the range, followed by the ncp+1 ints of cp0 and at */
 	/* most nv0x+1 ints of ui.  S->_rnz has room for them before zc1 */
 	/* only when ncp is small; the segments of split defined variables */
-	/* are not counted in its size.  Writing into zc1, which must stay */
-	/* zero, dropped variables from getgroup()'s g->ov. */
+	/* are not counted in its size.  zc1 must stay zero (getgroup()). */
 	ncp = nzc - k;
 	r = r0 = (range *)S->_rnz;
 	kr = -1;
