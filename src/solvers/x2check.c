@@ -29,7 +29,8 @@ x2_check_ASL(ASL_fgh *asl, const real *X)
 		x0kind = 0;
 		return 0;
 		}
-	if (x0kind == ASL_first_x || memcmp(Lastx, X, x0len)) {
+	if (x0kind == ASL_first_x || (x0kind & ASL_redo_x)
+	 || memcmp(Lastx, X, x0len)) {
 		if (asl->i.Derrs)
 			deriv_errclear_ASL(&asl->i);
 		want_deriv = want_derivs;
@@ -54,9 +55,13 @@ x2_check_ASL(ASL_fgh *asl, const real *X)
 				while(X < Xe)
 					(V++)->v = *X++;
 			}
-		x0kind = 0;
+		/* ASL_redo_x until the shared defined variables are */
+		/* computed: after an error there, a call at this x */
+		/* computes them again and reports the error again */
+		x0kind = ASL_redo_x;
 		if (comb)
 			comeval(asl, 0, comb);
+		x0kind = 0;
 		return 1;
 		}
 	return 0;

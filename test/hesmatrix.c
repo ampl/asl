@@ -18,6 +18,9 @@
  * expected.  Without an error, the result must agree with fullhes for the
  * same weights (sphes: every element of the upper triangle, so missing
  * structure shows; duthes: the upper triangle; hvcomp: column 0).
+ * With "N" in WHO (a self-test of the comparison), every result without
+ * an error gets a NaN: the results of the entry points other than
+ * fullhes must then differ.
  * Exit status: 3 if an outcome differs, 0 otherwise.
  */
 #include <math.h>
@@ -46,13 +49,22 @@ static void weights(int w, int *nobj, real **ow, real **y, real *zero1,
 	*uc = w == 0 || w == 2 || w == 4 || w == 6;
 	}
 
-/* |a - b| small relative to their size (both finite) */
+static int poison;	/* "N": a NaN in every result (self-test) */
+
+/* Whether a and b differ: equal values (also the same infinity) do not;
+   otherwise |a - b| must be small relative to their size.  A NaN or an
+   infinity differs, except with WANT_INFNAN, where the derivatives at
+   singular points are Inf or NaN and are not compared. */
  static int
 differ(real a, real b)
 {
+	if (a == b)
+		return 0;
+#ifdef WANT_INFNAN
 	if (!isfinite(a) || !isfinite(b))
-		return 0;	/* WANT_INFNAN: not compared */
-	return fabs(a - b) > 1e-10*(1. + fabs(a) + fabs(b));
+		return 0;
+#endif
+	return !(fabs(a - b) <= 1e-10*(1. + fabs(a) + fabs(b)));
 	}
 
 /* Compare the result of entry e (H, upper triangle by the layout of e)
@@ -154,6 +166,8 @@ static int run(const char *stub, int e, int p, int w, int *val)
 		  }
 		}
 	*val = 0;
+	if (!err && poison)
+		H[0] = strtod("nan", (char**)0);
 	if (!err) {	/* fullhes in the same state for the same weights */
 		real *F = (real*)Malloc(n_var*n_var*sizeof(real));
 		err_jmp = &jb;
@@ -176,11 +190,12 @@ int main(int argc, char **argv)
 	real *ow, *y, z = 0, *zp = &z;
 
 	if (argc < 3) {
-		fprintf(stderr, "usage: hesmatrix stub o|c|oc[n]\n");
+		fprintf(stderr, "usage: hesmatrix stub o|c|oc[n][N]\n");
 		return 2;
 		}
 	o = strchr(argv[2], 'o') != 0;
 	c = strchr(argv[2], 'c') != 0;
+	poison = strchr(argv[2], 'N') != 0;
 	bad = n = 0;
 	for(e = 0; e < ENTRIES; ++e)
 	 for(p = 0; p < PRIORS; ++p)

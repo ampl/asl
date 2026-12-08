@@ -58,12 +58,17 @@ each of its two points.
   mirror (constraints first); `r` and `R` are `q` and `Q` with
   `ihd_limit = 0`;
 - `y` calls only `hvcomp` for the Lagrangian at each point, `Y` with
-  `ihd_limit = 0`.
+  `ihd_limit = 0`;
+- `i` and `I` call `xknown` and then `hvinite` (`i`: with a null `nerror`,
+  which must act as `hvinit`; `I`: with one) as the first call at each
+  point, then `hvcomp`: `hvinite` must evaluate the functions first, as
+  `hvinit` does (solvers2 did not, and the product used the Hessian of an
+  earlier point or crashed).
 
 In modes `D`, `S`, `m`, `o`, `h`, `F` and `G` a first pass evaluates the
 functions at every point (in `F` and `G`, after the first), only to skip the
-points with evaluation errors. Modes `q`, `Q`, `r`, `R`, `y`, `Y` have no such
-pass: every call at a point is a first call there, which is when shared
+points with evaluation errors. Modes `q`, `Q`, `r`, `R`, `y`, `Y`, `i`, `I` have no
+such pass: every call at a point is a first call there, which is when shared
 defined variables of functions not yet evaluated hold no values, and a
 product must not visit them (`an1`, `an2`, `sg2`, `sg5`, `dvfirst1`..
 `dvfirst3`, `funnel2`). They are not run for the `skip*` fixtures, which
@@ -80,12 +85,19 @@ them. All modes run for both libraries.
 `sphes` without `sphsetup`, so that `sphes` sets up its structure itself,
 then calls `sphes` again: both results must be equal. With the `sphserr*`
 fixtures it checks that `sphsetup` returns after an evaluation error at the
-current point. With the `hes2err*` fixtures a second derivative is undefined at
+current point, and that `objval` at that point then reports the error again. With the `hes2err*` fixtures a second derivative is undefined at
 the start point (`pow"` at 0): `sphsetup` followed by `sphes`, `duthes` and
 `fullhes`, and `sphsetup` followed by `hvcomp`, must each report the error,
 also when the Hessian call is the first evaluation at that point (modes `S`,
 `D`, `F`, `H`); with weight 0 for the constraint of `hes2err3` (`y0`) no error
 may be reported (built with `WANT_INFNAN`: no error, and `H[Q,Q]` is `+inf`).
+
+`evalagain` (both libraries, every reader) checks that an evaluation error in
+a shared defined variable (`sphserr1`) is reported again by a second call at
+the same point: `objval` twice, `conval` twice, `xknowne` then `objval`, and
+(pfgh) `objval`, `sphsetup`, `objval`. Before, the point counted as evaluated
+after the error, and the second call returned the values that the failed
+evaluation left, without an error.
 
 `hesmatrix` (both libraries) reads a fixture again for every combination of
 Hessian entry point (`sphes` with and without `sphsetup`, `sphese`, `hvcomp`
@@ -96,6 +108,10 @@ that an evaluation error is reported exactly when a function with an undefined
 derivative has a nonzero weight (built with `WANT_INFNAN`: never for `pow"`;
 `sqrt'` still reports). It runs on
 `hes2err1`, `hes2err3`, `hes2err4` and `owerr1`.
+
+The `selftest.*` tests check the comparisons of `sphcheck` and `hesmatrix`:
+with `N` they put a NaN into a result, which must be reported as a
+difference (a test of the form `difference > tolerance` is false for a NaN).
 
 `degcheck` checks on every fixture that a function which `degree_ASL` calls
 quadratic is accepted by `mqpcheckv`: drivers that pass quadratic terms to
@@ -148,7 +164,7 @@ power written first (AMPL writes `d` first).
 | `zw2` | `dvfirst1` with a linear constraint: weights on the linear constraint only |
 | `skip1`, `skipall1` | evaluation errors at some (all) `hvseq` points: points are skipped; with none left, `hvseq` must fail |
 | `ifsphes1` | a single `if` whose branches both have derivatives: `sphes` after the evaluations, with an explicit or an implicit setup |
-| `sphserr1` | a shared defined variable that cannot be evaluated at the start point: `sphsetup` after the evaluation error |
+| `sphserr1` | a shared defined variable that cannot be evaluated at the start point: `sphsetup` after the evaluation error; a second evaluation at that point must report the error again (`evalagain`) |
 | `cbase1` | a constant base 0 (`0^(y + 2*z)`, a group function): its derivatives w.r.t. the exponent are 0; solvers2 reported `pow'` (fg) or `pow"` (pfgh) for the derivatives w.r.t. the constant. |
 | `cbase2` | the same in elements (`y * 0^(1 + z^2)`): solvers2 pfgh reported `pow"` for its Hessian |
 | `owerr1` | `sqrt(Q)` with `Q` fixed at 0 in the constraint only, the objective given by its weight (`nobj = -1`, `ow`) and the constraint with weight 0: no error may be reported (solvers2 checked the objective under the constraint's index) |

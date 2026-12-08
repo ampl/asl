@@ -1517,8 +1517,8 @@ sphes_newx(EvalWorkspace *ew)
 	/* filled (e.g. the branch an if took), so treat the current x as */
 	/* new: the next sphes or hvcomp evaluates the functions again. */
 	/* An evaluation error here (the caller may call sphsetup after an */
-	/* error at this x) is not reported: the functions stay marked as */
-	/* not evaluated, and their next evaluation reports it. */
+	/* error at this x) is not reported: x stays marked as new */
+	/* (ASL_redo_x) and not known, and the next evaluation reports it. */
 	ASL *a;
 	Jmp_buf b, *Jsave;
 	real *x1;
@@ -1531,12 +1531,13 @@ sphes_newx(EvalWorkspace *ew)
 	Jsave = ew->err_jmpw;
 	ew->err_jmpw = &b;
 	ew->x0kind |= ASL_first_x;
-	if (!setjmp(b.jb))
+	if (!setjmp(b.jb)) {
 		xp_check_ASL(ew, x1);
+		ew->x0kind = (ew->x0kind & ~ASL_first_x) | xk;
+		}
 	else
 		++ew->nxval;	/* the functions are not evaluated at x */
 	ew->err_jmpw = Jsave;
-	ew->x0kind = (ew->x0kind & ~ASL_first_x) | xk;
 	Del_mblk_ASL(a, x1);
 	}
 

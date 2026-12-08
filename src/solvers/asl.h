@@ -830,7 +830,8 @@ enum { /* bits for x0kind */
 	ASL_first_x	= 4,
 	ASL_have_funnel = 8,	/* in con[12]ival */
 	ASL_need_funnel	= 16,	/* in pshv_prod */
-	ASL_have_concom = 32
+	ASL_have_concom = 32,
+	ASL_redo_x	= 64	/* shared defined variables at Lastx incomplete */
 	};
 
 enum ASL_reader_flag_bits {	/* bits in flags arg */

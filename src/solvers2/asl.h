@@ -980,7 +980,8 @@ enum { /* bits for x0kind */
 	ASL_need_comca  = 128,	/* need to compute comc adjoints */
 	ASL_need_comoa  = 256,	/* need to compute como adjoints */
 	ASL_x_known	= 512,
-	ASL_xknown_ignore = 1024 /* for debugging: ignore xknown() */
+	ASL_xknown_ignore = 1024, /* for debugging: ignore xknown() */
+	ASL_redo_x	= 2048	/* shared defined variables at Lastx incomplete */
 	};
 
 enum ASL_reader_flag_bits {	/* bits in flags arg */

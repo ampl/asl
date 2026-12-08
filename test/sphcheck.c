@@ -1,13 +1,14 @@
 /* sphes when its setup runs inside the call (solvers2, pfgh_read).
  *
- * usage: sphcheck stub [e]
+ * usage: sphcheck stub [e|N|s|d|f|h|S|D|F|H [y0|ow]]
  * Evaluates the functions at the start point, then calls sphes without
  * sphsetup, so that sphes sets up its structure itself, and then calls
  * sphes again at the same point: both results must be equal.  The setup
  * uses cells that the evaluations filled (e.g. the branch an if took), so
  * the first result was wrong when the setup came after the evaluations.
  * With "e", the objective is expected to have an evaluation error at the
- * start point, and sphsetup after it must return (it used to end the run).
+ * start point, and sphsetup after it must return (it used to end the run);
+ * objval at the same point after that must report the error again.
  * With "s", "d" or "f", a second derivative is undefined at the start
  * point: after the function evaluations ("S", "D", "F", "H": without them,
  * so that the Hessian call evaluates first), sphsetup and sphes ("s"),
@@ -18,6 +19,8 @@
  * return a Hessian without that term, or with Inf or stale values); built
  * with WANT_INFNAN, they report no error and the first diagonal element
  * is +Infinity.
+ * With "N" (a self-test of this check), the first result gets a NaN: the
+ * results must then differ.
  * Exit status: 3 if the results differ, 4 if no error was reported where
  * one was expected, 0 otherwise (also when an evaluation error leaves
  * nothing to compare).
@@ -32,7 +35,7 @@ int main(int argc, char **argv) {
 	fint ne = 0, nz;
 	real *c, *g, *H1, *H2, d, t, *x, *y;
 	int i, j, nobj;
-	if (argc < 2) { fprintf(stderr, "usage: sphcheck stub [e|s|d|f|h|S|D|F|H [y0|ow]]\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: sphcheck stub [e|N|s|d|f|h|S|D|F|H [y0|ow]]\n"); return 2; }
 	asl = ASL_alloc(ASL_read_pfgh);
 	nl = jac0dim(argv[1], (fint)strlen(argv[1]));
 	X0 = (real*)Malloc(n_var*sizeof(real));
@@ -46,7 +49,11 @@ int main(int argc, char **argv) {
 	if (argc > 2 && *argv[2] == 'e') {
 		if (n_obj) objval(0, x, &ne);
 		nz = sphsetup(nobj, 0, n_con > 0, 0);
-		printf("evaluation error %d, then sphsetup: nnz=%d\n", (int)ne, (int)nz);
+		printf("evaluation error %d, then sphsetup: nnz=%d", (int)ne, (int)nz);
+		/* the same point again: the error must be reported again */
+		ne = 0;
+		if (n_obj) objval(0, x, &ne);
+		printf(", then objval: error %d\n", (int)ne);
 		return 0;
 		}
 	if (argc > 2 && strchr("sdfhSDFH", *argv[2])) {	/* Hessian error expected */
@@ -99,11 +106,24 @@ int main(int argc, char **argv) {
 	sphes(H1, nobj, 0, n_con ? y : 0);	/* no sphsetup: sets up inside */
 	nz = sputinfo->hcolstarts[n_var] - sputinfo->hcolstarts[0];
 	sphes(H2, nobj, 0, n_con ? y : 0);
+	if (argc > 2 && *argv[2] == 'N' && nz > 0)	/* checker self-test */
+		H1[0] = strtod("nan", (char**)0);
 	for (j = 0, d = 0.; j < nz; j++) {
-		t = fabs(H1[j] - H2[j]) / (1. + fabs(H2[j]));
-		if (t > d) d = t;
+		/* equal values (also the same infinity) do not differ; a NaN */
+		/* gives t = NaN, which !(t <= d) counts as a difference; it */
+		/* ends the loop, since after d = NaN the next t would replace it */
+		t = H1[j] == H2[j] ? 0. : fabs(H1[j] - H2[j]) / (1. + fabs(H2[j]));
+		if (!(t <= d)) {
+			d = t;
+			if (d != d)
+				break;
+			}
 		}
 	printf("n=%d nnz=%d max relative difference of the first sphes: %.3g\n",
 		n_var, (int)nz, d);
-	return d > 1e-12 ? 3 : 0;
+	if (!(d <= 1e-12)) {
+		printf("the first and second sphes differ\n");
+		return 3;
+		}
+	return 0;
 	}

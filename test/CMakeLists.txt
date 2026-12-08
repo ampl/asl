@@ -24,6 +24,7 @@ if(BUILD_ASL_LIB)
   aslTestChecker(degcheck-asl asl degcheck.c DEGCHECK_FG)
   aslTestChecker(sphcheck-asl asl sphcheck.c)
   aslTestChecker(hesmatrix-asl asl hesmatrix.c)
+  aslTestChecker(evalagain-asl asl evalagain.c)
   # pfg_read is left out: the solvers library does not install evaluation
   # routines for ASL_read_pfg ("objval called before fg_read").
   list(APPEND ASL_TEST_CONFIGS asl:fg asl:fgh asl:pfgh)
@@ -34,6 +35,7 @@ if(BUILD_ASL2_LIB)
   aslTestChecker(degcheck-asl2 asl2 degcheck.c)
   aslTestChecker(sphcheck-asl2 asl2 sphcheck.c)
   aslTestChecker(hesmatrix-asl2 asl2 hesmatrix.c)
+  aslTestChecker(evalagain-asl2 asl2 evalagain.c EVALAGAIN_ASL2)
   list(APPEND ASL_TEST_CONFIGS asl2:fg asl2:pfgh)
 endif()
 
@@ -74,7 +76,7 @@ endfunction()
 
 # One Hessian-vector product at each point of a sequence (pfgh_read): a
 # product computed with the Hessian of an earlier point is a mismatch.
-# Modes: see hvseq.c; all of them for both libraries.  Modes q Q r R y Y
+# Modes: see hvseq.c; all of them for both libraries.  Modes q Q r R y Y i I
 # (first calls, no pass that finds the points with evaluation errors) are
 # not run for fixtures named skip*, which have such points.
 function(aslHvSeqTests fixture)
@@ -84,7 +86,7 @@ function(aslHvSeqTests fixture)
         ${ASL_TEST_NL_DIR}/${fixture})
       set(modes z d s D S m o h F G)
       if(NOT fixture MATCHES "^skip")
-        list(APPEND modes q Q r R y Y)
+        list(APPEND modes q Q r R y Y i I)
       endif()
       foreach(mode ${modes})
         add_test(NAME hvseq.${fixture}.${lib}-pfgh-${mode} COMMAND hvseq-${lib}
@@ -167,8 +169,25 @@ foreach(file ${ASL_TEST_FIXTURES})
         add_test(NAME sphes1.${fixture}.${lib}-pfgh COMMAND sphcheck-${lib}
           ${ASL_TEST_NL_DIR}/${fixture} e)
         set_tests_properties(sphes1.${fixture}.${lib}-pfgh PROPERTIES
-          PASS_REGULAR_EXPRESSION "then sphsetup: nnz=")
+          PASS_REGULAR_EXPRESSION "then sphsetup: nnz=[0-9]+, then objval: error [1-9]")
       endif()
+    endforeach()
+    # The error is in a defined variable shared by the objective and the
+    # constraint: a second evaluation at the same point must report it
+    # again (o: objval twice, c: conval twice, s: objval, sphsetup,
+    # objval, k: xknowne, then objval), not use the values it left.
+    foreach(config ${ASL_TEST_CONFIGS})
+      string(REPLACE ":" ";" parts ${config})
+      list(GET parts 0 lib)
+      list(GET parts 1 reader)
+      set(modes o c k)
+      if(reader STREQUAL "pfgh")
+        list(APPEND modes s)
+      endif()
+      foreach(mode ${modes})
+        add_test(NAME evalagain.${fixture}.${lib}-${reader}-${mode}
+          COMMAND evalagain-${lib} ${ASL_TEST_NL_DIR}/${fixture} ${reader} ${mode})
+      endforeach()
     endforeach()
   elseif(fixture MATCHES "^hes2err")
     # A second derivative undefined at the start point (pow" at 0): every
@@ -279,4 +298,22 @@ foreach(case hes2err1:ocn hes2err3:cn hes2err4:on owerr1:c)
         ${ASL_TEST_NL_DIR}/${fixture} ${who})
     endif()
   endforeach()
+endforeach()
+
+# Self-tests of the comparisons: a NaN put into a result must be reported
+# as a difference (a NaN fails every ordered comparison, so a test of the
+# form "difference > tolerance" lets it pass).
+foreach(lib asl asl2)
+  if(TARGET sphcheck-${lib})
+    add_test(NAME selftest.sphcheck-nan.${lib} COMMAND sphcheck-${lib}
+      ${ASL_TEST_NL_DIR}/dvlin1 N)
+    set_tests_properties(selftest.sphcheck-nan.${lib} PROPERTIES
+      PASS_REGULAR_EXPRESSION "the first and second sphes differ")
+  endif()
+  if(TARGET hesmatrix-${lib})
+    add_test(NAME selftest.hesmatrix-nan.${lib} COMMAND hesmatrix-${lib}
+      ${ASL_TEST_NL_DIR}/owerr1 cN)
+    set_tests_properties(selftest.hesmatrix-nan.${lib} PROPERTIES
+      PASS_REGULAR_EXPRESSION "VALUES setup\\+sphes, prior none, weights 1")
+  endif()
 endforeach()

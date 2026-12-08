@@ -34,11 +34,15 @@
  *   r, R  as q, Q with ihd_limit = 0;
  *   y  hvcomp for the Lagrangian with nothing evaluated before (in solvers2
  *      through hvcompe with a null nerror, which must act as hvcomp);
- *   Y  as y with ihd_limit = 0.
+ *   Y  as y with ihd_limit = 0;
+ *   i  hvinite with a null nerror (which must act as hvinit) as the first
+ *      call at x, then hvcomp: the Hessian that hvinite keeps must be
+ *      that of x;
+ *   I  as i with a nerror argument.
  * In modes D, S, m, o, h, F and G, a first pass evaluates the functions at
  * every point to find the points to skip; consecutive points differ, so
  * each product starts at a new x (with npoints = 1 it does not).  Modes q,
- * Q, r, R, y, Y have no such pass: every call at a point is a first call,
+ * Q, r, R, y, Y, i, I have no such pass: every call at a point is a first call,
  * and an evaluation error ends the run.
  * zeromask (default 0): bit i set gives constraint i weight 0 (i < 30).
  * Works with solvers and solvers2 (pfgh_read).
@@ -146,7 +150,7 @@ static int evaluate_at(real *x, real *w, real *c, int no_obj) {
 	return ne != 0;
 	}
 
-/* Modes D, S, m, o, h, q, Q, r, R, y, Y: the product is the first call at
+/* Modes D, S, m, o, h, q, Q, r, R, y, Y, i, I: the product is the first call at
  * x; in modes D, S, m, o and h its functions
  * were evaluated without error at an earlier pass. */
 static void first_product_at(real *x, real *p, real *hv, real *w, real *c) {
@@ -172,6 +176,20 @@ static void first_product_at(real *x, real *p, real *hv, real *w, real *c) {
 #else
 		hvcomp(hv, p, n_obj ? 0 : -1, 0, n_con ? Y : 0);
 #endif
+		xunknown();
+		return;
+		}
+	if (mode == 'i' || mode == 'I') {
+		/* hvinite as the first call at x (xknown evaluates no function), */
+		/* with a null (i) or a given (I) nerror: it must evaluate what */
+		/* the Hessian it keeps needs, as hvinit does */
+		fint *pne = mode == 'i' ? 0 : &ne;
+#ifdef _ASL_EW_
+		asl->p.Hvinite(asl->i.Ew0, ihd_limit, n_obj ? 0 : -1, 0, n_con ? Y : 0, pne);
+#else
+		asl->p.Hvinite((ASL*)asl, ihd_limit, n_obj ? 0 : -1, 0, n_con ? Y : 0, pne);
+#endif
+		hvcomp(hv, p, n_obj ? 0 : -1, 0, n_con ? Y : 0);
 		xunknown();
 		return;
 		}
@@ -272,7 +290,7 @@ int main(int argc, char **argv) {
 		K = (int)lk;
 		}
 	if (argc > 3) mode = argv[3][0];
-	if (!strchr("czdsDSmohFGqQrRyY", mode) || !mode) { fprintf(stderr, "unknown mode %s\n", argv[3]); return 2; }
+	if (!strchr("czdsDSmohFGqQrRyYiI", mode) || !mode) { fprintf(stderr, "unknown mode %s\n", argv[3]); return 2; }
 	if (argc > 4) {	/* zeromask: constraints with weight 0 */
 		zmask = strtoul(argv[4], &err, 10);
 		if (*argv[4] == 0 || *err || zmask >= 1UL << 30) {
@@ -298,7 +316,7 @@ int main(int argc, char **argv) {
 		make_direction(X + (size_t)k*n, P + (size_t)k*n);
 		}
 	/* pass 1: one product per point */
-	if (strchr("qQrRyY", mode))	/* first calls, no pass to find errors */
+	if (strchr("qQrRyYiI", mode))	/* first calls, no pass to find errors */
 		for (k = 0; k < K; k++) {
 			err[k] = 0;
 			first_product_at(X + (size_t)k*n, P + (size_t)k*n, HV + (size_t)k*n, w, c);
