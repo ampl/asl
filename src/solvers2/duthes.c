@@ -148,6 +148,7 @@ duthes_ew_ASL(EvalWorkspace *ew, real *H, int nobj, const real *ow, const real *
 duthese_ew_ASL(EvalWorkspace *ew, real *H, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		duthes_ew_ASL(ew, H, nobj, ow, y);
@@ -157,8 +158,12 @@ duthese_ew_ASL(EvalWorkspace *ew, real *H, int nobj, const real *ow, const real 
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		duthes_ew_ASL(ew, H, nobj, ow, y);
 	*Jp = Jsave;

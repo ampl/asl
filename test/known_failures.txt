@@ -1836,45 +1836,15 @@ sphes2.op_max2_funsq.asl2-pfgh
 sphes2.op_max2_funvar.asl2-pfgh
 sphes2.op_min2_fun3.asl2-pfgh
 
-# The Hessian routines with nerror (sphese, fullhese, duthese, hvcompe,
-# hvcompde, hvcompse, hvinite; pfgh_read) leave x marked as known after
-# an evaluation error they caught: a later objval, conval, objgrd or
-# jacval at another x without xknown uses the nonlinear parts computed
-# at the x of the failed call (solvers, solvers2).
-erragain.drv_err.asl-pfgh.duthese
-erragain.drv_err.asl-pfgh.fullhese
-erragain.drv_err.asl-pfgh.hvcompde
-erragain.drv_err.asl-pfgh.hvcompe
-erragain.drv_err.asl-pfgh.hvcompse
-erragain.drv_err.asl-pfgh.hvinite
-erragain.drv_err.asl-pfgh.sphese
-erragain.drv_err.asl2-pfgh.duthese
-erragain.drv_err.asl2-pfgh.fullhese
-erragain.drv_err.asl2-pfgh.hvcompde
-erragain.drv_err.asl2-pfgh.hvcompe
-erragain.drv_err.asl2-pfgh.hvcompse
-erragain.drv_err.asl2-pfgh.hvinite
-erragain.drv_err.asl2-pfgh.sphese
-
 # Objective replacement (ASL_obj_replace_*): the nerror Hessian routines
 # of obj_adj.c leave x marked as known after an evaluation error they
 # caught, as in the section above; their own fix is separate (solvers,
 # solvers2).
 # Issue #45.
-erragain.drv_err_objrep.asl-pfgh.duthese.objrep
-erragain.drv_err_objrep.asl-pfgh.fullhese.objrep
 erragain.drv_err_objrep.asl-pfgh.hvcompde.objrep
-erragain.drv_err_objrep.asl-pfgh.hvcompe.objrep
 erragain.drv_err_objrep.asl-pfgh.hvcompse.objrep
-erragain.drv_err_objrep.asl-pfgh.hvinite.objrep
-erragain.drv_err_objrep.asl-pfgh.sphese.objrep
-erragain.drv_err_objrep.asl2-pfgh.duthese.objrep
-erragain.drv_err_objrep.asl2-pfgh.fullhese.objrep
 erragain.drv_err_objrep.asl2-pfgh.hvcompde.objrep
-erragain.drv_err_objrep.asl2-pfgh.hvcompe.objrep
 erragain.drv_err_objrep.asl2-pfgh.hvcompse.objrep
-erragain.drv_err_objrep.asl2-pfgh.hvinite.objrep
-erragain.drv_err_objrep.asl2-pfgh.sphese.objrep
 
 # objective replacement: pfgh Hessian ignores the reduced problem's
 # multipliers.  After objval alone at a point, the

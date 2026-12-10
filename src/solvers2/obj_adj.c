@@ -494,6 +494,7 @@ hvcompe_adj(EvalWorkspace *ew, real *hv, const real *p, int no, const real *ow, 
 {
 	ASL *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = ew->asl;
 	paradj(ew, &no, &ow, &y);
@@ -505,8 +506,12 @@ hvcompe_adj(EvalWorkspace *ew, real *hv, const real *p, int no, const real *ow, 
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		asl->p.Hvcomp_nomap(ew, hv, p, no, ow, y);
 	*Jp = Jsave;
@@ -525,6 +530,7 @@ hvinite_adj(EvalWorkspace *ew, int hid_limit, int no, const real *ow, const real
 {
 	ASL *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = ew->asl;
 	paradj(ew, &no, &ow, &y);
@@ -536,8 +542,12 @@ hvinite_adj(EvalWorkspace *ew, int hid_limit, int no, const real *ow, const real
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		asl->p.Hvinit_nomap(ew, hid_limit, no, ow, y);
 	*Jp = Jsave;
@@ -556,6 +566,7 @@ duthese_adj(EvalWorkspace *ew, real *H, int no, const real *ow, const real *y, f
 {
 	ASL *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = ew->asl;
 	paradj(ew, &no, &ow, &y);
@@ -567,8 +578,12 @@ duthese_adj(EvalWorkspace *ew, real *H, int no, const real *ow, const real *y, f
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		asl->p.Duthes_nomap(ew, H, no, ow, y);
 	*Jp = Jsave;
@@ -587,6 +602,7 @@ fulhese_adj(EvalWorkspace *ew, real *H, fint LH, int no, const real *ow, const r
 {
 	ASL *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = ew->asl;
 	paradj(ew, &no, &ow, &y);
@@ -598,8 +614,12 @@ fulhese_adj(EvalWorkspace *ew, real *H, fint LH, int no, const real *ow, const r
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		asl->p.Fulhes_nomap(ew, H, LH, no, ow, y);
 	*Jp = Jsave;
@@ -618,6 +638,7 @@ sphese_adj(EvalWorkspace *ew, SputInfo **spi, real *H, int no, const real *ow, c
 {
 	ASL *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = ew->asl;
 	paradj(ew, &no, &ow, &y);
@@ -629,8 +650,12 @@ sphese_adj(EvalWorkspace *ew, SputInfo **spi, real *H, int no, const real *ow, c
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		asl->p.Sphes_nomap(ew, spi, H, no, ow, y);
 	*Jp = Jsave;

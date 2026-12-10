@@ -3773,8 +3773,10 @@ pfgh_read left x marked as known, so a later objval, conval, objgrd or
 jacval at another x without xknown silently used the nonlinear parts
 computed at the x of the Hessian call (linear parts used the new x);
 this also happened on their early return for a linear constraint or
-objective.  They now restore the previous state.  As before, a jump
-out of them after an evaluation error leaves x known.
+objective.  They now restore the previous state.  After an evaluation
+error, their nerror variants hvcompde and hvcompse now leave x known
+only if it was known before the call (see below); a jump to the
+caller's own err_jmp1 still leaves x known.
   conpval.c (solvers), solvers2/eval2.c:  after an evaluation error in
 hvcomp, sphes, fullhes or duthes of pfgh_read (e.g., in a function
 body), the next of these calls at the same x with the same weights
@@ -3803,3 +3805,13 @@ evaluation of the shared defined variables, the price of correct
 derivatives; alternating conival with want_deriv = 0 and congrd row
 by row evaluates each row twice.  Call sequences that do not set
 want_deriv = 0 cost the same as before.
+  sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
+(solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
+hvcompse and hvinite of pfgh_read, and their variants for objective
+replacement, which catch an evaluation error and report it in
+*nerror:  after such an error x stayed marked as known (as the
+routine marks it while it evaluates), so a later objval, conval,
+objgrd or jacval at another x without xknown silently used the
+nonlinear parts computed at the x of the failed call.  They now
+restore the caller's state:  x is known after the error only if it
+was known before the call (e.g., after xknown).

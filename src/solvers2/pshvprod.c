@@ -2489,6 +2489,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 hvpcompe_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcomp_ew_ASL(ew, hv, p, nobj, ow, y);
@@ -2498,8 +2499,12 @@ hvpcompe_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		hvpcomp_ew_ASL(ew, hv, p, nobj, ow, y);
 	*Jp = Jsave;
@@ -3131,6 +3136,7 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 hvpcompde_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcompd_ew_ASL(ew, hv, p, co);
@@ -3140,8 +3146,12 @@ hvpcompde_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, fint *nerro
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		hvpcompd_ew_ASL(ew, hv, p, co);
 	*Jp = Jsave;
@@ -3443,6 +3453,7 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 hvpcompse_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, varno_t *z, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 	varno_t rv;
 
 	if (!nerror)	/* as without nerror: an error ends the run */
@@ -3452,8 +3463,12 @@ hvpcompse_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz,
 	*Jp = &b;
 	*nerror = 0;
 	rv = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		rv = hvpcomps_ew_ASL(ew, hv, p, co, nz, z);
 	*Jp = Jsave;

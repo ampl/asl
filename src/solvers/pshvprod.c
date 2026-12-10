@@ -937,6 +937,7 @@ hvpcomp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 hvpcompe_ASL(ASL *asl, real *hv, const real *p, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcomp_ASL(asl, hv, p, nobj, ow, y);
@@ -946,8 +947,12 @@ hvpcompe_ASL(ASL *asl, real *hv, const real *p, int nobj, const real *ow, const 
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		hvpcomp_ASL(asl, hv, p, nobj, ow, y);
 	*Jp = Jsave;
@@ -1380,6 +1385,7 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 hvpcompde_ASL(ASL *asl, real *hv, const real *p, int co, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcompd_ASL(asl, hv, p, co);
@@ -1389,8 +1395,12 @@ hvpcompde_ASL(ASL *asl, real *hv, const real *p, int co, fint *nerror)
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		hvpcompd_ASL(asl, hv, p, co);
 	*Jp = Jsave;
@@ -1600,6 +1610,7 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 hvpcompse_ASL(ASL *asl, real *hv, const real *p, int co, varno_t nz, varno_t *z, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 	varno_t rv;
 
 	if (!nerror)	/* as without nerror: an error ends the run */
@@ -1609,8 +1620,12 @@ hvpcompse_ASL(ASL *asl, real *hv, const real *p, int co, varno_t nz, varno_t *z,
 	*Jp = &b;
 	*nerror = 0;
 	rv = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		rv = hvpcomps_ASL(asl, hv, p, co, nz, z);
 	*Jp = Jsave;
