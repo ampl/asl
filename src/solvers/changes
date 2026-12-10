@@ -3815,3 +3815,11 @@ objgrd or jacval at another x without xknown silently used the
 nonlinear parts computed at the x of the failed call.  They now
 restore the caller's state:  x is known after the error only if it
 was known before the call (e.g., after xknown).
+  solvers2/pshvprod.c:  min or max in a defined variable used in
+several terms with other variables, for which pfgh_read builds a
+Hessian "funnel":  hvcomp and sphes could loop forever or stop with
+"bad *o = 165 in hfg_fwd" (or 135):  the funnel code did not follow
+the chain of the selected operand of min or max, skipped the links
+of the chain to the next operation, and lacked a plain-variable
+operand and the end of a defined variable.  It now follows the chain
+as the other Hessian code does.

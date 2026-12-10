@@ -1065,9 +1065,11 @@ hfg_fwd(Ops *O, real *w)
 		case OPMAXLISTalign:
 #endif
 			r = (Eresult*)&w[o[2]];
+			r->aO = 0.;
 			mmp = *(Minmaxptrs**)&w[o[2]+4];
-			o = mmp->f;
-			break;
+			if (!(o = mmp->f))
+				return;
+			continue;	/* the chain ends at OPGOTOMM, then OPRET */
 
 /*		case Hv_if:	*/
 		case nOPIF1:
@@ -1130,9 +1132,16 @@ alignarg(more_func:)
 
 		case OPGOTOF2:
 		case OPGOTOF2n:
-			pop = (int**)&o[1];
-			o = (int*)&pop[2];
+			if (!(o = *(int**)(o+1)))
+				return;
 			continue;
+
+		case OPVARREF:	/* plain-variable operand of min/max */
+			o += 3;
+			continue;
+
+		case OPRET:	/* end of a defined variable ending in min/max */
+			return;
 
 		case OPGOTOMM:
 			o += 2;
@@ -1143,6 +1152,12 @@ alignarg(more_func:)
 		case OPGOTO2align:
 		case OPGOTOFalign:
 			o = *(int**)(o+2);
+			continue;
+
+		case OPGOTOF2align:
+		case OPGOTOF2nalign:
+			if (!(o = *(int**)(o+2)))
+				return;
 			continue;
 
 		case OP_NEXTBLKalign:
@@ -1435,6 +1450,9 @@ hfg_back(Ops *O, real *w)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->aO += r->aO;
+			break;
+
+		  case OPVARREF:	/* the variable's cell: nothing to pass on */
 			break;
 
 		  default:/*DEBUG*/
