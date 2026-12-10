@@ -1,0 +1,10 @@
+OPTCHECK: ival=4
+stub stub
+getopts 0
+wantsol 0
+echo 1
+solfile none
+boundsfile none
+ival 4
+clval -5
+amplflag 1

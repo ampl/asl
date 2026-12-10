@@ -1,0 +1,10 @@
+one
+conv
+link
+(cost@x@cvx)
+(cost@x@sos2)
+(cost@x@bound)[0]
+(cost@x@bound)[1]
+(cost@x@bound)[2]
+(cost@x@bound)[3]
+cost

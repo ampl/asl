@@ -1,0 +1,13 @@
+g_fmt Infinity
+Sprintf %g Infinity
+Sprintf %.3e Infinity
+g_fmt -Infinity
+Sprintf %g -Infinity
+Sprintf %.3e -Infinity
+g_fmt NaN
+Sprintf %g NaN
+Sprintf %.3e NaN
+g_fmt -0 0
+Sprintf -0 0
+Sprintf -0 0.00
+Sprintf -0 0.0e+00
