@@ -3741,3 +3741,7 @@ nonquadratic function, depending on the order of its terms.
 available imported functions) was accepted when any bit of the
 Option_Info flags was set; as intended, it now requires
 ASL_OI_want_funcadd and is otherwise rejected as an unknown switch.
+  solvers2/eval1.c, fg_read.c:  signpow(x,2), and signpow(c,y) with a
+constant c, in fg_read with derivatives:  the evaluation stopped with
+"Unexpected opno" because eval1 lacked these forms; they are now
+evaluated as in solvers, also for a negative constant c.

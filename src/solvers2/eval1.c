@@ -1232,6 +1232,61 @@ eval1(int *o, EvalWorkspace *ew)
 		o += 7;
 		goto top;
 
+	  /* signpow(L, 2) = |L|*L, derivative 2|L| (cf. OP2POW0, OP2POW1) */
+	  case OP2signpow0:
+		t = L = w[o[2]];
+		if (t < 0.)
+			t = -t;
+		w[o[1]] = t*L;
+		o += 3;
+		goto top;
+	  case OP2signpow1:
+		t = L = w[o[2]];
+		if (t < 0.)
+			t = -t;
+		w[i = o[1]] = t*L;
+		w[i+1] = t + t;
+		o += 3;
+		goto top;
+
+	  /* signpow(L, R) with constant base L: the layout of nOPCPOW; */
+	  /* rp[1] = log(|L|) (0 for L = 0), and d/dR = rp[1]*value. */
+#ifdef X64_bit_pointers
+	  case OPCsignpowalign:
+		R = w[o[1]];
+		rp = (real*)&o[2];
+		goto more_Csignpow;
+#endif
+	  case nOPCsignpow:
+		rp = (real*)&o[1];
+		R = w[o[5]];
+ alignarg(more_Csignpow:)
+		L = rp[0];
+		t0 = L < 0. ? -L : L;
+		rv.d = mypow(t0, R);
+		t = 0.;
+		if (errchk(rv)) {
+#ifdef WANT_INFNAN
+			if (!L && R < 0.) {
+				errno_set(0);
+				rv.d = Infinity;
+				goto csignpow_store;
+				}
+#endif
+			introuble2("signpow",L,R,1);
+			}
+		if (L < 0.)
+			rv.d = -rv.d;
+		if (wd)
+			t = rp[1] * rv.d;
+#ifdef WANT_INFNAN
+ csignpow_store:
+#endif
+		w[i = o[6]] = rv.d;
+		w[i+1] = t;
+		o += 7;
+		goto top;
+
 	  case OPFUNCALL0:
 		wdf = 0;
 		goto more_func;

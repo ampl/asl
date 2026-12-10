@@ -955,9 +955,9 @@ eread(EdRead *R, uint *deriv, uint atop)
 						op[5] = j;
 						}
 					b[0] = t;
-					/* eval1: dR = b[1]*t^R for t > 0; */
-					/* 0 for t = 0; an error for t < 0 */
-					b[1] = t > 0. ? log(t) : 0.;
+					/* eval1: dR = b[1]*value, b[1] = log(|t|), */
+					/* 0 for t = 0; pow: an error for t < 0 */
+					b[1] = t > 0. ? log(t) : t < 0. ? log(-t) : 0.;
 					opnext = op + 7;
 					return op[6] = rv;
 					}
