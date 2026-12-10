@@ -420,6 +420,9 @@ eread(EdRead *R, uint *deriv, uint atop)
 				ia = ja = 0;
 				S->oval = &ja;
 				opg[i] = eread(R, pia, 0);
+				/* eread clears oval only for an operation or a */
+				/* string: do not leave it pointing at ja here. */
+				S->oval = 0;
 				pja[i] = ia;
 				if (ia > af) {
 					if (ia == atop || (ka > ia && ka != atop) || !ka) {

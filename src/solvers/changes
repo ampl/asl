@@ -3763,3 +3763,8 @@ wrong cell, so the expression was written as 0 or fg_write crashed.
   solvers2/eval2.c:  signpow(x,c) with a variable x < 0 and a constant c
 in pfgh_read:  computing derivatives gave the evaluation error
 "signpow'" instead of c*|x|^(c-1) and its derivative.
+  solvers2/fg_read.c:  a call of an imported function with an argument
+that is a variable or a number:  the reader left a pointer to one of
+its local variables set, and a later operation was written through it
+into a stack frame no longer in use.  This could corrupt the stack
+(seen with link-time optimization).
