@@ -3760,3 +3760,6 @@ used in several places misread a backward link in its aligned form
   solvers2/fg_write.c:  x^y and signpow(x,y) with a constant x, read
 by fg_wread with ASL_keep_derivs:  fg_write stored the result in the
 wrong cell, so the expression was written as 0 or fg_write crashed.
+  solvers2/eval2.c:  signpow(x,c) with a variable x < 0 and a constant c
+in pfgh_read:  computing derivatives gave the evaluation error
+"signpow'" instead of c*|x|^(c-1) and its derivative.

@@ -2366,7 +2366,7 @@ alignarg(more_Csignpow1:)
 			}
 		r->O = rv.d;
 		if (wd) {
-			if (L > 0.) {
+			if (t0 > 0.) {	/* L != 0: these formulas hold for both signs */
 				t1 = rv.d / L;
 				r->dL = R*t1;
 				r->dL2 = (R - 1.) * (r->dL / L);
