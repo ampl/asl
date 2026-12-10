@@ -1846,10 +1846,6 @@ names2.crlf.asl2
 names2.long.asl
 names2.long.asl2
 
-# getstub: -u lists the imported functions also when the driver does not set ASL_OI_want_funcadd
-optsw.u-nofuncadd.asl
-optsw.u-nofuncadd.asl2
-
 # fg_write: complementarity conditions are not written (no "5" records in the r segment, while the header keeps their count)
 # Issue #56.
 rtrip.feat_compl.asl-fg.dump

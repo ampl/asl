@@ -3737,3 +3737,7 @@ missing from the structure and sphes Hessian values were wrong.
   solvers2/nqpcheck.c, mqpcheckv.c:  after pfgh_read, nqpcheck and
 mqpcheckv could return -2 (division by zero) instead of -1 for a
 nonquadratic function, depending on the order of its terms.
+  getstub.c, solvers2/getstub.c:  the command-line switch -u (list the
+available imported functions) was accepted when any bit of the
+Option_Info flags was set; as intended, it now requires
+ASL_OI_want_funcadd and is otherwise rejected as an unknown switch.
