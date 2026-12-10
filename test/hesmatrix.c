@@ -51,20 +51,25 @@ static void weights(int w, int *nobj, real **ow, real **y, real *zero1,
 
 static int poison;	/* "N": a NaN in every result (self-test) */
 
-/* Whether a and b differ: equal values (also the same infinity) do not;
-   otherwise |a - b| must be small relative to their size.  A NaN or an
-   infinity differs, except with WANT_INFNAN, where the derivatives at
-   singular points are Inf or NaN and are not compared. */
+/* Whether a and b differ.  Two finite values agree when |a - b| is small
+   relative to their size; a finite and a non-finite value differ.  Two
+   non-finite values agree with WANT_INFNAN whatever their kind: at a
+   singular point, Inf times 0 gives NaN in one routine and the other may
+   sum the terms in another order (hvcomp +Inf where fullhes has NaN).
+   Without WANT_INFNAN they agree only if of the same kind: NaN with NaN,
+   or the same infinity. */
  static int
 differ(real a, real b)
 {
-	if (a == b)
-		return 0;
+	if (isfinite(a) && isfinite(b))
+		return !(fabs(a - b) <= 1e-10*(1. + fabs(a) + fabs(b)));
+	if (isfinite(a) || isfinite(b))
+		return 1;
 #ifdef WANT_INFNAN
-	if (!isfinite(a) || !isfinite(b))
-		return 0;
+	return 0;
+#else
+	return isnan(a) ? !isnan(b) : a != b;
 #endif
-	return !(fabs(a - b) <= 1e-10*(1. + fabs(a) + fabs(b)));
 	}
 
 /* Compare the result of entry e (H, upper triangle by the layout of e)

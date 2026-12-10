@@ -1,0 +1,22 @@
+# Test fixtures are used as they are stored: AMPL wrote them with LF line
+# ends (the *__crlf.nl variants have CR LF on purpose), and the tests
+# compare them byte for byte or token by token.  No line-end conversion
+# at checkout (core.autocrlf), on any platform.
+*.nl      -text
+*.mod     -text
+*.exp     -text
+*.dump    -text
+*.out     -text
+*.sol     -text
+*.row     -text
+*.col     -text
+*.names   -text
+*.nonames -text
+*.suf     -text
+*.sufall  -text
+*.err     -text
+*.txt     -text
+*.gjh     -text
+
+# Binary NL files: neither diffed nor merged as text.
+**/nlb/*.nl binary

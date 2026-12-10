@@ -1,6 +1,6 @@
 /* sphes when its setup runs inside the call (solvers2, pfgh_read).
  *
- * usage: sphcheck stub [e|N|s|d|f|h|S|D|F|H [y0|ow]]
+ * usage: sphcheck stub [e|E|N|s|d|f|h|S|D|F|H [y0|ow]]
  * Evaluates the functions at the start point, then calls sphes without
  * sphsetup, so that sphes sets up its structure itself, and then calls
  * sphes again at the same point: both results must be equal.  The setup
@@ -19,11 +19,14 @@
  * return a Hessian without that term, or with Inf or stale values); built
  * with WANT_INFNAN, they report no error and the first diagonal element
  * is +Infinity.
+ * With "E" (fixtures with a ".err" file), an evaluation error at the start
+ * point is expected, and nothing is compared.
  * With "N" (a self-test of this check), the first result gets a NaN: the
  * results must then differ.
- * Exit status: 3 if the results differ, 4 if no error was reported where
- * one was expected, 0 otherwise (also when an evaluation error leaves
- * nothing to compare).
+ * Exit status: 3 if the results differ (a NaN or an infinity in either
+ * result is a difference unless both are the same infinity), 4 if no error
+ * was reported where one was expected, 5 if an unexpected evaluation error
+ * left nothing to compare, 0 otherwise.
  */
 #include <ctype.h>
 #include <string.h>
@@ -35,7 +38,7 @@ int main(int argc, char **argv) {
 	fint ne = 0, nz;
 	real *c, *g, *H1, *H2, d, t, *x, *y;
 	int i, j, nobj;
-	if (argc < 2) { fprintf(stderr, "usage: sphcheck stub [e|N|s|d|f|h|S|D|F|H [y0|ow]]\n"); return 2; }
+	if (argc < 2) { fprintf(stderr, "usage: sphcheck stub [e|E|N|s|d|f|h|S|D|F|H [y0|ow]]\n"); return 2; }
 	asl = ASL_alloc(ASL_read_pfgh);
 	nl = jac0dim(argv[1], (fint)strlen(argv[1]));
 	X0 = (real*)Malloc(n_var*sizeof(real));
@@ -99,7 +102,15 @@ int main(int argc, char **argv) {
 	if (n_obj && !ne) objgrd(0, x, g, &ne);
 	if (n_con && !ne) conval(x, c, &ne);
 	for (i = 0; i < n_con && !ne; i++) congrd(i, x, g, &ne);
-	if (ne) { printf("evaluation error at the start point: not compared\n"); return 0; }
+	if (argc > 2 && *argv[2] == 'E') {
+		printf("evaluation error at the start point %s\n",
+			ne ? "as expected" : "expected, none reported");
+		return ne ? 0 : 4;
+		}
+	if (ne) {	/* without "E": nothing compared is a failure */
+		printf("evaluation error at the start point: not compared\n");
+		return 5;
+		}
 	/* at most the full matrix: no sphsetup, so both triangles */
 	H1 = (real*)Malloc(2*((size_t)n_var*n_var + 1)*sizeof(real));
 	H2 = H1 + (size_t)n_var*n_var + 1;
@@ -109,15 +120,13 @@ int main(int argc, char **argv) {
 	if (argc > 2 && *argv[2] == 'N' && nz > 0)	/* checker self-test */
 		H1[0] = strtod("nan", (char**)0);
 	for (j = 0, d = 0.; j < nz; j++) {
-		/* equal values (also the same infinity) do not differ; a NaN */
-		/* gives t = NaN, which !(t <= d) counts as a difference; it */
-		/* ends the loop, since after d = NaN the next t would replace it */
-		t = H1[j] == H2[j] ? 0. : fabs(H1[j] - H2[j]) / (1. + fabs(H2[j]));
-		if (!(t <= d)) {
+		if (H1[j] == H2[j])
+			continue;	/* also the same infinity */
+		t = fabs(H1[j] - H2[j]) / (1. + fabs(H2[j]));
+		if (t != t || t > 1e300)	/* NaN, or Inf against another value */
+			t = 1e300;
+		if (t > d)	/* the maximum, also after such an entry */
 			d = t;
-			if (d != d)
-				break;
-			}
 		}
 	printf("n=%d nnz=%d max relative difference of the first sphes: %.3g\n",
 		n_var, (int)nz, d);
