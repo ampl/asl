@@ -3717,3 +3717,8 @@ at the first evaluation); fgh_read gave wrong derivatives (an unset
 index; in a typical build an extra derivative w.r.t. the first
 variable).  As for floor and ceil, their derivatives are now 0 and
 their operands are read as usual.
+  solvers2/eval1.c, eval2.c:  numberof in fg_read and pfgh_read:  the
+evaluation compared one operand too many (the first int of the
+following operation, used as a value index) and then skipped the
+first int of the following operation.  Depending on what followed,
+the count was wrong or the program crashed.

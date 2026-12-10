@@ -1043,7 +1043,7 @@ eval1(int *o, EvalWorkspace *ew)
 		t = w[o[3]];
 		j = 4;
 		rv.d = 0.;
-		for(k = j + n; j < k; ++j)
+		for(k = n + 3; j < k; ++j)
 			if (w[o[j]] == t)
 				++rv.d;
 		w[o[1]] = rv.d;
