@@ -3775,3 +3775,9 @@ computed at the x of the Hessian call (linear parts used the new x);
 this also happened on their early return for a linear constraint or
 objective.  They now restore the previous state.  As before, a jump
 out of them after an evaluation error leaves x known.
+  conpval.c (solvers), solvers2/eval2.c:  after an evaluation error in
+hvcomp, sphes, fullhes or duthes of pfgh_read (e.g., in a function
+body), the next of these calls at the same x with the same weights
+used the values that the failed evaluation left and reported no error:
+the point and weights were recorded as evaluated before the
+evaluation.  They are now recorded only after it succeeds.

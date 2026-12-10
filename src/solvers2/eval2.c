@@ -3673,7 +3673,8 @@ xpsg_check_ASL(EvalWorkspace *ew, int nobj, const real *ow, const real *y)
 		}
  work:
 	ew->ihdcur = 0;
-	ew->onxval = nx = ew->nxval;
+	nx = ew->nxval;
+	ew->onxval = nx - 1;	/* not valid until the work is done */
 	ew->onobj = tno;
 	if (no) {
 		if (ow)
@@ -3723,5 +3724,6 @@ xpsg_check_ASL(EvalWorkspace *ew, int nobj, const real *ow, const real *y)
 		xpsgchk(ew, f, xv, xvg, no, nx, objpval_ew_ASL, objpgrd_ew_ASL, ow, oxk, 1);
  done:
 	ew->x0kind = oxk | (ew->x0kind & ASL_need_funnel);
+	ew->onxval = nx;
 	return;
 	}

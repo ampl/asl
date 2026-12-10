@@ -1733,20 +1733,6 @@ objrep.feat_objrep_eq.asl2-pfgh.both.hes
 objrep.drv_objrep_v.asl-pfgh.both.hes
 objrep.drv_objrep_v.asl2-pfgh.both.hes
 
-# pfgh_read Hessian set-up (xpsg_check) recorded as done before it ran:
-# after an evaluation error there, the next hvcomp, sphes or fullhes at
-# the same x and weights reports no error and uses the values the failed
-# evaluation left (solvers, solvers2).
-erragain.drv_err.asl-pfgh.fullhes
-erragain.drv_err.asl-pfgh.hvcomp
-erragain.drv_err.asl-pfgh.sphes
-erragain.drv_err.asl2-mt-pfgh.fullhes.ws2
-erragain.drv_err.asl2-mt-pfgh.hvcomp.ws2
-erragain.drv_err.asl2-mt-pfgh.sphes.ws2
-erragain.drv_err.asl2-pfgh.fullhes
-erragain.drv_err.asl2-pfgh.hvcomp
-erragain.drv_err.asl2-pfgh.sphes
-
 # solvers2 fg_read: objgrd, congrd or jacval after values computed with
 # want_deriv = 0 at the same x give wrong gradients and Jacobians (they
 # reuse the evaluation made without partial derivatives) and lose a

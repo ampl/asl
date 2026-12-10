@@ -1009,7 +1009,8 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
  work:
 	if (asl->P.ihdcur)
 		ihd_clear_ASL(asl);
-	asl->P.onxval = nx = asl->i.nxval;
+	nx = asl->i.nxval;
+	asl->P.onxval = nx - 1;	/* not valid until the work is done */
 	asl->P.onobj = tno;
 	if (no) {
 		if (ow)
@@ -1059,5 +1060,6 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 			nx, objpval_ASL, objpgrd_ASL, ow, oxk, 1);
  done:
 	asl->i.x_known = oxk;
+	asl->P.onxval = nx;
 	return;
 	}
