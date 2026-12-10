@@ -1,0 +1,42 @@
+delete g, H, HS, SH, J, JS, SJ;
+param g{1..8} default 0;
+set SJ dimen 2; param JS{SJ};
+param J{_i1 in 1..3, _i2 in 1..8}
+	:= if (_i1,_i2) in SJ then JS[_i1,_i2] else 0;
+set SH dimen 2; param HS{SH};
+param H{_i1 in 1..8, _i2 in 1..8}
+	:= if (_i1,_i2) in SH then HS[_i1,_i2] else 0;
+data;
+param g :=
+	1	-18
+	2	-100
+	4	-42
+	7	-8
+;
+param :SJ: JS :=
+1	1	-4
+1	2	-96
+1	3	-1
+1	4	-32
+1	5	-5
+2	1	-2
+2	2	-1
+2	3	0
+2	6	-5
+2	7	11
+3	1	1
+3	8	-1
+;
+param :SH: HS :=
+1	1	2
+1	2	0
+2	1	0
+2	2	10
+3	3	0
+4	4	6
+5	5	0
+6	6	14
+6	7	-4
+7	6	-4
+7	7	12
+;

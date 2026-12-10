@@ -1,0 +1,59 @@
+# The declared outcome of every bit of enum ASL_reader_flag_bits (asl.h of
+# solvers and solvers2) on the reader dump (nldump).  The test
+# flags.declared fails when the enum has a name this file lacks.
+#
+#   name  same
+#       the dump equals dump/<fixture>.dump (feat_rows, feat_compl,
+#       svc_suf; fg_read and pfgh_read)
+#   name  dump  <suffix>  <readers>
+#       with these readers the dump is dump/<fixture>.<suffix>.dump for
+#       the fixtures that have one; with the others the plain dump
+#   name  replace  <suffix>
+#       the dump with val=1 is dump/<fixture>.<suffix>.dump for the
+#       fixtures that have one, written by hand: the objective c*t with
+#       t only in the row a*t + e(x) (relop) rhs becomes c*(rhs - e(x))/a;
+#       t and the row are removed; counts as Hooking Your Solver to AMPL
+#       defines them for the new problem; Ograd lists the variables of
+#       the new objective (0 for the nonlinear ones); values from the
+#       fixture's .exp (f = c*(t0 - body/a))
+#   name  jac
+#       the problem changes (no expected dump): goff and jacval must
+#       agree with the linear coefficients (feat_compl, also with
+#       ASL_rowwise_jac)
+#   name  elsewhere  <tests>
+#       tested by the tests named
+
+ASL_J_zerodrop               dump  zerodropJ   pfgh
+ASL_G_zerodrop               dump  zerodropG   pfgh
+ASL_GJ_zerodrop              dump  zerodropGJ  pfgh
+ASL_findgroups               same
+ASL_findOgroups              same
+ASL_findCgroups              same
+ASL_find_c_class             same
+ASL_find_o_class             same
+ASL_find_co_class            same
+ASL_return_read_err          elsewhere  readerr.*
+ASL_keep_all_suffixes        elsewhere  suffix.*
+ASL_allow_CLP                elsewhere  every nldump and svccheck run
+ASL_find_default_no_groups   same
+ASL_omit_all_suffixes        same
+ASL_keep_derivs              same
+ASL_allow_missing_funcs      same
+ASL_forbid_missing_funcs     same
+ASL_no_linear_cc_rhs_adjust  dump  noadjust    fg|pfgh
+ASL_cc_simplify              jac
+# feat_objrep (inequality), feat_objrep_eq (equality); the other with
+# each flag must stay as it is
+ASL_obj_replace_ineq         replace  objrep  feat_objrep
+ASL_obj_replace_eq           replace  objrep  feat_objrep_eq
+ASL_rowwise_jac              elsewhere  dump.*.rowwise
+ASL_want_A_vals              elsewhere  dump.*.wantavals
+ASL_sep_U_arrays             elsewhere  dump.*.sep
+ASL_allow_Z                  same
+# with caller A_vals: A_colstartsZ instead of A_colstarts
+ASL_use_Z                    elsewhere  dump.*.avalsZ
+# set by qp_read itself (qp_opify), not by a caller
+ASL_opified                  elsewhere  dump.*-qp
+# solvers2 only
+ASL_no_ew0_alloc             same
+ASL_defer_nonlin             same

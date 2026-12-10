@@ -1,0 +1,3 @@
+# At w = 2 the values exist, but the derivatives of (-2)^w do not.
+objgrd 0
+jacval 0
