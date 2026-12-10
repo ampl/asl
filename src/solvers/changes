@@ -3745,3 +3745,6 @@ ASL_OI_want_funcadd and is otherwise rejected as an unknown switch.
 constant c, in fg_read with derivatives:  the evaluation stopped with
 "Unexpected opno" because eval1 lacked these forms; they are now
 evaluated as in solvers, also for a negative constant c.
+  solvers2/eval2.c, pshvprod.c:  signpow(x,2) in pfgh_read:  for x < 0
+the Hessian had the wrong sign (the second derivative was taken as 2,
+not 2*sign(x)).

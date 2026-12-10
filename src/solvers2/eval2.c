@@ -2408,6 +2408,9 @@ alignarg(more_Csignpow1:)
 		r = (Eresult*)(w + o[1]);
 		g->O = t*L;
 		g->dL = t + t;
+		/* 2*sign(L); the reader's initial 2 (wkinit2) is right */
+		/* only for L >= 0 */
+		g->dL2 = L < 0. ? -2. : 2.;
 		o += 3;
 		goto top;
 

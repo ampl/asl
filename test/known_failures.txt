@@ -1287,34 +1287,6 @@ qp.op_trunc0_con.asl2-pfgh
 qp.op_trunc1_con.asl2-fg
 qp.op_trunc1_con.asl2-pfgh
 
-# signpow(u, 2) with u < 0: solvers2 pfgh_read Hessian has the wrong sign
-deriv.op_signpow_neg.asl2-pfgh.0v
-deriv.op_signpow_neg.asl2-pfgh.1g
-deriv.op_signpow_neg.asl2-pfgh.1v
-deriv.op_signpow_neg.asl2-pfgh.binary
-hvseq.op_signpow_neg.asl2-pfgh
-hvseq.op_signpow_neg.asl2-pfgh-D
-hvseq.op_signpow_neg.asl2-pfgh-F
-hvseq.op_signpow_neg.asl2-pfgh-G
-hvseq.op_signpow_neg.asl2-pfgh-I
-hvseq.op_signpow_neg.asl2-pfgh-Q
-hvseq.op_signpow_neg.asl2-pfgh-R
-hvseq.op_signpow_neg.asl2-pfgh-S
-hvseq.op_signpow_neg.asl2-pfgh-W
-hvseq.op_signpow_neg.asl2-pfgh-Y
-hvseq.op_signpow_neg.asl2-pfgh-d
-hvseq.op_signpow_neg.asl2-pfgh-h
-hvseq.op_signpow_neg.asl2-pfgh-i
-hvseq.op_signpow_neg.asl2-pfgh-m
-hvseq.op_signpow_neg.asl2-pfgh-o
-hvseq.op_signpow_neg.asl2-pfgh-q
-hvseq.op_signpow_neg.asl2-pfgh-r
-hvseq.op_signpow_neg.asl2-pfgh-s
-hvseq.op_signpow_neg.asl2-pfgh-w
-hvseq.op_signpow_neg.asl2-pfgh-y
-hvseq.op_signpow_neg.asl2-pfgh-z
-rtrip.op_signpow_neg.asl2-pfgh.g
-
 # signpow with a constant exponent in its aligned form: solvers2 pfgh_read stops (Bad *o in hv_back)
 deriv.op_signpow_funvc.asl2-pfgh.0v
 deriv.op_signpow_funvc.asl2-pfgh.1g

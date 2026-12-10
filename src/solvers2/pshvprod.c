@@ -672,11 +672,19 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			break;
 
 		case OP_2POW1:
-		case OP_2signpow1:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->adO += r->adO * r->dL;
 			L->aO  += r->aO * r->dL  +  2. * r->adO * L->dO;
+			break;
+
+		/* signpow(L,2) = |L|*L: the second derivative is 2*sign(L) */
+		case OP_2signpow1:
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			L->adO += r->adO * r->dL;
+			L->aO  += r->aO * r->dL
+				+ (L->O < 0. ? -2. : 2.) * r->adO * L->dO;
 			break;
 
 /*		case Hv_vararg:	*/
