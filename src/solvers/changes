@@ -3757,3 +3757,6 @@ from c^y instead of |c|^y, giving evaluation errors for a nonintegral y.
   solvers2/pshvprod.c:  the Hessian computation for a defined variable
 used in several places misread a backward link in its aligned form
 (not known to arise in practice).
+  solvers2/fg_write.c:  x^y and signpow(x,y) with a constant x, read
+by fg_wread with ASL_keep_derivs:  fg_write stored the result in the
+wrong cell, so the expression was written as 0 or fg_write crashed.

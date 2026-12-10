@@ -718,7 +718,9 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 		en->opno = OPNUM;
 		en->opcl = Enum;
 		en->v = rp[0];
-		w[o[1]] = e = Ealloc(S, sizeof(expr));
+		/* the result is o[6], as in eval1.c (o[1] is part of */
+		/* the constant or, aligned, the exponent) */
+		w[o[6]] = e = Ealloc(S, sizeof(expr));
 		e->opno = OPPOW;
 		e->opcl = Binop;
 		e->L = (expr*)en;
@@ -734,7 +736,9 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 		en->opno = OPNUM;
 		en->opcl = Enum;
 		en->v = rp[0];
-		w[o[1]] = e = Ealloc(S, sizeof(expr));
+		/* the result is o[6], as in eval1.c (o[1] is part of */
+		/* the constant or, aligned, the exponent) */
+		w[o[6]] = e = Ealloc(S, sizeof(expr));
 		e->opno = OPsignpow;
 		e->opcl = Binop;
 		e->L = (expr*)en;

@@ -1586,10 +1586,6 @@ rtrip.op_min2_s2.asl2-fg.b
 rtrip.op_min2_s2.asl2-fg.g
 rtrip.op_min2_s2.asl2-fg.gk
 rtrip.op_min2_s2.asl2-pfgh.g
-rtrip.op_signpow_funcv.asl2-fg.b
-rtrip.op_signpow_funcv.asl2-fg.g
-rtrip.op_signpow_funcv.asl2-fg.gk
-rtrip.op_signpow_funcv.asl2-pfgh.g
 
 # fg_write, solvers: count, numberof and the counting conditions (atleast, atmost, exactly, alldiff) are not written (unexpected type 11 in eput)
 # Issue #56.
