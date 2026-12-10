@@ -907,8 +907,14 @@ eread(EdRead *R, uint *deriv, uint atop)
 				if (ja) {
 					wlast = rv + 3;
 					k = powops[3];
+					/* derps run in reverse order of creation: */
+					/* when ka reuses ja's cell, ja's derp must */
+					/* run last */
+					if (ka == ja)
+						new_derp(S, ja, ka, rv+2);
 					new_derp(S, ia, ka, rv+1);
-					new_derp(S, ja, ka, rv+2);
+					if (ja != ka)
+						new_derp(S, ja, ka, rv+2);
 					}
 				else {
 					wlast = rv + 2;

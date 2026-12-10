@@ -1531,22 +1531,6 @@ rtrip.op_signpow_negvar.asl2-pfgh.g
 sphes1.op_signpow_negvar.asl2-pfgh
 sphes2.op_signpow_negvar.asl2-pfgh
 
-# pow and signpow with a variable base and an expression exponent: solvers2 fg_read gradient wrong
-deriv.op_pow_ve.asl2-fg.0v
-deriv.op_pow_ve.asl2-fg.1g
-deriv.op_pow_ve.asl2-fg.1v
-deriv.op_pow_ve.asl2-fg.binary
-deriv.op_signpow_ve.asl2-fg.0v
-deriv.op_signpow_ve.asl2-fg.1g
-deriv.op_signpow_ve.asl2-fg.1v
-deriv.op_signpow_ve.asl2-fg.binary
-rtrip.op_pow_ve.asl2-fg.b
-rtrip.op_pow_ve.asl2-fg.g
-rtrip.op_pow_ve.asl2-fg.gk
-rtrip.op_signpow_ve.asl2-fg.b
-rtrip.op_signpow_ve.asl2-fg.g
-rtrip.op_signpow_ve.asl2-fg.gk
-
 # if, logistic, or a power with a floor exponent in a defined variable shared by several terms (Hessian funnel): solvers2 pfgh_read stops (bad *o in hfg_fwd or heswork)
 # Issue #47, part 1.
 degree.op_logistic_fun.asl2-pfgh

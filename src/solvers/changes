@@ -3726,3 +3726,7 @@ the count was wrong or the program crashed.
 when the derivative of the result could reuse the storage of the
 derivative of y, the gradient contribution of x had the wrong sign
 (e.g., for v less (expression) with a variable v).
+  solvers2/fg_read.c:  x^y and signpow(x,y) in fg_read with x and y
+both nonconstant:  when the derivative of the result could reuse the
+storage of the derivative of y (e.g., for v^(expression) with a
+variable v), the gradient contribution of x was wrong.
