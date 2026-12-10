@@ -7,38 +7,6 @@
 # Configurations of the logs: macOS 26.7.3 arm64, Apple clang 21.0.0, Release
 # BUILD_MT_LIBS=ON, BUILD_CPP=OFF, BUILD_F2C=OFF, USE_LTO=OFF
 
-# less: solvers2 pfgh_read derivatives and Hessians wrong or stop (bad *o)
-deriv.op_less_sq.asl2-pfgh.0v
-deriv.op_less_sq.asl2-pfgh.1g
-deriv.op_less_sq.asl2-pfgh.1v
-deriv.op_less_sq.asl2-pfgh.binary
-deriv.op_less_sq_s1.asl2-pfgh.0v
-deriv.op_less_sq_s1.asl2-pfgh.1g
-deriv.op_less_sq_s1.asl2-pfgh.1v
-deriv.op_less_sq_s1.asl2-pfgh.binary
-deriv.op_less_sq_s2.asl2-pfgh.0v
-deriv.op_less_sq_s2.asl2-pfgh.1g
-deriv.op_less_sq_s2.asl2-pfgh.1v
-deriv.op_less_sq_s2.asl2-pfgh.binary
-ident.op_less_sq.asl2-pfgh.0
-ident.op_less_sq.asl2-pfgh.1
-ident.op_less_sq_s1.asl2-pfgh.0
-ident.op_less_sq_s1.asl2-pfgh.1
-ident.op_less_sq_s2.asl2-pfgh.0
-ident.op_less_sq_s2.asl2-pfgh.1
-rtrip.op_less_sq.asl2-pfgh.g
-rtrip.op_less_sq_s1.asl2-pfgh.g
-rtrip.op_less_sq_s2.asl2-pfgh.g
-scale.op_less_sq.asl2-pfgh.lagfirst
-scale.op_less_sq.asl2-pfgh.scale
-scale.op_less_sq_s1.asl2-pfgh.lagfirst
-scale.op_less_sq_s1.asl2-pfgh.scale
-scale.op_less_sq_s2.asl2-pfgh.lagfirst
-scale.op_less_sq_s2.asl2-pfgh.scale
-sphes2.op_less_sq.asl2-pfgh
-sphes2.op_less_sq_s1.asl2-pfgh
-sphes2.op_less_sq_s2.asl2-pfgh
-
 # count as a number: solvers pfgh_read gradient and Hessian
 # Issue #41.
 deriv.num_count.asl-pfgh.0v

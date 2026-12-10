@@ -3730,3 +3730,7 @@ derivative of y, the gradient contribution of x had the wrong sign
 both nonconstant:  when the derivative of the result could reuse the
 storage of the derivative of y (e.g., for v^(expression) with a
 variable v), the gradient contribution of x was wrong.
+  solvers2/sphes.c:  x less c and c less y with a constant c:  the
+Hessian sparsity structure computed by sphes depended on the values of
+the operands at the most recent evaluation, so nonzeros could be
+missing from the structure and sphes Hessian values were wrong.

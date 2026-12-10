@@ -99,7 +99,8 @@ hv_fwd(int *o, real *w, int *oend)	/* for determining sparsity */
 alignarg(more_OPLESS01:)
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
-			r->dO = r->dL * R->dO;
+			/* structure only: not r->dL, which depends on x */
+			r->dO = R->dO;
 			o = o1;
 			break;
 
@@ -189,7 +190,8 @@ alignarg(more_OPLESS2:)
 alignarg(more_OPLESS10:)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
-			r->dO = r->dL * L->dO;
+			/* structure only: not r->dL, which depends on x */
+			r->dO = L->dO;
 			o = o1;
 			break;
 
