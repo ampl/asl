@@ -1,0 +1,40 @@
+# Tests of known library defects whose outcome depends on memory contents
+# or on the platform: they get the CTest label known-failure, like the
+# tests of known_failures.txt, but may pass, so an unexpected pass is not
+# reported.  One regular expression per line, matched against the whole
+# test name ("#" starts a comment line).  Each needs its reason.  CMake and
+# gen/known_failures.py (Python) both match them, so only the syntax they
+# share: anchors "^" and "$", ".", "*", "+", "?", "[...]", "(...)", "|"
+# and escaped characters such as "\."; no "\d", "\w", "\s", "{n}" or
+# "(?" (the script rejects them).
+
+# Integer constants in binary files: the solvers fgh reader reads them
+# into a long, the binary reader writes an int; the upper half is whatever
+# the memory held (fails or passes by compiler, options and platform).
+^(deriv|value)\..*\.asl-fgh\.binary$
+
+# numberof in the condition of an if: solvers2 pfgh reads outside its work
+# array; sphcheck crashes or reports an evaluation error by memory content.
+# With fg_read, the quadratic check (idcheck qp) crashes or passes by
+# memory content as well.
+^sphes1\.if_numberof\.asl2-pfgh$
+^qp\.if_numberof\.asl2-fg$
+
+# numberof in an objective: scaling with solvers2 pfgh sometimes changes
+# its value by one when the same point is evaluated again.
+^scale\.num_numberof_min\.asl2-pfgh\.lag2$
+
+# implies-else (==> ... else) in the condition of an if: the solvers
+# pfgh_read (derpadjust) follows a wild pointer; under AddressSanitizer
+# every read fails, in other builds the outcome depends on memory
+# contents (here the second problem instance of sphes2 crashes; also in
+# the shifted copies).
+^sphes2\.if_impelse(_s[12])?\.asl-pfgh$
+
+# less: solvers2 fg_read evaluates the operation from a layout it did not
+# write (see known_failures.txt); the identity and scaling checks compare
+# two such evaluations and pass now and then.
+^(ident|scale)\.op_less[a-z0-9_]*\.asl2-fg\.[a-z0-9]+$
+# The value checks of op_less_funsh, read the same way (the binary copy,
+# and mode d), crash or pass by memory content.
+^value\.op_less_funsh\.asl2-fg\.(binary|d)$
