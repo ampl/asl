@@ -3754,3 +3754,6 @@ aligned form.
   solvers2/eval2.c:  signpow(c,y) with a constant c < 0 in a group of a
 partially separable function in pfgh_read:  the value was computed
 from c^y instead of |c|^y, giving evaluation errors for a nonintegral y.
+  solvers2/pshvprod.c:  the Hessian computation for a defined variable
+used in several places misread a backward link in its aligned form
+(not known to arise in practice).

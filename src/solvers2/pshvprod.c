@@ -1149,15 +1149,15 @@ alignarg(more_func:)
 			o = *(int**)(o+2);
 			continue;
 
-		case OPGOTOBalign:
-			++o;
-
 		case OPCPOW1align:
 		case OPCsignpow1align:
 			r = (Eresult*)(w + o[2]);
 			rp = (real*)&o[5];
 			o = (int*)&rp[1];
 			break;
+
+		case OPGOTOBalign:	/* as in hv_fwd */
+			++o;
 #endif
 		case OPGOTOB:
 			pop = (int**)(o+1);
