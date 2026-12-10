@@ -2879,8 +2879,12 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 	w = ew->w;
 	V = (Varval*)w;
 	vp = (Varval*)ew->dv;
-	if (ew->x0kind & ASL_first_x) {
-		if (!(s = X0))
+	if (ew->x0kind & (ASL_first_x | ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (!(ew->x0kind & ASL_first_x))
+			s = ew->Lastx;
+		else if (!(s = X0))
 			memset(s = ew->Lastx, 0, n_var*sizeof(real));
 		xp_check_ASL(ew, s);
 		ew->x0kind &= ~ASL_first_x;
@@ -3141,8 +3145,12 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	w = ew->w;
 	V = (Varval*)w;
 	vp = (Varval*)ew->dv;
-	if (ew->x0kind & ASL_first_x) {
-		if (!(s = X0))
+	if (ew->x0kind & (ASL_first_x | ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (!(ew->x0kind & ASL_first_x))
+			s = ew->Lastx;
+		else if (!(s = X0))
 			memset(s = ew->Lastx, 0, n_var*sizeof(real));
 		xp_check_ASL(ew, s);
 		ew->x0kind &= ~ASL_first_x;

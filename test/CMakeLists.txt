@@ -174,15 +174,20 @@ foreach(file ${ASL_TEST_FIXTURES})
     endforeach()
     # The error is in a defined variable shared by the objective and the
     # constraint: a second evaluation at the same point must report it
-    # again (o: objval twice, c: conval twice, s: objval, sphsetup,
-    # objval, k: xknowne, then objval), not use the values it left.
+    # again (o: objval twice, c: conval twice, g: objgrd twice, j: jacval
+    # twice, s: objval, sphsetup, objval, k: xknowne, then objval; after
+    # objval, h: hvinit and hvcomp, d: hvcompd, z: hvcomps, e: sphese,
+    # f: fullhese; i: hvinite, then hvcomp), not use the values it left.
     foreach(config ${ASL_TEST_CONFIGS})
       string(REPLACE ":" ";" parts ${config})
       list(GET parts 0 lib)
       list(GET parts 1 reader)
-      set(modes o c k)
+      set(modes o c g j k)
+      if(NOT reader STREQUAL "fg")
+        list(APPEND modes h d z)
+      endif()
       if(reader STREQUAL "pfgh")
-        list(APPEND modes s)
+        list(APPEND modes s i e f)
       endif()
       foreach(mode ${modes})
         add_test(NAME evalagain.${fixture}.${lib}-${reader}-${mode}

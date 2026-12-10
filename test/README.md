@@ -94,10 +94,14 @@ may be reported (built with `WANT_INFNAN`: no error, and `H[Q,Q]` is `+inf`).
 
 `evalagain` (both libraries, every reader) checks that an evaluation error in
 a shared defined variable (`sphserr1`) is reported again by a second call at
-the same point: `objval` twice, `conval` twice, `xknowne` then `objval`, and
-(pfgh) `objval`, `sphsetup`, `objval`. Before, the point counted as evaluated
-after the error, and the second call returned the values that the failed
-evaluation left, without an error.
+the same point: `objval` twice, `conval` twice, `objgrd` twice, `jacval` twice,
+`xknowne` then `objval`, and (pfgh) `objval`, `sphsetup`, `objval`. Before, the
+point counted as evaluated after the error, and the second call returned the
+values that the failed evaluation left, without an error. The Hessian routines
+must report it too: after `objval`, `hvinit` and `hvcomp`, `hvcompd`, `hvcomps`
+(fgh, pfgh), `sphese` and `fullhese` (pfgh); after `hvinite`, `hvcomp` (pfgh).
+They tested only whether x was the first one and computed with the values the
+failed evaluation left.
 
 `hesmatrix` (both libraries) reads a fixture again for every combination of
 Hessian entry point (`sphes` with and without `sphsetup`, `sphese`, `hvcomp`

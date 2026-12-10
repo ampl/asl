@@ -1234,8 +1234,12 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 
 	ASL_CHECK(a, ASL_read_pfgh, "hvpcompi");
 	asl = (ASL_pfgh*)a;
-	if (x0kind == ASL_first_x) {
-		if (!(s = X0))
+	if (x0kind == ASL_first_x || (x0kind & ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (x0kind & ASL_redo_x)
+			s = Lastx;
+		else if (!(s = X0))
 			memset(s = Lastx, 0, n_var*sizeof(real));
 		co_index = co;
 		xp_check_ASL(asl, s);
@@ -1406,8 +1410,12 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 
 	ASL_CHECK(a, ASL_read_pfgh, "hvpcompi");
 	asl = (ASL_pfgh*)a;
-	if (x0kind == ASL_first_x) {
-		if (!(s = X0))
+	if (x0kind == ASL_first_x || (x0kind & ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (x0kind & ASL_redo_x)
+			s = Lastx;
+		else if (!(s = X0))
 			memset(s = Lastx, 0, n_var*sizeof(real));
 		co_index = co;
 		xp_check_ASL(asl, s);

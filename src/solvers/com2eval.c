@@ -466,6 +466,8 @@ hv2comp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	if (nobj >= 0 && nobj < n_obj) {
 		no = nobj;
@@ -603,6 +605,8 @@ hv2compd_ASL(ASL *a, real *hv, const real *p, int co)
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	n = n_var;
 	memset(hv, 0, n*sizeof(real));
@@ -758,6 +762,8 @@ hv2comps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	n = n_var;
 	memset(hv, 0, n*sizeof(real));

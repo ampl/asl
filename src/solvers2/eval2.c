@@ -3596,8 +3596,12 @@ xpsg_check_ASL(EvalWorkspace *ew, int nobj, const real *ow, const real *y)
 	asl = (ASL_pfgh*)ew->asl;
 	nc = nlc;
 	no = nlo;
-	if (ew->x0kind & ASL_first_x) {
-		if (!(x = X0))
+	if (ew->x0kind & (ASL_first_x | ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (!(ew->x0kind & ASL_first_x))
+			x = ew->Lastx;
+		else if (!(x = X0))
 			memset(x = ew->Lastx, 0, n_var*sizeof(real));
 		if (y) {
 			for(i = 0; i < nc; ++i) {

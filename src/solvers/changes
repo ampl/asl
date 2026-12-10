@@ -3686,3 +3686,10 @@ no cases for the aligned forms, and heswork and hfg_fwd (Hessians of
 defined variables used nonlinearly in several places) stepped over the
 operation with a wrong length or not at all.  Gradients, Hessian-vector
 products and sphes were wrong, or the program stopped with "bad *o".
+  com2eval.c, conpval.c, pshvprod.c (solvers), solvers2/eval2.c,
+solvers2/pshvprod.c:  the Hessian routines (hvinit, hvinite, hvcomp,
+hvcompd, hvcomps, sphes, fullhes, duthes and their variants with
+nerror) did not test ASL_redo_x: after an evaluation error in the
+shared defined variables at x (e.g., in objval or hvinite), they
+computed with the values that the failed evaluation left and reported
+no error.  Now they evaluate at x again and report the error again.

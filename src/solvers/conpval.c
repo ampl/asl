@@ -937,8 +937,12 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 
 	nc = nlc;
 	no = nlo;
-	if (x0kind == ASL_first_x) {
-		if (!(x = X0))
+	if (x0kind == ASL_first_x || (x0kind & ASL_redo_x)) {
+		/* ASL_redo_x: an evaluation error at Lastx; evaluate */
+		/* there again, so the error is reported again */
+		if (x0kind & ASL_redo_x)
+			x = Lastx;
+		else if (!(x = X0))
 			memset(x = Lastx, 0, n_var*sizeof(real));
 		if (y) {
 			for(i = 0; i < nc; ++i) {
