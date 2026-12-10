@@ -1227,7 +1227,7 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 		}
 	else if (!(T = ewalk1(S, e)) || zerodiv) {
  done:
-		return T ? -2L : -1L;
+		return T && zerodiv ? -2L : -1L;
 		}
 
 	if (od) {

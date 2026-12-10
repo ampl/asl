@@ -1264,12 +1264,10 @@ qp.feat_objs.asl2-fg
 qp.feat_objs.asl2-pfgh
 qp.feat_qp.asl2-fg
 qp.feat_qp.asl2-pfgh
-qp.feat_qpnl1.asl2-pfgh
 qp.feat_rows.asl2-fg
 qp.feat_rows.asl2-pfgh
 qp.op_atan2_con.asl2-fg
 qp.op_atan2_con.asl2-pfgh
-qp.op_if_cst.asl2-pfgh
 qp.op_intdiv_con.asl2-fg
 qp.op_intdiv_con.asl2-pfgh
 qp.op_less_con.asl2-fg

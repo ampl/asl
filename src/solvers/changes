@@ -3734,3 +3734,6 @@ variable v), the gradient contribution of x was wrong.
 Hessian sparsity structure computed by sphes depended on the values of
 the operands at the most recent evaluation, so nonzeros could be
 missing from the structure and sphes Hessian values were wrong.
+  solvers2/nqpcheck.c, mqpcheckv.c:  after pfgh_read, nqpcheck and
+mqpcheckv could return -2 (division by zero) instead of -1 for a
+nonquadratic function, depending on the order of its terms.
