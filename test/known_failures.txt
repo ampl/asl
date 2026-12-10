@@ -1287,32 +1287,6 @@ qp.op_trunc0_con.asl2-pfgh
 qp.op_trunc1_con.asl2-fg
 qp.op_trunc1_con.asl2-pfgh
 
-# signpow with a constant exponent in its aligned form: solvers2 pfgh_read stops (Bad *o in hv_back)
-deriv.op_signpow_funvc.asl2-pfgh.0v
-deriv.op_signpow_funvc.asl2-pfgh.1g
-deriv.op_signpow_funvc.asl2-pfgh.1v
-deriv.op_signpow_funvc.asl2-pfgh.binary
-deriv.op_signpow_vc_s2.asl2-pfgh.0v
-deriv.op_signpow_vc_s2.asl2-pfgh.1g
-deriv.op_signpow_vc_s2.asl2-pfgh.1v
-deriv.op_signpow_vc_s2.asl2-pfgh.binary
-ident.op_signpow_funvc.asl2-pfgh.0
-ident.op_signpow_funvc.asl2-pfgh.1
-ident.op_signpow_vc_s2.asl2-pfgh.0
-ident.op_signpow_vc_s2.asl2-pfgh.1
-rtrip.op_signpow_funvc.asl2-pfgh.g
-rtrip.op_signpow_vc_s2.asl2-pfgh.g
-scale.op_signpow_funvc.asl2-pfgh.lagfirst
-scale.op_signpow_funvc.asl2-pfgh.scale
-scale.op_signpow_vc_s2.asl2-pfgh.conival
-scale.op_signpow_vc_s2.asl2-pfgh.lag2
-scale.op_signpow_vc_s2.asl2-pfgh.lagfirst
-scale.op_signpow_vc_s2.asl2-pfgh.scale
-sphes1.op_signpow_funvc.asl2-pfgh
-sphes1.op_signpow_vc_s2.asl2-pfgh
-sphes2.op_signpow_funvc.asl2-pfgh
-sphes2.op_signpow_vc_s2.asl2-pfgh
-
 # signpow(c, y) with c < 0 in a group:
 # solvers2 pfgh_read reports an evaluation error
 deriv.op_signpow_neggroup.asl2-pfgh.0v

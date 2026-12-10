@@ -546,6 +546,7 @@ hv_back1(int *o, real *w, int *oend)
 		case nOPPOW10:
 		case nOPPOW1i:
 		case nOPCsignpow1:
+	alignarg(case OPCsignpow1align:)
 		case nOPsignpow10:
 		case nOPsignpow1i:
 		case OP_acos1:
