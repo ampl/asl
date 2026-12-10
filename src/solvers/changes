@@ -3781,3 +3781,25 @@ body), the next of these calls at the same x with the same weights
 used the values that the failed evaluation left and reported no error:
 the point and weights were recorded as evaluated before the
 evaluation.  They are now recorded only after it succeeds.
+  solvers2/eval1.c:  fg_read, values computed with want_deriv = 0
+(as drivers ask for them in a step that needs no derivatives), then
+objgrd, congrd or jacval at the same x with want_deriv nonzero:  the
+derivative routines used the evaluations made without derivatives,
+so the gradients and Jacobian were wrong (for example, for defined
+variables shared by the objective and the constraints, and for an
+objective or constraint whose value was computed by the value-only
+call), and an error in a derivative (e.g., of sqrt at 0) was lost:
+the routine reported no error.  Shared defined variables computed
+with want_deriv = 0 are now computed again with derivatives at x
+(once per x):  those used by all functions by the first derivative
+call there, those used only by the constraints or only by the
+objectives by the first derivative call for a constraint or for an
+objective, so that a derivative error in them is reported only for
+functions that use them.  An objective or constraint whose value was
+computed with want_deriv = 0 is evaluated again by its derivative
+routine.  When all values at x are computed
+with want_deriv = 0 before the derivatives, this costs one more
+evaluation of the shared defined variables, the price of correct
+derivatives; alternating conival with want_deriv = 0 and congrd row
+by row evaluates each row twice.  Call sequences that do not set
+want_deriv = 0 cost the same as before.

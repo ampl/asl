@@ -981,7 +981,11 @@ enum { /* bits for x0kind */
 	ASL_need_comoa  = 256,	/* need to compute como adjoints */
 	ASL_x_known	= 512,
 	ASL_xknown_ignore = 1024, /* for debugging: ignore xknown() */
-	ASL_redo_x	= 2048	/* shared defined variables at Lastx incomplete */
+	ASL_redo_x	= 2048,	/* shared defined variables at Lastx incomplete */
+	ASL_noderiv_x	= 4096,	/* fg: shared defined variables at Lastx lack partials: */
+				/* those used by all functions (comb), */
+	ASL_noderiv_c	= 8192,	/* those used only by the constraints, */
+	ASL_noderiv_o	= 16384	/* those used only by the objectives */
 	};
 
 enum ASL_reader_flag_bits {	/* bits in flags arg */
