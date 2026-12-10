@@ -1733,17 +1733,6 @@ objrep.feat_objrep_eq.asl2-pfgh.both.hes
 objrep.drv_objrep_v.asl-pfgh.both.hes
 objrep.drv_objrep_v.asl2-pfgh.both.hes
 
-# hvcompd and hvcomps (pfgh_read) leave x marked as known: an evaluation
-# at another x without xknown returns the values of the earlier x, and
-# back at a point with an evaluation error it reports no error (solvers,
-# solvers2).
-erragain.drv_err.asl-pfgh.hvcompd
-erragain.drv_err.asl2-mt-pfgh.hvcompd.ws2
-erragain.drv_err.asl2-pfgh.hvcompd
-erragain.drv_errdv.asl-pfgh.hvcompd
-erragain.drv_errdv.asl2-mt-pfgh.hvcompd.ws2
-erragain.drv_errdv.asl2-pfgh.hvcompd
-
 # pfgh_read Hessian set-up (xpsg_check) recorded as done before it ran:
 # after an evaluation error there, the next hvcomp, sphes or fullhes at
 # the same x and weights reports no error and uses the values the failed

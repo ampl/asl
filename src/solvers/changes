@@ -3768,3 +3768,10 @@ that is a variable or a number:  the reader left a pointer to one of
 its local variables set, and a later operation was written through it
 into a stack frame no longer in use.  This could corrupt the stack
 (seen with link-time optimization).
+  pshvprod.c (solvers), solvers2/pshvprod.c:  hvcompd and hvcomps in
+pfgh_read left x marked as known, so a later objval, conval, objgrd or
+jacval at another x without xknown silently used the nonlinear parts
+computed at the x of the Hessian call (linear parts used the new x);
+this also happened on their early return for a linear constraint or
+objective.  They now restore the previous state.  As before, a jump
+out of them after an evaluation error leaves x known.

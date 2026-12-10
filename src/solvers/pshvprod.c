@@ -1265,8 +1265,10 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		x->aO = x->adO = 0;
 		}
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			asl->i.x_known = oxk;
 			return;
+			}
 		f = asl->P.cps + co;
 		if (asl->i.ncxval[co] != nx)
 			conpival_ASL(a, co, Lastx, 0);
@@ -1297,8 +1299,10 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		}
 	else {
 		no = -1 - co;
-		if (no >= nlo)
+		if (no >= nlo) {
+			asl->i.x_known = oxk;
 			return;
+			}
 		f = asl->P.ops + no;
 		if (asl->i.noxval[no] != nx)
 			objpval_ASL(a, no, Lastx, 0);
@@ -1366,6 +1370,7 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		}
 	if (p0)
 		del_mblk(kp, p0);
+	asl->i.x_known = oxk;	/* x was not known to the caller */
 	}
 
 /* Variant of hvpcompd_ASL that has a final nerror argument, working
@@ -1442,8 +1447,10 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 		}
 	no = -1 - co;
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			asl->i.x_known = oxk;
 			return 0;
+			}
 		f = asl->P.cps + co;
 		if (asl->i.ncxval[co] != nx)
 			conpival_ASL(a, co, Lastx, 0);
@@ -1473,8 +1480,10 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 			}
 		}
 	else {
-		if (no >= nlo)
+		if (no >= nlo) {
+			asl->i.x_known = oxk;
 			return 0;
+			}
 		f = asl->P.ops + no;
 		if (asl->i.noxval[no] != nx)
 			objpval_ASL(a, no, Lastx, 0);
@@ -1580,6 +1589,7 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 		}
 	if (p0)
 		del_mblk(kp, p0);
+	asl->i.x_known = oxk;	/* x was not known to the caller */
 	return rv;
 	}
 

@@ -2942,8 +2942,11 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		x->aO = x->adO = 0;
 		}
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return;
+			}
 		f = asl->P.cps + co;
 		if ((s = asl->i.lscale))
 			t2 = s[co];
@@ -2970,8 +2973,11 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		}
 	else {
 		no = -1 - co;
-		if (no >= nlo)
+		if (no >= nlo) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return;
+			}
 		f = asl->P.ops + no;
 		og = og0 = Ograd[no];
 		if ((s = asl->i.vscale)) {
@@ -3114,6 +3120,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
+	if (!(oxk & ASL_x_known))
+		ew->x0kind &= ~ASL_x_known;
 	}
 
 /* Variant of hvpcompd_ew_ASL that has a final nerror argument, working
@@ -3209,8 +3217,11 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		}
 	no = -1 - co;
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return 0;
+			}
 		f = asl->P.cps + co;
 		if ((s = asl->i.lscale))
 			t2 = s[co];
@@ -3236,8 +3247,11 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 			}
 		}
 	else {
-		if (no >= nlo)
+		if (no >= nlo) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return 0;
+			}
 		f = asl->P.ops + no;
 		og = og0 = Ograd[no];
 		if ((vscale = asl->i.vscale)) {
@@ -3417,6 +3431,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
+	if (!(oxk & ASL_x_known))
+		ew->x0kind &= ~ASL_x_known;
 	return rv;
 	}
 
