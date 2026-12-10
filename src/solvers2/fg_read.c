@@ -997,13 +997,16 @@ eread(EdRead *R, uint *deriv, uint atop)
 				pdb = (derpblock**)&op[4];
 				op = (int*)&pdb[2];
 				*deriv = ka;
+				if (ja && !S->negone)
+					S->negone = numind(S, -1.);
+				/* derps run in reverse order of creation: when ka */
+				/* reuses ja's cell, ja's derp must run last */
+				if (ka == ja)
+					new_derp(S, ja, ka, S->negone);
 				if (ia)
 					new_derp(S, ia, ka, S->one);
-				if (ja) {
-					if (!S->negone)
-						S->negone = numind(S, -1.);
+				if (ja && ja != ka)
 					new_derp(S, ja, ka, S->negone);
-					}
 				db = pdb[0] = (derpblock*)mem(sizeof(derpblock));
 				*db = S->curdb;
 				/* like pdb[1] below: a chain that ends here must */

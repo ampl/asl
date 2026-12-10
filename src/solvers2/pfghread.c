@@ -3732,9 +3732,14 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		op[3] = i;
 		op[4] = j;
 		pdb[1] = db_save(S, &dbsave);
+		/* derps run in reverse order of creation: when ka reuses */
+		/* ja's cell, ja's derp must run last, after ia's has read */
+		/* the adjoint of ka */
+		if (ka == ja)
+			new_derp(S, ja, ka, rv + jca);
 		if (ia)
 			new_derp(S, ia, ka, rv + 4);
-		if (ja)
+		if (ja && ja != ka)
 			new_derp(S, ja, ka, rv + jca);
 		db = pdb[0] = (derpblock*)mem(sizeof(derpblock));
 		*db = S->curdb;
