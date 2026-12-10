@@ -3751,3 +3751,6 @@ not 2*sign(x)).
   solvers2/sphes.c:  signpow(x,c) with a constant c in pfgh_read:
 sphes could stop with "Bad *o" when the operation was stored in its
 aligned form.
+  solvers2/eval2.c:  signpow(c,y) with a constant c < 0 in a group of a
+partially separable function in pfgh_read:  the value was computed
+from c^y instead of |c|^y, giving evaluation errors for a nonintegral y.

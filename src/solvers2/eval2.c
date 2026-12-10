@@ -2423,7 +2423,7 @@ alignarg(more_Csignpow1:)
 			t = -1.;
 			t0 = -t0;
 			}
-		g->O = rv.d = t*pow(L, R);
+		g->O = rv.d = t*pow(t0, R);	/* t0 = |L| */
 		o += 4;
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
