@@ -3989,6 +3989,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 					}
 				op[2] = rv = wlast;
 				wlast = rv + 6;
+				/* w[rv+4]: chosen operand, null until evaluated */
+				/* (hfg_fwd tests it) */
+				wk_add(S->asl, &S->wk0, rv + 4);
 				mmp1 = (Minmaxptrs*)&opg1[n];
 				opg2 = (int*)&mmp1[n];
 				opg2[0] = OPGOTOMM;
@@ -4287,6 +4290,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			op[2] = rv;
 			op[3] = k;
 			op[4] = a3;
+			/* v = (void**)&w[a3]: v[1], the chosen branch, is */
+			/* null until evaluated (hfg_fwd tests it) */
+			wk_add(S->asl, &S->wk0, a3 + sizeof(void*)/sizeof(real));
 			*deriv = ka;
 			S->opprev = op;
 			if (dop[0])

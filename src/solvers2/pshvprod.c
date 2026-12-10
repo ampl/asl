@@ -951,7 +951,9 @@ hv_fwd0f(EvalWorkspace *ew, cexp *c, Varval *v, int usefun)
 	v->dO = x;
 	}
 
- static void
+/* Returns 1 if a min, max or if of the funnel has no chosen operand or
+ * branch: its defined variable was never computed in this workspace. */
+ static int
 hfg_fwd(Ops *O, real *w)
 {
 	Condptrs *cp;
@@ -1066,9 +1068,10 @@ hfg_fwd(Ops *O, real *w)
 #endif
 			r = (Eresult*)&w[o[2]];
 			r->aO = 0.;
-			mmp = *(Minmaxptrs**)&w[o[2]+4];
+			if (!(mmp = *(Minmaxptrs**)&w[o[2]+4]))
+				return 1;	/* never evaluated */
 			if (!(o = mmp->f))
-				return;
+				return 0;
 			continue;	/* the chain ends at OPGOTOMM, then OPRET */
 
 /*		case Hv_if:	*/
@@ -1083,7 +1086,8 @@ hfg_fwd(Ops *O, real *w)
 		case OPIF13align:
 #endif
 			v = (void**)&w[o[4]];
-			cp = (Condptrs*)v[1];
+			if (!(cp = (Condptrs*)v[1]))
+				return 1;	/* never evaluated */
 			o = cp->f;
 			continue;
 
@@ -1133,7 +1137,7 @@ alignarg(more_func:)
 		case OPGOTOF2:
 		case OPGOTOF2n:
 			if (!(o = *(int**)(o+1)))
-				return;
+				return 0;
 			continue;
 
 		case OPVARREF:	/* plain-variable operand of min/max */
@@ -1141,7 +1145,7 @@ alignarg(more_func:)
 			continue;
 
 		case OPRET:	/* end of a defined variable ending in min/max */
-			return;
+			return 0;
 
 		case OPGOTOMM:
 			o += 2;
@@ -1157,7 +1161,7 @@ alignarg(more_func:)
 		case OPGOTOF2align:
 		case OPGOTOF2nalign:
 			if (!(o = *(int**)(o+2)))
-				return;
+				return 0;
 			continue;
 
 		case OP_NEXTBLKalign:
@@ -1188,6 +1192,7 @@ alignarg(more_func:)
 		if (o0 == oend)
 			break;
 		}
+	return 0;
 	}
 
  static void
@@ -1493,7 +1498,14 @@ funnelhes_ew_ASL(EvalWorkspace *ew)
 		do V[*vp++].aO = 0.;
 		   while(vp < vpe);
 
-		hfg_fwd(&c->o, w);
+		/* Funnels of all functions are recomputed, also of functions */
+		/* not evaluated at this x, whose Hessians are not used.  The */
+		/* operands chosen by min, max and if are set by evaluations: */
+		/* skip a defined variable never computed in this workspace, */
+		/* whose min, max or if have no chosen operand (null: the */
+		/* reader lists these cells in wkinit0). */
+		if (hfg_fwd(&c->o, w))
+			continue;
 		hfg_back(&c->o, w);
 
 		vp = hf->vp;

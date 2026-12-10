@@ -1460,18 +1460,6 @@ hvseq.op_if_funcst.asl2-pfgh-w
 hvseq.op_if_funcst.asl2-pfgh-y
 hvseq.op_if_funcst.asl2-pfgh-z
 
-# min or max in a Hessian funnel: solvers2 hvcomp of a Lagrangian without
-# the objective that holds the funnel, before that objective is
-# evaluated, crashes in funnelhes (hvseq modes Q and R)
-hvseq.op_max2_fun3.asl2-pfgh-Q
-hvseq.op_max2_fun3.asl2-pfgh-R
-hvseq.op_max2_funsq.asl2-pfgh-Q
-hvseq.op_max2_funsq.asl2-pfgh-R
-hvseq.op_max2_funvar.asl2-pfgh-Q
-hvseq.op_max2_funvar.asl2-pfgh-R
-hvseq.op_min2_fun3.asl2-pfgh-Q
-hvseq.op_min2_fun3.asl2-pfgh-R
-
 # fg_write, solvers2: crashes on min and max lists, n-ary sums, and, or; stops on not (Unexpected opno in eval1_ASL)
 # Issue #56.
 rtrip.cmb_nary.asl2-fg.b

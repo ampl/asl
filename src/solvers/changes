@@ -3823,3 +3823,11 @@ the chain of the selected operand of min or max, skipped the links
 of the chain to the next operation, and lacked a plain-variable
 operand and the end of a defined variable.  It now follows the chain
 as the other Hessian code does.
+  solvers2/pfghread.c, solvers2/pshvprod.c:  min, max or if in a
+defined variable for which pfgh_read builds a Hessian funnel:  hvcomp
+or sphes called before the objective or constraint that uses the
+variable was evaluated (e.g., with weights for the constraints only)
+could crash:  the funnel code followed the operand chosen by the min
+or max (or the branch chosen by the if), which only an evaluation
+records, from a workspace cell never set.  These cells now start null,
+and the funnel of a defined variable never computed is skipped.
