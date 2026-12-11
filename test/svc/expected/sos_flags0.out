@@ -1,0 +1,4 @@
+suf_sos 3 sets, 11 members; sizes 15 9 -> 12 4
+set 0 type 2 priority 0: w[1] 10 w[2] 20 w[3] 30 w[4] 40
+set 1 type 1 priority 9: y[1] 1 y[2] 2 y[3] 3
+set 2 type 2 priority 7: (cost@x@lambda)[0] -1 (cost@x@lambda)[1] 0 (cost@x@lambda)[2] 1 (cost@x@lambda)[3] 2.5

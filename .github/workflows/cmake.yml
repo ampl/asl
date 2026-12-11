@@ -9,6 +9,8 @@ on:
 env:
   # Customize the CMake build type here (Release, Debug, RelWithDebInfo, etc.)
   BUILD_TYPE: Release
+  # Enable for a reference job after checking its known-failure log.
+  kf_strict: "OFF"
 
 jobs:
   build:
@@ -18,6 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         ubuntu_version: [22.04, 24.04]
+        # ON: the tests also run a subset (label mt) with asl-mt and
+        # asl2-mt (test/CMakeLists.txt, ASL_TEST_MT)
         mt: [ON, OFF]
 
     steps:
@@ -31,7 +35,32 @@ jobs:
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
     - name: Test
-      run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2
+      run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2 --timeout 300 -LE known-failure --output-log ${{github.workspace}}/build/test.log
+
+    # Tests of known library defects (test/known_failures.txt,
+    # known_failures_flaky.txt): they fail, which does not fail the build ...
+    - name: Test known failures
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} -j 2 --timeout 300 -L known-failure --output-log ${{github.workspace}}/build/known_failures.log
+
+    # The logs: the known-failure log for gen/known_failures.py, which
+    # merges the logs of several configurations, and the Test step's.
+    - name: Upload the test logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: known-failures-ubuntu-${{ matrix.ubuntu_version }}-mt-${{ matrix.mt }}
+        path: |
+          ${{github.workspace}}/build/known_failures.log
+          ${{github.workspace}}/build/test.log
+        if-no-files-found: warn
+
+    # Listed passes warn unless strict checking is enabled for this job;
+    # a failed test that is not listed (labelled through a fixture) fails.
+    - name: Check known failures
+      if: ${{ !cancelled() }}
+      run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake
       
   MSVC:
     name: windows-${{ matrix.win_version }}-mt-${{ matrix.mt }}
@@ -53,7 +82,32 @@ jobs:
         run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
       - name: Test
-        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2 --timeout 300 -LE known-failure --output-log ${{github.workspace}}/build/test.log
+
+      # Tests of known library defects (test/known_failures.txt,
+      # known_failures_flaky.txt): they fail, which does not fail the build ...
+      - name: Test known failures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} -j 2 --timeout 300 -L known-failure --output-log ${{github.workspace}}/build/known_failures.log
+
+      # The logs: the known-failure log for gen/known_failures.py, which
+      # merges the logs of several configurations, and the Test step's.
+      - name: Upload the test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-failures-windows-${{ matrix.win_version }}-mt-${{ matrix.mt }}
+          path: |
+            ${{github.workspace}}/build/known_failures.log
+            ${{github.workspace}}/build/test.log
+          if-no-files-found: warn
+
+      # Listed passes warn unless strict checking is enabled for this job;
+      # a failed test that is not listed (labelled through a fixture) fails.
+      - name: Check known failures
+        if: ${{ !cancelled() }}
+        run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake
 
   MinGW-w64:
     runs-on: windows-2022
@@ -90,7 +144,32 @@ jobs:
         run: cmake --build '${{github.workspace}}/build' --config ${{env.BUILD_TYPE}}
 
       - name: Test
-        run: ctest --test-dir '${{github.workspace}}/build' -C ${{env.BUILD_TYPE}} --output-on-failure -j 2
+        run: ctest --test-dir '${{github.workspace}}/build' -C ${{env.BUILD_TYPE}} --output-on-failure -j 2 --timeout 300 -LE known-failure --output-log '${{github.workspace}}/build/test.log'
+
+      # Tests of known library defects (test/known_failures.txt,
+      # known_failures_flaky.txt): they fail, which does not fail the build ...
+      - name: Test known failures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ctest --test-dir '${{github.workspace}}/build' -C ${{env.BUILD_TYPE}} -j 2 --timeout 300 -L known-failure --output-log '${{github.workspace}}/build/known_failures.log'
+
+      # The logs: the known-failure log for gen/known_failures.py, which
+      # merges the logs of several configurations, and the Test step's.
+      - name: Upload the test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-failures-msys2-${{ matrix.msystem }}-mt-${{ matrix.mt }}
+          path: |
+            ${{github.workspace}}/build/known_failures.log
+            ${{github.workspace}}/build/test.log
+          if-no-files-found: warn
+
+      # Listed passes warn unless strict checking is enabled for this job;
+      # a failed test that is not listed (labelled through a fixture) fails.
+      - name: Check known failures
+        if: ${{ !cancelled() }}
+        run: cmake -DLOG='${{github.workspace}}/build/known_failures.log' -DSTRICT=${{ env.kf_strict }} -P '${{github.workspace}}/test/check_known_failures.cmake'
   macos:
     runs-on: macos-${{ matrix.macos_version }}
     name: macos-${{ matrix.macos_version }}
@@ -107,10 +186,35 @@ jobs:
         run: brew install libomp        
      
       - name: Configure CMake
-        run: cmake -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DBUILD_CPP=ON -DBUILD_EXAMPLES=ON -DBUILD_F2C=ON -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
+        run: cmake -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DBUILD_MT_LIBS=ON -DBUILD_CPP=ON -DBUILD_EXAMPLES=ON -DBUILD_F2C=ON -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
         
       - name: Build
         run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
       - name: Test
-        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 2 --timeout 300 -LE known-failure --output-log ${{github.workspace}}/build/test.log
+
+      # Tests of known library defects (test/known_failures.txt,
+      # known_failures_flaky.txt): they fail, which does not fail the build ...
+      - name: Test known failures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} -j 2 --timeout 300 -L known-failure --output-log ${{github.workspace}}/build/known_failures.log
+
+      # The logs: the known-failure log for gen/known_failures.py, which
+      # merges the logs of several configurations, and the Test step's.
+      - name: Upload the test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-failures-macos-${{ matrix.macos_version }}
+          path: |
+            ${{github.workspace}}/build/known_failures.log
+            ${{github.workspace}}/build/test.log
+          if-no-files-found: warn
+
+      # Listed passes warn unless strict checking is enabled for this job;
+      # a failed test that is not listed (labelled through a fixture) fails.
+      - name: Check known failures
+        if: ${{ !cancelled() }}
+        run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake

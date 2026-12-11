@@ -1,0 +1,13 @@
+SVCCHECK: read_sol message: svccheck: first line
+second line
+
+x 0 0.5
+x 1 1.5
+x 2 2.5
+x 3 3.5
+x 4 4.5
+x 5 5.5
+y 0 -0.25
+y 1 -0.5
+y 2 -0.75
+y 3 -1

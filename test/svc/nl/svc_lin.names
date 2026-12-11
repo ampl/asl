@@ -1,0 +1,10 @@
+sizes 4 3 2 0
+v 0 x[1]
+v 1 x[2]
+v 2 x[3]
+v 3 n
+c 0 row[1]
+c 1 row[2]
+c 2 cap
+o 0 cost
+o 1 gain

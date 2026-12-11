@@ -1,0 +1,14 @@
+ival=5
+dval 3
+cval=env
+ival=6
+option cval env
+option dkn 0
+option dval 3
+option fval -2
+option ikn 0
+option ival 6
+option k1 0
+option lval -4
+option objno 0
+option wantsol 0

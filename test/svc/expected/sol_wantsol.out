@@ -1,0 +1,17 @@
+wantsol=6
+svccheck: first line
+second line
+
+variable  value
+x[1]      0.5
+x[2]      1.5
+x[3]      2.5
+z         3.5
+b[1]      4.5
+b[2]      5.5
+
+constraint  dual value
+c[1]        -0.25
+c[2]        -0.5
+c[3]        -0.75
+l           -1
