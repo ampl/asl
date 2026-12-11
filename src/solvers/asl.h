@@ -830,7 +830,8 @@ enum { /* bits for x0kind */
 	ASL_first_x	= 4,
 	ASL_have_funnel = 8,	/* in con[12]ival */
 	ASL_need_funnel	= 16,	/* in pshv_prod */
-	ASL_have_concom = 32
+	ASL_have_concom = 32,
+	ASL_redo_x	= 64	/* shared defined variables at Lastx incomplete */
 	};
 
 enum ASL_reader_flag_bits {	/* bits in flags arg */
@@ -983,6 +984,8 @@ QPinfo {
  extern void *b_search_ASL(void *ow, int owsize, int n, char **sp, char **peq);
  extern void badasl_ASL(ASL*,int,const char*);
  extern void badline(EdRead*);
+ extern int linvarno_ASL(EdRead*, int);
+ extern int nlvhes_ASL(ASL*);
  extern void badread(EdRead*);
  extern char *basename(const char*);
  extern int bscanf(EdRead*, const char*, ...);
@@ -1000,6 +1003,7 @@ QPinfo {
  extern void densej_(VOID);
  extern void deriv_errchk_ASL(ASL*, int coi, int n, int jv);
  extern void deriv2_errchk_ASL(ASL *, int jv);
+ extern void deriv2_errchkw_ASL(ASL *, int jv, int nobj, const real *ow, const real *y);
  extern void deriv_errclear_ASL(Edaginfo*);
  extern void derprop(derp *);
  extern char *dtoa_r(double, int, int, int*, int*, char**, char*, size_t);

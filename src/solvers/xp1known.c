@@ -42,7 +42,7 @@ xp1_check_ASL(ASL_pfg *asl, const real *x)
 		}
 	if (x0kind == ASL_first_x)
 		x0kind = 0;
-	else if (!memcmp(Lastx, x, x0len))
+	else if (!(x0kind & ASL_redo_x) && !memcmp(Lastx, x, x0len))
 		return 0;
 
 	if (asl->i.Derrs)
@@ -78,6 +78,10 @@ xp1_check_ASL(ASL_pfg *asl, const real *x)
 			t += var_e[og->varno].v*og->coef;
 		la->v->v = t;
 		}
+	/* ASL_redo_x until the shared defined variables are */
+	/* computed: after an error there, a call at this x */
+	/* computes them again and reports the error again */
+	x0kind |= ASL_redo_x;
 	if (asl->P.ncom) {
 		c = cexps;
 		dvsp0 = asl->P.dvsp0;
@@ -116,6 +120,7 @@ xp1_check_ASL(ASL_pfg *asl, const real *x)
 			}
 		cv_index = 0;
 		}
+	x0kind &= ~ASL_redo_x;
 	return 1;
 	}
 

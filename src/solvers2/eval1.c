@@ -1216,9 +1216,9 @@ eval1(int *o, EvalWorkspace *ew)
 			else if (L < 0.) {
 	#if defined(WANT_INFNAN) && defined(QNaN0)
 				U u;
-				u.ui[0] = QNaN0;
-				u.ui[1] = QNaN1;
-				t = u.r;
+				u.u[0] = QNaN0;
+				u.u[1] = QNaN1;
+				t = u.d;
 	#else
 				introuble2("pow'",L,R,2);
 	#endif
@@ -1726,7 +1726,8 @@ x0_check1(EvalWorkspace *ew, const real *X)
 		ew->x0kind = 0;
 		return 0;
 		}
-	if (ew->x0kind == ASL_first_x || memcmp(ew->Lastx, X, x0len)) {
+	if (ew->x0kind == ASL_first_x || (ew->x0kind & ASL_redo_x)
+	 || memcmp(ew->Lastx, X, x0len)) {
 		++ew->stats.newx;
 		if (ew->Derrs)
 			deriv_errclear_ASL(ew);
@@ -1748,9 +1749,13 @@ x0_check1(EvalWorkspace *ew, const real *X)
 				for(; i < nv; ++i)
 					w[i] = vscale[i] * X[i];
 		/* else Lastx == w */
-		ew->x0kind = asl->i.x0kindinit;
+		/* ASL_redo_x until the shared defined variables are */
+		/* computed: after an error there, a call at this x */
+		/* computes them again and reports the error again */
+		ew->x0kind = asl->i.x0kindinit | ASL_redo_x;
 		if (comb)
 			comeval(ew, 0, comb);
+		ew->x0kind &= ~ASL_redo_x;
 		return 1;
 		}
 	++ew->stats.oldx;

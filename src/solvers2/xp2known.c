@@ -84,7 +84,8 @@ xp_check_ASL(EvalWorkspace *ew, const real *x)
 	real *oc, t, *vscale, *w, *xe;
 
 	asl = (ASL_pfgh*)ew->asl;
-	if (!(ew->x0kind & ASL_first_x) && !memcmp(ew->Lastx, x, x0len)) {
+	if (!(ew->x0kind & (ASL_first_x | ASL_redo_x))
+	 && !memcmp(ew->Lastx, x, x0len)) {
 		++ew->stats.oldx;
 		return 0;
 		}
@@ -95,7 +96,10 @@ xp_check_ASL(EvalWorkspace *ew, const real *x)
 	memcpy(ew->Lastx, x, x0len);
 	ew->nxval++;
 	ew->ihdcur = 0;
-	ew->x0kind = asl->i.x0kindinit;
+	/* ASL_redo_x until the shared defined variables are */
+	/* computed: after an error there, a call at this x */
+	/* computes them again and reports the error again */
+	ew->x0kind = asl->i.x0kindinit | ASL_redo_x;
 	xe = (real*)((char*)x + x0len);
 	V = (Varval*)(w = ew->w);
 	vscale = asl->i.vscale;
@@ -129,6 +133,7 @@ xp_check_ASL(EvalWorkspace *ew, const real *x)
 	errno = 0;
 	if (comb)
 		dv_comp_ASL(ew, 0, comb);
+	ew->x0kind &= ~ASL_redo_x;
 	return 1;
 	}
 
@@ -544,14 +549,19 @@ hvpinite_ew_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const r
 
 	asl = (ASL_pfgh*)ew->asl;
 	ASL_CHECK(((ASL*)asl), ASL_read_pfgh, "hvpinite");
-	Jp = !nerror || *nerror >= 0 ? &ew->err_jmpw : &ew->err_jmpw1;
+	/* hvpinit_ew_ASL evaluates the functions at x first if necessary */
+	if (!nerror) {	/* as without nerror: an error ends the run */
+		hvpinit_ew_ASL(ew, ndhmax, nobj, ow, y);
+		return;
+		}
+	Jp = *nerror >= 0 ? &ew->err_jmpw : &ew->err_jmpw1;
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
 	if (setjmp(b.jb))
 		*nerror = 1;
 	else
-		hvpinit_nc_ASL(ew, ndhmax, nobj, ow, y);
+		hvpinit_ew_ASL(ew, ndhmax, nobj, ow, y);
 	*Jp = Jsave;
 	}
 
