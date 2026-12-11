@@ -546,6 +546,7 @@ hvpinite_ew_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const r
 {
 	ASL_pfgh *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	asl = (ASL_pfgh*)ew->asl;
 	ASL_CHECK(((ASL*)asl), ASL_read_pfgh, "hvpinite");
@@ -558,8 +559,12 @@ hvpinite_ew_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const r
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		hvpinit_ew_ASL(ew, ndhmax, nobj, ow, y);
 	*Jp = Jsave;

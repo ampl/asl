@@ -99,7 +99,8 @@ hv_fwd(int *o, real *w, int *oend)	/* for determining sparsity */
 alignarg(more_OPLESS01:)
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
-			r->dO = r->dL * R->dO;
+			/* structure only: not r->dL, which depends on x */
+			r->dO = R->dO;
 			o = o1;
 			break;
 
@@ -189,7 +190,8 @@ alignarg(more_OPLESS2:)
 alignarg(more_OPLESS10:)
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
-			r->dO = r->dL * L->dO;
+			/* structure only: not r->dL, which depends on x */
+			r->dO = L->dO;
 			o = o1;
 			break;
 
@@ -544,6 +546,7 @@ hv_back1(int *o, real *w, int *oend)
 		case nOPPOW10:
 		case nOPPOW1i:
 		case nOPCsignpow1:
+	alignarg(case OPCsignpow1align:)
 		case nOPsignpow10:
 		case nOPsignpow1i:
 		case OP_acos1:
@@ -2671,6 +2674,7 @@ sphes_ew_ASL(EvalWorkspace *ew, SputInfo **pspi, real *H, int nobj, const real *
 sphese_ew_ASL(EvalWorkspace *ew, SputInfo **spi, real *H, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		sphes_ew_ASL(ew, spi, H, nobj, ow, y);
@@ -2680,8 +2684,12 @@ sphese_ew_ASL(EvalWorkspace *ew, SputInfo **spi, real *H, int nobj, const real *
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		sphes_ew_ASL(ew, spi, H, nobj, ow, y);
 	*Jp = Jsave;

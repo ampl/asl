@@ -168,6 +168,7 @@ fullhes_ASL(ASL *a, real *H, fint LH, int nobj, const real *ow, const real *y)
 fullhese_ASL(ASL *asl, real *H, fint LH, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		fullhes_ASL(asl, H, LH, nobj, ow, y);
@@ -177,8 +178,12 @@ fullhese_ASL(ASL *asl, real *H, fint LH, int nobj, const real *ow, const real *y
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		fullhes_ASL(asl, H, LH, nobj, ow, y);
 	*Jp = Jsave;

@@ -3693,3 +3693,150 @@ nerror) did not test ASL_redo_x: after an evaluation error in the
 shared defined variables at x (e.g., in objval or hvinite), they
 computed with the values that the failed evaluation left and reported
 no error.  Now they evaluate at x again and report the error again.
+  solvers2/opnos.hd, pfghread.c, pshvprod.c:  atan2 with one constant
+operand:  pfgh_read stopped with "awalk: unexpected optype[78] = 0";
+since the renumbering of 20260107, opnos.hd gave the operations the
+numbers 77 and 78, unused entries of op_type.hd (now 91 and 92).
+heswork and hfg_fwd now step over the operation's 5 ints.
+  solvers2/pfghread.c, pshvprod.c:  x mod y in pfgh_read:  the
+Hessian passes treated the partial derivatives of mod as those of a
+division; the derivative is 1 w.r.t. x and the one w.r.t. y is held in
+dL.  Hessian-vector products, sphes, duthes and fullhes were wrong for
+c mod y, x mod c in some contexts, expression operands, and mod as a
+factor; heswork and hfg_fwd stopped with "bad *o" on mod.
+  solvers2/fg_read.c, fg_write.c:  x less y in fg_read:  the reader
+wrote the operation in a layout that eval1 does not read (a crash at
+the first evaluation); it now writes the result, the operands, then the
+two derivative-block pointers, as eval1 and fg_write read them.
+Gradients through less also counted the derivatives preceding it twice
+and lost those of defined variables shared by several functions.
+fg_write now steps over the pointers.
+  fgh_read.c, pfg_read.c:  round, trunc, precision and div:  pfgh_read
+left the operation number where the evaluation routine belongs (a crash
+at the first evaluation); fgh_read gave wrong derivatives (an unset
+index; in a typical build an extra derivative w.r.t. the first
+variable).  As for floor and ceil, their derivatives are now 0 and
+their operands are read as usual.
+  solvers2/eval1.c, eval2.c:  numberof in fg_read and pfgh_read:  the
+evaluation compared one operand too many (the first int of the
+following operation, used as a value index) and then skipped the
+first int of the following operation.  Depending on what followed,
+the count was wrong or the program crashed.
+  solvers2/fg_read.c, pfghread.c:  x less y in fg_read and pfgh_read:
+when the derivative of the result could reuse the storage of the
+derivative of y, the gradient contribution of x had the wrong sign
+(e.g., for v less (expression) with a variable v).
+  solvers2/fg_read.c:  x^y and signpow(x,y) in fg_read with x and y
+both nonconstant:  when the derivative of the result could reuse the
+storage of the derivative of y (e.g., for v^(expression) with a
+variable v), the gradient contribution of x was wrong.
+  solvers2/sphes.c:  x less c and c less y with a constant c:  the
+Hessian sparsity structure computed by sphes depended on the values of
+the operands at the most recent evaluation, so nonzeros could be
+missing from the structure and sphes Hessian values were wrong.
+  solvers2/nqpcheck.c, mqpcheckv.c:  after pfgh_read, nqpcheck and
+mqpcheckv could return -2 (division by zero) instead of -1 for a
+nonquadratic function, depending on the order of its terms.
+  getstub.c, solvers2/getstub.c:  the command-line switch -u (list the
+available imported functions) was accepted when any bit of the
+Option_Info flags was set; as intended, it now requires
+ASL_OI_want_funcadd and is otherwise rejected as an unknown switch.
+  solvers2/eval1.c, fg_read.c:  signpow(x,2), and signpow(c,y) with a
+constant c, in fg_read with derivatives:  the evaluation stopped with
+"Unexpected opno" because eval1 lacked these forms; they are now
+evaluated as in solvers, also for a negative constant c.
+  solvers2/eval2.c, pshvprod.c:  signpow(x,2) in pfgh_read:  for x < 0
+the Hessian had the wrong sign (the second derivative was taken as 2,
+not 2*sign(x)).
+  solvers2/sphes.c:  signpow(x,c) with a constant c in pfgh_read:
+sphes could stop with "Bad *o" when the operation was stored in its
+aligned form.
+  solvers2/eval2.c:  signpow(c,y) with a constant c < 0 in a group of a
+partially separable function in pfgh_read:  the value was computed
+from c^y instead of |c|^y, giving evaluation errors for a nonintegral y.
+  solvers2/pshvprod.c:  the Hessian computation for a defined variable
+used in several places misread a backward link in its aligned form
+(not known to arise in practice).
+  solvers2/fg_write.c:  x^y and signpow(x,y) with a constant x, read
+by fg_wread with ASL_keep_derivs:  fg_write stored the result in the
+wrong cell, so the expression was written as 0 or fg_write crashed.
+  solvers2/eval2.c:  signpow(x,c) with a variable x < 0 and a constant c
+in pfgh_read:  computing derivatives gave the evaluation error
+"signpow'" instead of c*|x|^(c-1) and its derivative.
+  solvers2/fg_read.c:  a call of an imported function with an argument
+that is a variable or a number:  the reader left a pointer to one of
+its local variables set, and a later operation was written through it
+into a stack frame no longer in use.  This could corrupt the stack
+(seen with link-time optimization).
+  pshvprod.c (solvers), solvers2/pshvprod.c:  hvcompd and hvcomps in
+pfgh_read left x marked as known, so a later objval, conval, objgrd or
+jacval at another x without xknown silently used the nonlinear parts
+computed at the x of the Hessian call (linear parts used the new x);
+this also happened on their early return for a linear constraint or
+objective.  They now restore the previous state.  After an evaluation
+error, their nerror variants hvcompde and hvcompse now leave x known
+only if it was known before the call (see below); a jump to the
+caller's own err_jmp1 still leaves x known.
+  conpval.c (solvers), solvers2/eval2.c:  after an evaluation error in
+hvcomp, sphes, fullhes or duthes of pfgh_read (e.g., in a function
+body), the next of these calls at the same x with the same weights
+used the values that the failed evaluation left and reported no error:
+the point and weights were recorded as evaluated before the
+evaluation.  They are now recorded only after it succeeds.
+  solvers2/eval1.c:  fg_read, values computed with want_deriv = 0
+(as drivers ask for them in a step that needs no derivatives), then
+objgrd, congrd or jacval at the same x with want_deriv nonzero:  the
+derivative routines used the evaluations made without derivatives,
+so the gradients and Jacobian were wrong (for example, for defined
+variables shared by the objective and the constraints, and for an
+objective or constraint whose value was computed by the value-only
+call), and an error in a derivative (e.g., of sqrt at 0) was lost:
+the routine reported no error.  Shared defined variables computed
+with want_deriv = 0 are now computed again with derivatives at x
+(once per x):  those used by all functions by the first derivative
+call there, those used only by the constraints or only by the
+objectives by the first derivative call for a constraint or for an
+objective, so that a derivative error in them is reported only for
+functions that use them.  An objective or constraint whose value was
+computed with want_deriv = 0 is evaluated again by its derivative
+routine.  When all values at x are computed
+with want_deriv = 0 before the derivatives, this costs one more
+evaluation of the shared defined variables, the price of correct
+derivatives; alternating conival with want_deriv = 0 and congrd row
+by row evaluates each row twice.  Call sequences that do not set
+want_deriv = 0 cost the same as before.
+  sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
+(solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
+hvcompse and hvinite of pfgh_read, and their variants for objective
+replacement, which catch an evaluation error and report it in
+*nerror:  after such an error x stayed marked as known (as the
+routine marks it while it evaluates), so a later objval, conval,
+objgrd or jacval at another x without xknown silently used the
+nonlinear parts computed at the x of the failed call.  They now
+restore the caller's state:  x is known after the error only if it
+was known before the call (e.g., after xknown).
+  solvers2/pshvprod.c:  min or max in a defined variable used in
+several terms with other variables, for which pfgh_read builds a
+Hessian "funnel":  hvcomp and sphes could loop forever or stop with
+"bad *o = 165 in hfg_fwd" (or 135):  the funnel code did not follow
+the chain of the selected operand of min or max, skipped the links
+of the chain to the next operation, and lacked a plain-variable
+operand and the end of a defined variable.  It now follows the chain
+as the other Hessian code does.
+  solvers2/pfghread.c, solvers2/pshvprod.c:  min, max or if in a
+defined variable for which pfgh_read builds a Hessian funnel:  hvcomp
+or sphes called before the objective or constraint that uses the
+variable was evaluated (e.g., with weights for the constraints only)
+could crash:  the funnel code followed the operand chosen by the min
+or max (or the branch chosen by the if), which only an evaluation
+records, from a workspace cell never set.  These cells now start null,
+and the funnel of a defined variable never computed is skipped.
+  rops.c, rops2.c, solvers2/eval1.c, solvers2/eval2.c:  precision(x, n)
+with n of about 25 or more:  the evaluators formatted x with n
+significant digits into a 32-byte buffer on the stack, which a large n
+overran (a crash, or an abort by the stack protector); with hundreds of
+digits g_fmtp also used a null result of dtoa.  With n >= 17 (or n
+NaN) precision now returns x itself, which 17 or more significant
+digits leave unchanged, and the buffer is used only for fewer digits.
+n <= 0 gives the same value as before; n <= -1 no longer converts a
+huge n to int.

@@ -166,11 +166,20 @@ alignarg(more_OPLESS01:)
 		case n_OPsignpow2:
 		case OP_atan22:
 		case OPDIV2:
-		case nOPREM2:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			r->dO = L->dO*r->dL + R->dO*r->dR;
+			o += 5;
+			break;
+
+		/* x mod y: the derivative is 1 w.r.t. x and r->dL w.r.t. y */
+		/* (eval2.c stores d/dy in dL; the reader's derps use 1 and dL) */
+		case nOPREM2:
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			R = (Eresult*)(w + o[4]);
+			r->dO = L->dO + R->dO*r->dL;
 			o += 5;
 			break;
 
@@ -549,8 +558,10 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			R->aO += r->aO * r->dL  +  r->adO * R->dO * r->dL2;
 			break;
 
+		/* piecewise linear in the variable right operand (o[4]) */
 		case nOPLESS01:
 		alignarg(case OPLESS01align:)
+		case nOPREM01:
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
 			R->adO += r->adO * r->dL;
@@ -588,15 +599,15 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			R->aO  += r->aO*r->dR + t1*r->dLR + t2*r->dL2;
 			break;
 
-		case nOPREM2:
+		case nOPREM2:	/* d/dx = 1, d/dy = r->dL; see hv_fwd */
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			adO = r->adO;
-			L->aO  += r->aO*r->dL;
-			R->aO  += r->aO*r->dR;
-			L->adO += adO * r->dL;
-			R->adO += adO * r->dR;
+			L->aO  += r->aO;
+			R->aO  += r->aO*r->dL;
+			L->adO += adO;
+			R->adO += adO * r->dL;
 			break;
 
 		case nOPLESS2:
@@ -613,8 +624,6 @@ hv_back(int *o, real *w, real aO0, real adO0)
 
 /*		case Hv_unary: */
 		case n_OPABS1:
-		case nOPREM01:
-		case nOPREM10:
 		case nOPLESS10:
 		alignarg(case OPLESS10align:)
 			r = (Eresult*)(w + o[2]);
@@ -663,11 +672,19 @@ hv_back(int *o, real *w, real aO0, real adO0)
 			break;
 
 		case OP_2POW1:
-		case OP_2signpow1:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->adO += r->adO * r->dL;
 			L->aO  += r->aO * r->dL  +  2. * r->adO * L->dO;
+			break;
+
+		/* signpow(L,2) = |L|*L: the second derivative is 2*sign(L) */
+		case OP_2signpow1:
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			L->adO += r->adO * r->dL;
+			L->aO  += r->aO * r->dL
+				+ (L->O < 0. ? -2. : 2.) * r->adO * L->dO;
 			break;
 
 /*		case Hv_vararg:	*/
@@ -757,6 +774,7 @@ hv_back(int *o, real *w, real aO0, real adO0)
 /*		case Hv_plusL: */
 		case OPPLUS10:
 		case OPMINUS10:
+		case nOPREM10:	/* x mod c: derivative 1 w.r.t. x, as in hv_fwd */
 			L = (Eresult*)(w + o[3]);
  plus_end:
 			r = (Eresult*)(w + o[2]);
@@ -933,7 +951,9 @@ hv_fwd0f(EvalWorkspace *ew, cexp *c, Varval *v, int usefun)
 	v->dO = x;
 	}
 
- static void
+/* Returns 1 if a min, max or if of the funnel has no chosen operand or
+ * branch: its defined variable was never computed in this workspace. */
+ static int
 hfg_fwd(Ops *O, real *w)
 {
 	Condptrs *cp;
@@ -961,13 +981,17 @@ hfg_fwd(Ops *O, real *w)
 		case OPDIV01:
 		case nOPPOW01:
 		case nOPsignpow01:
+		case nOPREM01:
 		case OP_atan201:
+		case OP_atan210:
 /*		case Hv_binaryLR:*/
 		case n_OPPOW2:
 		case n_OPsignpow2:
 		case OP_atan22:
 		case OPDIV2:
 		case nOPREM2:
+/*		case Hv_plusL (x mod constant), as in hv_fwd: */
+		case nOPREM10:
 /*		case Hv_timesLR:*/
 		case OPMULT2:
 /*		case Hv_plusR:	*/
@@ -1043,9 +1067,12 @@ hfg_fwd(Ops *O, real *w)
 		case OPMAXLISTalign:
 #endif
 			r = (Eresult*)&w[o[2]];
-			mmp = *(Minmaxptrs**)&w[o[2]+4];
-			o = mmp->f;
-			break;
+			r->aO = 0.;
+			if (!(mmp = *(Minmaxptrs**)&w[o[2]+4]))
+				return 1;	/* never evaluated */
+			if (!(o = mmp->f))
+				return 0;
+			continue;	/* the chain ends at OPGOTOMM, then OPRET */
 
 /*		case Hv_if:	*/
 		case nOPIF1:
@@ -1059,7 +1086,8 @@ hfg_fwd(Ops *O, real *w)
 		case OPIF13align:
 #endif
 			v = (void**)&w[o[4]];
-			cp = (Condptrs*)v[1];
+			if (!(cp = (Condptrs*)v[1]))
+				return 1;	/* never evaluated */
 			o = cp->f;
 			continue;
 
@@ -1108,9 +1136,16 @@ alignarg(more_func:)
 
 		case OPGOTOF2:
 		case OPGOTOF2n:
-			pop = (int**)&o[1];
-			o = (int*)&pop[2];
+			if (!(o = *(int**)(o+1)))
+				return 0;
 			continue;
+
+		case OPVARREF:	/* plain-variable operand of min/max */
+			o += 3;
+			continue;
+
+		case OPRET:	/* end of a defined variable ending in min/max */
+			return 0;
 
 		case OPGOTOMM:
 			o += 2;
@@ -1123,12 +1158,15 @@ alignarg(more_func:)
 			o = *(int**)(o+2);
 			continue;
 
+		case OPGOTOF2align:
+		case OPGOTOF2nalign:
+			if (!(o = *(int**)(o+2)))
+				return 0;
+			continue;
+
 		case OP_NEXTBLKalign:
 			o = *(int**)(o+2);
 			continue;
-
-		case OPGOTOBalign:
-			++o;
 
 		case OPCPOW1align:
 		case OPCsignpow1align:
@@ -1136,6 +1174,9 @@ alignarg(more_func:)
 			rp = (real*)&o[5];
 			o = (int*)&rp[1];
 			break;
+
+		case OPGOTOBalign:	/* as in hv_fwd */
+			++o;
 #endif
 		case OPGOTOB:
 			pop = (int**)(o+1);
@@ -1151,6 +1192,7 @@ alignarg(more_func:)
 		if (o0 == oend)
 			break;
 		}
+	return 0;
 	}
 
  static void
@@ -1187,6 +1229,7 @@ hfg_back(Ops *O, real *w)
 		case nOPsignpow01:
 		case nOPLESS01:
 		alignarg(case OPLESS01align:)
+		case nOPREM01:
 		case OP_atan201:
 			r = (Eresult*)(w + o[2]);
 			R = (Eresult*)(w + o[4]);
@@ -1206,12 +1249,19 @@ hfg_back(Ops *O, real *w)
 		case OP_atan22:
 /*		case Hv_timesLR: */
 		case OPDIV2:
-		case nOPREM2:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			R = (Eresult*)(w + o[4]);
 			L->aO  += r->aO*r->dL;
 			R->aO  += r->aO*r->dR;
+			break;
+
+		case nOPREM2:	/* d/dx = 1, d/dy = r->dL; see hv_fwd */
+			r = (Eresult*)(w + o[2]);
+			L = (Eresult*)(w + o[3]);
+			R = (Eresult*)(w + o[4]);
+			L->aO  += r->aO;
+			R->aO  += r->aO*r->dL;
 			break;
 
 		case nOPLESS2:
@@ -1226,7 +1276,6 @@ hfg_back(Ops *O, real *w)
 /*		case Hv_unary: */
 /*		case Hv_timesL: */
 		case n_OPABS1:
-		case nOPREM10:
 		case nOPLESS10:
 		alignarg(case OPLESS10align:)
 		case nOPCPOW1:
@@ -1356,6 +1405,7 @@ hfg_back(Ops *O, real *w)
 /*		case Hv_plusL: */
 		case OPPLUS10:
 		case OPMINUS10:
+		case nOPREM10:	/* x mod c: derivative 1 w.r.t. x */
 			L = (Eresult*)(w + o[3]);
  plus_end:
 			r = (Eresult*)(w + o[2]);
@@ -1407,6 +1457,9 @@ hfg_back(Ops *O, real *w)
 			L->aO += r->aO;
 			break;
 
+		  case OPVARREF:	/* the variable's cell: nothing to pass on */
+			break;
+
 		  default:/*DEBUG*/
 			fprintf(Stderr, "bad *o = %d in hvg_back\n", *o);
 			exit(1);
@@ -1445,7 +1498,14 @@ funnelhes_ew_ASL(EvalWorkspace *ew)
 		do V[*vp++].aO = 0.;
 		   while(vp < vpe);
 
-		hfg_fwd(&c->o, w);
+		/* Funnels of all functions are recomputed, also of functions */
+		/* not evaluated at this x, whose Hessians are not used.  The */
+		/* operands chosen by min, max and if are set by evaluations: */
+		/* skip a defined variable never computed in this workspace, */
+		/* whose min, max or if have no chosen operand (null: the */
+		/* reader lists these cells in wkinit0). */
+		if (hfg_fwd(&c->o, w))
+			continue;
 		hfg_back(&c->o, w);
 
 		vp = hf->vp;
@@ -2459,6 +2519,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 hvpcompe_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcomp_ew_ASL(ew, hv, p, nobj, ow, y);
@@ -2468,8 +2529,12 @@ hvpcompe_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		hvpcomp_ew_ASL(ew, hv, p, nobj, ow, y);
 	*Jp = Jsave;
@@ -2912,8 +2977,11 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		x->aO = x->adO = 0;
 		}
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return;
+			}
 		f = asl->P.cps + co;
 		if ((s = asl->i.lscale))
 			t2 = s[co];
@@ -2940,8 +3008,11 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		}
 	else {
 		no = -1 - co;
-		if (no >= nlo)
+		if (no >= nlo) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return;
+			}
 		f = asl->P.ops + no;
 		og = og0 = Ograd[no];
 		if ((s = asl->i.vscale)) {
@@ -3084,6 +3155,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
+	if (!(oxk & ASL_x_known))
+		ew->x0kind &= ~ASL_x_known;
 	}
 
 /* Variant of hvpcompd_ew_ASL that has a final nerror argument, working
@@ -3093,6 +3166,7 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 hvpcompde_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcompd_ew_ASL(ew, hv, p, co);
@@ -3102,8 +3176,12 @@ hvpcompde_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, fint *nerro
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		hvpcompd_ew_ASL(ew, hv, p, co);
 	*Jp = Jsave;
@@ -3179,8 +3257,11 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		}
 	no = -1 - co;
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return 0;
+			}
 		f = asl->P.cps + co;
 		if ((s = asl->i.lscale))
 			t2 = s[co];
@@ -3206,8 +3287,11 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 			}
 		}
 	else {
-		if (no >= nlo)
+		if (no >= nlo) {
+			if (!(oxk & ASL_x_known))
+				ew->x0kind &= ~ASL_x_known;
 			return 0;
+			}
 		f = asl->P.ops + no;
 		og = og0 = Ograd[no];
 		if ((vscale = asl->i.vscale)) {
@@ -3387,6 +3471,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
+	if (!(oxk & ASL_x_known))
+		ew->x0kind &= ~ASL_x_known;
 	return rv;
 	}
 
@@ -3397,6 +3483,7 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 hvpcompse_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, varno_t *z, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 	varno_t rv;
 
 	if (!nerror)	/* as without nerror: an error ends the run */
@@ -3406,8 +3493,12 @@ hvpcompse_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz,
 	*Jp = &b;
 	*nerror = 0;
 	rv = 0;
-	if (setjmp(b.jb))
+	xk = ew->x0kind & ASL_x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			ew->x0kind &= ~ASL_x_known;
+		}
 	else
 		rv = hvpcomps_ew_ASL(ew, hv, p, co, nz, z);
 	*Jp = Jsave;

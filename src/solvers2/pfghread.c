@@ -3732,9 +3732,14 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		op[3] = i;
 		op[4] = j;
 		pdb[1] = db_save(S, &dbsave);
+		/* derps run in reverse order of creation: when ka reuses */
+		/* ja's cell, ja's derp must run last, after ia's has read */
+		/* the adjoint of ka */
+		if (ka == ja)
+			new_derp(S, ja, ka, rv + jca);
 		if (ia)
 			new_derp(S, ia, ka, rv + 4);
-		if (ja)
+		if (ja && ja != ka)
 			new_derp(S, ja, ka, rv + jca);
 		db = pdb[0] = (derpblock*)mem(sizeof(derpblock));
 		*db = S->curdb;
@@ -3984,6 +3989,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 					}
 				op[2] = rv = wlast;
 				wlast = rv + 6;
+				/* w[rv+4]: chosen operand, null until evaluated */
+				/* (hfg_fwd tests it) */
+				wk_add(S->asl, &S->wk0, rv + 4);
 				mmp1 = (Minmaxptrs*)&opg1[n];
 				opg2 = (int*)&mmp1[n];
 				opg2[0] = OPGOTOMM;
@@ -4282,6 +4290,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			op[2] = rv;
 			op[3] = k;
 			op[4] = a3;
+			/* v = (void**)&w[a3]: v[1], the chosen branch, is */
+			/* null until evaluated (hfg_fwd tests it) */
+			wk_add(S->asl, &S->wk0, a3 + sizeof(void*)/sizeof(real));
 			*deriv = ka;
 			S->opprev = op;
 			if (dop[0])
@@ -6578,6 +6589,7 @@ alignarg(more_CPOW1:)
 		case nOPsignpow01:
 		case nOPsignpow10:
 		case nOPREM10:
+		case nOPREM01:
 			n += 6;
 			o += 5;
 			break;
@@ -6613,8 +6625,6 @@ alignarg(more_CPOW1:)
 		case OP_asin1:
 		case OP_asinh1:
 		case OP_atan1:
-		case OP_atan201:
-		case OP_atan210:
 		case OP_atanh1:
 		case OP_cos1:
 		case OP_cosh1:
@@ -6634,6 +6644,10 @@ alignarg(more_CPOW1:)
 
 		case nOPPOW1i:
 		case nOPsignpow1i:
+		/* atan2 with one constant operand: unary work, but 5 ints */
+		/* (result, variable operand, constant), as eval2.c reads it */
+		case OP_atan201:
+		case OP_atan210:
 			n += 6;
 			o += 5;
 			break;
@@ -6649,6 +6663,7 @@ alignarg(more_CPOW1:)
 		case n_OPPOW2:
 		case n_OPsignpow2:
 		case OP_atan22:
+		case nOPREM2:
 			n += 14;
 			o += 5;
 			break;

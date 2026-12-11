@@ -1005,8 +1005,14 @@ eval1(int *o, EvalWorkspace *ew)
 		goto top;
 	  case nOPprecision:
 		R = w[o[3]];
-		g_fmtp(buf, w[o[2]], (int)R);
-		w[o[1]] = strtod(buf, (char**)0);
+		/* 17 or more significant digits leave a double unchanged; */
+		/* buf, too short for them, holds what g_fmtp writes for fewer. */
+		if (!(R < 17.))	/* also R NaN */
+			w[o[1]] = w[o[2]];
+		else {
+			g_fmtp(buf, w[o[2]], R > -1. ? (int)R : -1);
+			w[o[1]] = strtod(buf, (char**)0);
+			}
 		o += 4;
 		goto top;
 	  case nOPround:
@@ -1043,7 +1049,7 @@ eval1(int *o, EvalWorkspace *ew)
 		t = w[o[3]];
 		j = 4;
 		rv.d = 0.;
-		for(k = j + n; j < k; ++j)
+		for(k = n + 3; j < k; ++j)
 			if (w[o[j]] == t)
 				++rv.d;
 		w[o[1]] = rv.d;
@@ -1226,6 +1232,61 @@ eval1(int *o, EvalWorkspace *ew)
 			}
 #ifdef WANT_INFNAN
  cpow_store:
+#endif
+		w[i = o[6]] = rv.d;
+		w[i+1] = t;
+		o += 7;
+		goto top;
+
+	  /* signpow(L, 2) = |L|*L, derivative 2|L| (cf. OP2POW0, OP2POW1) */
+	  case OP2signpow0:
+		t = L = w[o[2]];
+		if (t < 0.)
+			t = -t;
+		w[o[1]] = t*L;
+		o += 3;
+		goto top;
+	  case OP2signpow1:
+		t = L = w[o[2]];
+		if (t < 0.)
+			t = -t;
+		w[i = o[1]] = t*L;
+		w[i+1] = t + t;
+		o += 3;
+		goto top;
+
+	  /* signpow(L, R) with constant base L: the layout of nOPCPOW; */
+	  /* rp[1] = log(|L|) (0 for L = 0), and d/dR = rp[1]*value. */
+#ifdef X64_bit_pointers
+	  case OPCsignpowalign:
+		R = w[o[1]];
+		rp = (real*)&o[2];
+		goto more_Csignpow;
+#endif
+	  case nOPCsignpow:
+		rp = (real*)&o[1];
+		R = w[o[5]];
+ alignarg(more_Csignpow:)
+		L = rp[0];
+		t0 = L < 0. ? -L : L;
+		rv.d = mypow(t0, R);
+		t = 0.;
+		if (errchk(rv)) {
+#ifdef WANT_INFNAN
+			if (!L && R < 0.) {
+				errno_set(0);
+				rv.d = Infinity;
+				goto csignpow_store;
+				}
+#endif
+			introuble2("signpow",L,R,1);
+			}
+		if (L < 0.)
+			rv.d = -rv.d;
+		if (wd)
+			t = rp[1] * rv.d;
+#ifdef WANT_INFNAN
+ csignpow_store:
 #endif
 		w[i = o[6]] = rv.d;
 		w[i+1] = t;
@@ -1568,6 +1629,9 @@ comeval(EvalWorkspace *ew, int i, int ie)
 	cx0 = cexps;
 	w = ew->w;
 	dv = (real*)ew->dv;
+	if (!ew->wantderiv)	/* no partials: see derivs_again() */
+		ew->x0kind |= i < comb ? ASL_noderiv_x
+			: i < combc ? ASL_noderiv_c : ASL_noderiv_o;
 	do {
 		ce = cx0 + i;
 		o = ce->o.e;
@@ -1762,6 +1826,45 @@ x0_check1(EvalWorkspace *ew, const real *X)
 	return 0;
 	}
 
+/* Called by the derivative routines when shared defined variables at
+ * Lastx were computed with want_deriv = 0 and want_deriv is now
+ * nonzero: their partial derivatives are missing.  comeval records
+ * this per range (set by a value call in a solver's function-only
+ * step): ASL_noderiv_x for those used by all functions (comb),
+ * ASL_noderiv_c for those used only by the constraints (comb to combc),
+ * ASL_noderiv_o for those used only by the objectives (combc to
+ * ncom0).  Compute them again with partials, at most once per x: the
+ * comb range and the caller's own side (obj nonzero: the objectives'),
+ * each if marked; the other side is left for its own derivative
+ * routines, so that an error there is not reported by a function that
+ * does not use it.  The funnels follow.  w holds x, so the caller's X
+ * is not used.  The caller sets ew->co_index to the function it
+ * serves, under which a derivative error in a shared variable is
+ * recorded.  After an error here, the bits stay set and the next call
+ * at x computes them again.  Objectives and constraints evaluated with
+ * want_deriv = 0 are not recorded as evaluated (noxval, ncxval,
+ * ASL_have_conval), so the derivative routines evaluate them again. */
+ static void
+derivs_again(EvalWorkspace *ew, int obj)
+{
+	ASL_fg *asl;
+	int k, m;
+
+	asl = (ASL_fg*)ew->asl;
+	k = ew->x0kind;
+	m = obj ? ASL_noderiv_o : ASL_noderiv_c;
+	if (k & ASL_noderiv_x)
+		comeval(ew, 0, comb);
+	if (k & m) {
+		if (obj)
+			comeval(ew, combc, ncom0);
+		else
+			comeval(ew, comb, combc);
+		}
+	ew->x0kind = (k & ~(ASL_noderiv_x | m)) | (asl->i.x0kindinit
+		& (ASL_need_comba | ASL_need_comca | ASL_need_comoa));
+	}
+
  int
 x1known_ew_ASL(EvalWorkspace *ew, const real *X, fint *nerror)
 {
@@ -1829,6 +1932,8 @@ obj1val_ew_ASL(EvalWorkspace *ew, int nobj, const real *X, fint *nerror)
 	else
 		f = eval1(o, ew);
 	ew->noxval[nobj] = ew->nxval;
+	if (!ew->wantderiv)	/* no partials: not evaluated for obj1grd */
+		ew->noxval[nobj] = ew->nxval - 1;
 	kv = 0;
 	vmi = 0;
 	if ((vscale = asl->i.vscale))
@@ -1903,6 +2008,10 @@ con1ival_ew_ASL(EvalWorkspace *ew, int ncon, const real *X, fint *nerror)
 	else
 		f = eval1(o, ew);
 	ew->ncxval[ncon] = ew->nxval;
+	if (!ew->wantderiv) {	/* no partials: not evaluated for con1grd */
+		ew->ncxval[ncon] = ew->nxval - 1;
+		ew->x0kind &= ~ASL_have_conval;
+		}
 	kv = 0;
 	vmi = 0;
 	if ((vscale = asl->i.vscale))
@@ -2001,6 +2110,8 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f = w[o[1]];
 		else
 			f = eval1(o, ew);
+		if (!ew->wantderiv)	/* no partials: not evaluated for con1grd */
+			ew->ncxval[i] = ew->nxval - 1;
 		if (!F)
 			continue;
 		gr = gr0[i];
@@ -2029,7 +2140,10 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f *= cscale[j];
 		*F++ = f;
 		}
-	ew->x0kind |= ASL_have_conval;
+	if (ew->wantderiv)
+		ew->x0kind |= ASL_have_conval;
+	else	/* no partials: not evaluated for jac1val, con1grd */
+		ew->x0kind &= ~ASL_have_conval;
  done:
 	ew->err_jmpw = Jsave;
 	}
@@ -2108,6 +2222,10 @@ obj1grd_ew_ASL(EvalWorkspace *ew, int nobj, const real *X, real *G, fint *nerror
 	if (!(ew->x0kind & ASL_x_known)) {
 		ew->co_index = -(nobj + 1);
 		x0_check1(ew,X);
+		}
+	if ((ew->x0kind & (ASL_noderiv_x | ASL_noderiv_o)) && ew->wantderiv) {
+		ew->co_index = -(nobj + 1);
+		derivs_again(ew, 1);
 		}
 	if (!ew->noxval || ew->noxval[nobj] != ew->nxval) {
 		if (!(ew->x0kind & ASL_x_known)) {
@@ -2219,6 +2337,10 @@ con1grd_ew_ASL(EvalWorkspace *ew, int nc, const real *X, real *G, fint *nerror)
 	if (!(ew->x0kind & ASL_x_known)) {
 		ew->co_index = nc;
 		x0_check1(ew,X);
+		}
+	if ((ew->x0kind & (ASL_noderiv_x | ASL_noderiv_c)) && ew->wantderiv) {
+		ew->co_index = nc;
+		derivs_again(ew, 0);
 		}
 	if ((!ew->ncxval || ew->ncxval[nc] != ew->nxval)
 	 && (!(ew->x0kind & ASL_have_conval)
@@ -2352,8 +2474,10 @@ jac1val_ew_ASL(EvalWorkspace *ew, const real *X, real *G, fint *nerror)
 	cm = asl->i.cmap;
 	j = n_conjac[0];
 	ew->co_index = cm ? cm[j] : j;
-	if ((!(ew->x0kind & ASL_x_known) && x0_check1(ew,X))
-	 || !(ew->x0kind & ASL_have_conval)) {
+	i = !(ew->x0kind & ASL_x_known) && x0_check1(ew,X);
+	if ((ew->x0kind & (ASL_noderiv_x | ASL_noderiv_c)) && ew->wantderiv)
+		derivs_again(ew, 0);
+	if (i || !(ew->x0kind & ASL_have_conval)) {
 		if (!(ew->x0kind & ASL_x_known)) {
 			ew->x0kind |= ASL_x_known;
 			con1val_ew_ASL(ew, X, 0, nerror);

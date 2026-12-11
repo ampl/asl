@@ -1570,8 +1570,14 @@ alignarg(more_if:)
 		goto top;
 	  case OP_precision:
 		R = w[o[3]];
-		g_fmtp(buf, w[o[2]], (int)R);
-		w[o[1]] = strtod(buf, (char**)0);
+		/* 17 or more significant digits leave a double unchanged; */
+		/* buf, too short for them, holds what g_fmtp writes for fewer. */
+		if (!(R < 17.))	/* also R NaN */
+			w[o[1]] = w[o[2]];
+		else {
+			g_fmtp(buf, w[o[2]], R > -1. ? (int)R : -1);
+			w[o[1]] = strtod(buf, (char**)0);
+			}
 		o += 4;
 		goto top;
 	  case OP_round:
@@ -1608,7 +1614,7 @@ alignarg(more_if:)
 		t = w[o[3]];
 		j = 4;
 		rv.d = 0.;
-		for(k = j + n; j < k; ++j)
+		for(k = n + 3; j < k; ++j)
 			if (w[o[j]] == t)
 				++rv.d;
 		w[o[1]] = rv.d;
@@ -2366,7 +2372,7 @@ alignarg(more_Csignpow1:)
 			}
 		r->O = rv.d;
 		if (wd) {
-			if (L > 0.) {
+			if (t0 > 0.) {	/* L != 0: these formulas hold for both signs */
 				t1 = rv.d / L;
 				r->dL = R*t1;
 				r->dL2 = (R - 1.) * (r->dL / L);
@@ -2408,6 +2414,9 @@ alignarg(more_Csignpow1:)
 		r = (Eresult*)(w + o[1]);
 		g->O = t*L;
 		g->dL = t + t;
+		/* 2*sign(L); the reader's initial 2 (wkinit2) is right */
+		/* only for L >= 0 */
+		g->dL2 = L < 0. ? -2. : 2.;
 		o += 3;
 		goto top;
 
@@ -2420,7 +2429,7 @@ alignarg(more_Csignpow1:)
 			t = -1.;
 			t0 = -t0;
 			}
-		g->O = rv.d = t*pow(L, R);
+		g->O = rv.d = t*pow(t0, R);	/* t0 = |L| */
 		o += 4;
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
@@ -3670,7 +3679,8 @@ xpsg_check_ASL(EvalWorkspace *ew, int nobj, const real *ow, const real *y)
 		}
  work:
 	ew->ihdcur = 0;
-	ew->onxval = nx = ew->nxval;
+	nx = ew->nxval;
+	ew->onxval = nx - 1;	/* not valid until the work is done */
 	ew->onobj = tno;
 	if (no) {
 		if (ow)
@@ -3720,5 +3730,6 @@ xpsg_check_ASL(EvalWorkspace *ew, int nobj, const real *ow, const real *y)
 		xpsgchk(ew, f, xv, xvg, no, nx, objpval_ew_ASL, objpgrd_ew_ASL, ow, oxk, 1);
  done:
 	ew->x0kind = oxk | (ew->x0kind & ASL_need_funnel);
+	ew->onxval = nx;
 	return;
 	}

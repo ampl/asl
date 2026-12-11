@@ -420,6 +420,9 @@ eread(EdRead *R, uint *deriv, uint atop)
 				ia = ja = 0;
 				S->oval = &ja;
 				opg[i] = eread(R, pia, 0);
+				/* eread clears oval only for an operation or a */
+				/* string: do not leave it pointing at ja here. */
+				S->oval = 0;
 				pja[i] = ia;
 				if (ia > af) {
 					if (ia == atop || (ka > ia && ka != atop) || !ka) {
@@ -907,8 +910,14 @@ eread(EdRead *R, uint *deriv, uint atop)
 				if (ja) {
 					wlast = rv + 3;
 					k = powops[3];
+					/* derps run in reverse order of creation: */
+					/* when ka reuses ja's cell, ja's derp must */
+					/* run last */
+					if (ka == ja)
+						new_derp(S, ja, ka, rv+2);
 					new_derp(S, ia, ka, rv+1);
-					new_derp(S, ja, ka, rv+2);
+					if (ja != ka)
+						new_derp(S, ja, ka, rv+2);
 					}
 				else {
 					wlast = rv + 2;
@@ -949,9 +958,9 @@ eread(EdRead *R, uint *deriv, uint atop)
 						op[5] = j;
 						}
 					b[0] = t;
-					/* eval1: dR = b[1]*t^R for t > 0; */
-					/* 0 for t = 0; an error for t < 0 */
-					b[1] = t > 0. ? log(t) : 0.;
+					/* eval1: dR = b[1]*value, b[1] = log(|t|), */
+					/* 0 for t = 0; pow: an error for t < 0 */
+					b[1] = t > 0. ? log(t) : t < 0. ? log(-t) : 0.;
 					opnext = op + 7;
 					return op[6] = rv;
 					}
@@ -982,31 +991,41 @@ eread(EdRead *R, uint *deriv, uint atop)
 					free_a(S, ia);
 				if (!(ka = atop))
 					ka = new_a(S);
-				op = nextop(S, alignnum(6,8));
-				if (isodd(op,1)) {
-					op[0] = OPLESSalign;
-					op[1] = rv;
-					pdb = (derpblock**)&op[2];
-					op = (int*)&pdb[2];
-					}
-				else {
-					op[0] = nOPLESS1;
-					pdb = (derpblock**)&op[1];
-					op = (int*)&pdb[2];
-					*op++ = rv;
-					}
-				op[0] = i;
-				op[1] = j;
+				/* eval1.c and fg_write.c read nOPLESS1 as rv, i, j, */
+				/* then two derpblock pointers; OPLESSalign (skipped */
+				/* by Opalign) precedes it when they would be unaligned. */
+				op = nextop(S, alignnum(6,9));
+#ifdef X64_bit_pointers
+				if (!isodd(op,1))
+					*op++ = OPLESSalign;
+#endif
+				op[0] = nOPLESS1;
+				op[1] = rv;
+				op[2] = i;
+				op[3] = j;
+				pdb = (derpblock**)&op[4];
+				op = (int*)&pdb[2];
 				*deriv = ka;
+				if (ja && !S->negone)
+					S->negone = numind(S, -1.);
+				/* derps run in reverse order of creation: when ka */
+				/* reuses ja's cell, ja's derp must run last */
+				if (ka == ja)
+					new_derp(S, ja, ka, S->negone);
 				if (ia)
 					new_derp(S, ia, ka, S->one);
-				if (ja) {
-					if (!S->negone)
-						S->negone = numind(S, -1.);
+				if (ja && ja != ka)
 					new_derp(S, ja, ka, S->negone);
-					}
 				db = pdb[0] = (derpblock*)mem(sizeof(derpblock));
 				*db = S->curdb;
+				/* like pdb[1] below: a chain that ends here must */
+				/* reach the derps of the shared defined variables */
+				if (!db->nxt && !db->next)
+					note_firstdb(S, db);
+				/* the derps so far are reached through pdb[0] or */
+				/* pdb[1] (eval1 links one at w[rv+1]): start an */
+				/* empty block, as min/max and if do */
+				S->curdb.de = S->curdb.d0;
 				S->curdb.next = 0;
 				S->curdb.nxt = rv + 1;
 				db = pdb[1] = (derpblock*)mem(sizeof(derpblock));
@@ -1014,7 +1033,7 @@ eread(EdRead *R, uint *deriv, uint atop)
 				if (!dbsave.nxt && !dbsave.next)
 					note_firstdb(S, db);
 				wlast = rv + 2;
-				opnext = op + 2;
+				opnext = op;
 				return rv;
 				}
 			}

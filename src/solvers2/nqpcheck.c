@@ -1161,7 +1161,7 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 			free(SS._cterms);
 		free_blocks(S);
 		free(x);
-		return T ? -2L : -1L;
+		return T && zerodiv ? -2L : -1L;
 		}
 
 	if (cterms)
