@@ -936,7 +936,11 @@ f_OPprecision(expr *e A_ASL)
 	L = (*e1->op)(e1 K_ASL);
 	e1 = e->R.e;
 	R = (*e1->op)(e1 K_ASL);
-	g_fmtp(buf, L, (int)R);
+	/* 17 or more significant digits leave a double unchanged; buf, */
+	/* too short for them, holds what g_fmtp writes for fewer. */
+	if (!(R < 17.))	/* also R NaN */
+		return L;
+	g_fmtp(buf, L, R > -1. ? (int)R : -1);
 	return strtod(buf, (char **)0);
 	}
 

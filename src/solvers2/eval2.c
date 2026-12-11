@@ -1570,8 +1570,14 @@ alignarg(more_if:)
 		goto top;
 	  case OP_precision:
 		R = w[o[3]];
-		g_fmtp(buf, w[o[2]], (int)R);
-		w[o[1]] = strtod(buf, (char**)0);
+		/* 17 or more significant digits leave a double unchanged; */
+		/* buf, too short for them, holds what g_fmtp writes for fewer. */
+		if (!(R < 17.))	/* also R NaN */
+			w[o[1]] = w[o[2]];
+		else {
+			g_fmtp(buf, w[o[2]], R > -1. ? (int)R : -1);
+			w[o[1]] = strtod(buf, (char**)0);
+			}
 		o += 4;
 		goto top;
 	  case OP_round:

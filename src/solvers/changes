@@ -3831,3 +3831,12 @@ could crash:  the funnel code followed the operand chosen by the min
 or max (or the branch chosen by the if), which only an evaluation
 records, from a workspace cell never set.  These cells now start null,
 and the funnel of a defined variable never computed is skipped.
+  rops.c, rops2.c, solvers2/eval1.c, solvers2/eval2.c:  precision(x, n)
+with n of about 25 or more:  the evaluators formatted x with n
+significant digits into a 32-byte buffer on the stack, which a large n
+overran (a crash, or an abort by the stack protector); with hundreds of
+digits g_fmtp also used a null result of dtoa.  With n >= 17 (or n
+NaN) precision now returns x itself, which 17 or more significant
+digits leave unchanged, and the buffer is used only for fewer digits.
+n <= 0 gives the same value as before; n <= -1 no longer converts a
+huge n to int.
