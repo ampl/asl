@@ -28,8 +28,10 @@
 # pfgh_read (derpadjust) follows a wild pointer; under AddressSanitizer
 # every read fails, in other builds the outcome depends on memory
 # contents (here the second problem instance of sphes2 crashes; also in
-# the shifted copies).
-^sphes2\.if_impelse(_s[12])?\.asl-pfgh$
+# the shifted copies).  On MS Windows (MSVC and MSYS2) the derivative,
+# Hessian-vector, quadratic and both Hessian structure checks crash now
+# and then, a different test in each run.
+^(deriv|hvseq|qp|sphes[12])\.if_impelse(_s[12])?\.asl-(pfgh|qp)([.-][A-Za-z0-9]+)?$
 
 # less: solvers2 fg_read evaluates the operation from a layout it did not
 # write (see known_failures.txt); the identity and scaling checks compare
@@ -76,11 +78,6 @@
 # function (Issue #48); the example frees one of them and aborts on
 # Linux and MS Windows.
 ^example\.qtest-ch3\.asl2$
-
-# implies-else in the condition of an if (see above): the derivative,
-# Hessian-vector and quadratic checks of the solvers pfgh_read crash on
-# MS Windows as well.
-^(deriv|hvseq|qp)\.if_impelse(_s[12])?\.asl-(pfgh|qp)([.-][A-Za-z0-9]+)?$
 
 # mod: the solvers2 pfgh_read Hessians (see known_failures.txt); the
 # Hessian structure check of op_mod_ve fails on MS Windows (MSYS2
