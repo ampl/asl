@@ -297,6 +297,10 @@ main(int argc, char **argv)
 		return 2;
 		}
 	setvbuf(stdout, 0, _IONBF, 0);	/* keeps the order of the outputs */
+	/* The library's messages go to stderr; the test compares stdout.
+	 * On MS Windows the library's default Stderr writes to the standard
+	 * output handle (stderr.c), so choose it here. */
+	Stderr = stderr;
 	stub = argv[1];
 	reader = argv[2];
 	if (!strncmp(argv[3], "exit", 4) && argc > 5) {

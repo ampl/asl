@@ -341,7 +341,7 @@ others. Two files give the label:
   failure is deterministic, grouped under a comment that names the
   defect. A test of a multithreaded library (`<lib>-mt-<reader>`) shares
   the entry of its library's test.
-- [known_failures_flaky.txt](known_failures_flaky.txt): a few regular
+- [known_failures_flaky.txt](known_failures_flaky.txt): regular
   expressions for tests whose outcome depends on memory contents or on
   the platform (a value read partly from uninitialised memory, a read
   outside an array); each has its reason. These tests may pass.
@@ -382,6 +382,9 @@ list's header names the configurations of its logs (`--configs`).
 
 The current list comes from macOS 26.7.3 on arm64, Apple clang 21.0.0,
 Release, with `BUILD_MT_LIBS=ON`, `BUILD_CPP=OFF` and `BUILD_F2C=OFF`.
+The flaky patterns at the end of `known_failures_flaky.txt` add the tests
+that fail on Linux or MS Windows (from the CI logs of those platforms)
+but pass on macOS, or pass there now and then.
 Every CI job runs `ctest -LE known-failure` and the labelled tests, then
 uploads the labelled log as a `known-failures-*` artifact. The check
 reports listed passes as warnings while `kf_strict` is `OFF`.
