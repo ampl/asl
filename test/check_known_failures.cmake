@@ -33,7 +33,10 @@ endif()
 
 file(STRINGS "${LIST}" lines REGEX "^[^#]")
 foreach(l IN LISTS lines)
-  string(REGEX REPLACE "[ \t]*(#.*)?$" "" l "${l}")
+  # Strip a trailing comment and blanks; a pattern that can match an
+  # empty string is an error before CMake 4.
+  string(REGEX REPLACE "#.*$" "" l "${l}")
+  string(STRIP "${l}" l)
   if(l)
     set(_listed_${l} 1)
   endif()
