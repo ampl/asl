@@ -3846,3 +3846,9 @@ setting *rowqp, *colqp and *delsqp; nqpcheck then tested and freed
 whatever the caller's variables held (solvers2:  "free(): invalid
 pointer" in an example, a crash in ASL_free).  The three pointers are
 now set to null first.
+  pfg_read.c:  an if inside the condition of another if (e.g., the
+implies-else form ==> ... else):  pfgh_read read its branches without
+derivatives and left their variable indices unset, which derpadjust
+then remapped (a crash, or a wrong result, depending on memory
+contents).  Such branches now get the index of no variable, as
+fg_read does.

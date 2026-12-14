@@ -24,13 +24,6 @@
 # its value by one when the same point is evaluated again.
 ^scale\.num_numberof_min\.asl2-pfgh\.lag2$
 
-# implies-else (==> ... else) in the condition of an if: the solvers
-# pfgh_read (derpadjust) follows a wild pointer; under AddressSanitizer
-# every read fails, in other builds the outcome depends on memory
-# contents (here the second problem instance of sphes2 crashes; also in
-# the shifted copies).
-^sphes2\.if_impelse(_s[12])?\.asl-pfgh$
-
 # less: solvers2 fg_read evaluates the operation from a layout it did not
 # write (see known_failures.txt); the identity and scaling checks compare
 # two such evaluations and pass now and then.

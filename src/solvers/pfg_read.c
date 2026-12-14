@@ -2881,7 +2881,10 @@ ewalk(Static *S, expr *e, int deriv)
 			ewalk(S, L, deriv);
 			PSHV(rvif->Te = last_e;)
 			j = 0;
-			if (op == f_OPNUM || L->a == noa) {
+			/* Without deriv (an if inside a condition) the branch gets no
+			 * relo either; derpadjust still remaps Tv and Fv of every if
+			 * on if2list, so they must not be left unset. */
+			if (op == f_OPNUM || L->a == noa || !deriv) {
 				rvif->dT = dsave;
 				rvif->Tv.i = noa;
 				}
@@ -2895,7 +2898,7 @@ ewalk(Static *S, expr *e, int deriv)
 			PSHV(last_e = 0;)
 			ewalk(S, L, deriv);
 			PSHV(rvif->Fe = last_e;)
-			if (op == f_OPNUM || L->a == noa) {
+			if (op == f_OPNUM || L->a == noa || !deriv) {
 				rvif->dF = dsave;
 				rvif->Fv.i = noa;
 				}
