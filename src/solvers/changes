@@ -3840,3 +3840,9 @@ NaN) precision now returns x itself, which 17 or more significant
 digits leave unchanged, and the buffer is used only for fewer digits.
 n <= 0 gives the same value as before; n <= -1 no longer converts a
 huge n to int.
+  nqpcheck.c (solvers and solvers2):  mqpcheck, and nqpcheck through
+it, returned early (-3 for a bad index, 0 for a linear row) without
+setting *rowqp, *colqp and *delsqp; nqpcheck then tested and freed
+whatever the caller's variables held (solvers2:  "free(): invalid
+pointer" in an example, a crash in ASL_free).  The three pointers are
+now set to null first.

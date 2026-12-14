@@ -963,6 +963,15 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 		}
 	ASL_CHECK(a, akind, "nqpcheck");
 	asl = (ASL_fg*)a;
+	/* Nothing is returned through the pointers on the early returns
+	 * below (-3, or 0 for a linear row); nqpcheck_ASL then tests
+	 * *rowqp, which must not be left as the caller's garbage. */
+	if (rowqp)
+		*rowqp = 0;
+	if (colqp)
+		*colqp = 0;
+	if (delsqp)
+		*delsqp = 0;
 	if (co >= n_obj || co < -n_con)
 		return -3L;
 	od = 0;

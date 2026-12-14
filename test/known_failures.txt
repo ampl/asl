@@ -1246,47 +1246,6 @@ scale.op_trunc1_dv.asl-fgh.lag2
 scale.op_trunc1_dv.asl-pfgh.lag2
 scale.op_trunc1_dv.asl2-pfgh.lag2
 
-# solvers2 nqpcheck: pointer arguments unset for a linear function; -2 for a nonlinear one with pfgh_read
-# Issue #48.
-qp.feat_compl.asl2-fg
-qp.feat_compl.asl2-pfgh
-qp.feat_int.asl2-fg
-qp.feat_int.asl2-pfgh
-qp.feat_lp.asl2-fg
-qp.feat_lp.asl2-pfgh
-qp.feat_net.asl2-fg
-qp.feat_net.asl2-pfgh
-qp.feat_objrep.asl2-fg
-qp.feat_objrep.asl2-pfgh
-qp.feat_objrep_eq.asl2-fg
-qp.feat_objrep_eq.asl2-pfgh
-qp.feat_objs.asl2-fg
-qp.feat_objs.asl2-pfgh
-qp.feat_qp.asl2-fg
-qp.feat_qp.asl2-pfgh
-qp.feat_rows.asl2-fg
-qp.feat_rows.asl2-pfgh
-qp.op_atan2_con.asl2-fg
-qp.op_atan2_con.asl2-pfgh
-qp.op_intdiv_con.asl2-fg
-qp.op_intdiv_con.asl2-pfgh
-qp.op_less_con.asl2-fg
-qp.op_less_con.asl2-pfgh
-qp.op_mod_con.asl2-fg
-qp.op_mod_con.asl2-pfgh
-qp.op_precision_con.asl2-fg
-qp.op_precision_con.asl2-pfgh
-qp.op_round0_con.asl2-fg
-qp.op_round0_con.asl2-pfgh
-qp.op_round1_con.asl2-fg
-qp.op_round1_con.asl2-pfgh
-qp.op_signpow_con.asl2-fg
-qp.op_signpow_con.asl2-pfgh
-qp.op_trunc0_con.asl2-fg
-qp.op_trunc0_con.asl2-pfgh
-qp.op_trunc1_con.asl2-fg
-qp.op_trunc1_con.asl2-pfgh
-
 # if, logistic, or a power with a floor exponent in a defined variable shared by several terms (Hessian funnel): solvers2 pfgh_read stops (bad *o in hfg_fwd or heswork)
 # Issue #47, part 1.
 degree.op_logistic_fun.asl2-pfgh
