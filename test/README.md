@@ -278,8 +278,33 @@ ctest --test-dir build
 ctest --test-dir build -LE known-failure   # without the known failures
 ```
 
+The full suite, as CI runs it, also tests the multithreaded libraries:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_ASL_TESTS=ON \
+      -DBUILD_MT_LIBS=ON
+```
+
+These options change which tests are defined (`ctest -N` prints the count;
+the counts below are approximate and grow as tests are added):
+
+| Option | Default | Effect on the tests |
+| --- | --- | --- |
+| `BUILD_ASL_TESTS` | `OFF` | `ON` defines the suite (about 37,000 tests with the other defaults). |
+| `BUILD_MT_LIBS` | `OFF` | `ON` builds `asl-mt` and `asl2-mt` and adds about 2,300 tests for them (about 39,000 in all), see below. |
+| `ASL_TEST_MT` | `ON` | `OFF` leaves out the tests of the multithreaded libraries even when they are built. |
+| `BUILD_ASL_LIB`, `BUILD_ASL2_LIB` | `ON` | `OFF` leaves out one library and its tests (about 20,000 tests for ASL1 alone, 17,000 for ASL2 alone). |
+
+`BUILD_ASL_EXAMPLES` does not change the suite: the tests build the example
+programs they run themselves (see [examples/CMakeLists.txt](examples/CMakeLists.txt)),
+so they need neither f2c nor the PORT library. `CMAKE_BUILD_TYPE` and
+`USE_LTO` do not change which tests exist; the known-failure lists were made
+with a Release build (see "Known failures").
+
 Single case: `build/bin/derivcheck-asl test/nl/mx1 pfgh 1 v` (see the usage
-comment in [derivcheck.c](derivcheck.c)).
+comment in [derivcheck.c](derivcheck.c)). `ctest -R <regex>` runs the tests
+whose names match, `ctest -L <label>` those of one group (labels: see the
+tables above and below).
 
 With `BUILD_MT_LIBS=ON`, `derivcheck` (at point `1v`, compared with the
 dumps of the other libraries) and `hvseq` (default mode) also run for every
