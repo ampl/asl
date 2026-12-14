@@ -3857,3 +3857,8 @@ platforms, depending on the position of the operation):  pfgh_read
 stored the code of an aligned power instead of the aligned or, so the
 condition was evaluated as a power of its operands (a false
 evaluation error, or a wrong branch of an if).
+  fgh_read.c:  with A_vals (or ASL_want_A_vals), each entry of the
+linear part was stored by "i = ka[i]++", which assigns i while the
+increment of ka[i] still needs it (undefined in C89 and C99).  The
+index of the entry now goes to a separate variable, as in the other
+readers.

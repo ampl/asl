@@ -1416,7 +1416,7 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 	char fname[128];
 	expr_v *e;
 	func_info *fi;
-	int i, j, k, *ka, maxfwd1, nc, nc0, nc1, nco, ncom, nlcon, nlin;
+	int i, i1, j, k, *ka, maxfwd1, nc, nc0, nc1, nco, ncom, nlcon, nlin;
 	int nVread = 0;
 	char *Vseen = 0;	/* defined variables read */
 	int no, nv, nvc, nvo, nvr, nxv, readall;
@@ -1632,9 +1632,9 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 							if (Xscanf(R, "%d %lf",
 								&i, &t) != 2)
 								badline(R);
-							i = ka[i]++;
-							A_vals[i] = t;
-							A_rownos[i] = j;
+							i1 = ka[i]++;
+							A_vals[i1] = t;
+							A_rownos[i1] = j;
 							}
 						}
 					else {
@@ -1642,9 +1642,9 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 							if (Xscanf(R, "%d %lf",
 								&i, &t) != 2)
 								badline(R);
-							i = kaz[i]++;
-							A_vals[i] = t;
-							A_rownos[i] = j;
+							i1 = kaz[i]++;
+							A_vals[i1] = t;
+							A_rownos[i1] = j;
 							}
 						}
 					break;
