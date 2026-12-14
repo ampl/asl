@@ -3759,7 +3759,8 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		op = nextop(S, 4 + sizeof(void*)/sizeof(int));
 		if (needalign(op,3)) {
 			pop = (int**)&op[4];
-			*op++ = k + OP_ANDalign - n_OPAND;
+			/* the aligned codes are not in the order of n_OPAND, n_OPOR */
+			*op++ = k == n_OPAND ? OP_ANDalign : OP_ORalign;
 			}
 		else {
 			pop = (int**)&op[3];

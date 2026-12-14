@@ -3852,3 +3852,8 @@ derivatives and left their variable indices unset, which derpadjust
 then remapped (a crash, or a wrong result, depending on memory
 contents).  Such branches now get the index of no variable, as
 fg_read does.
+  solvers2/pfghread.c:  or (||) in its aligned form (on 64-bit
+platforms, depending on the position of the operation):  pfgh_read
+stored the code of an aligned power instead of the aligned or, so the
+condition was evaluated as a power of its operands (a false
+evaluation error, or a wrong branch of an if).
