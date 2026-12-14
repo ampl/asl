@@ -96,7 +96,10 @@ file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/known_failures.txt _asl_kf_lines
   REGEX "^[^#]")
 set(ASL_KNOWN_FAILURES)
 foreach(l IN LISTS _asl_kf_lines)
-  string(REGEX REPLACE "[ \t]*(#.*)?$" "" l "${l}")
+  # Strip a trailing comment and blanks; a pattern that can match an
+  # empty string is an error before CMake 4.
+  string(REGEX REPLACE "#.*$" "" l "${l}")
+  string(STRIP "${l}" l)
   if(l)
     set(_asl_kf_${l} 1)
     list(APPEND ASL_KNOWN_FAILURES ${l})
