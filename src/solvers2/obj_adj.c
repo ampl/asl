@@ -24,6 +24,7 @@ of or in connection with the use or performance of this software.
 #define SKIP_NL2_DEFINES
 #undef f_OPNUM
 #include "psinfo.h"
+#include "fixedmask.h"
 #include "jacpdim.h"
 #undef ps_func
 #undef psb_elem
@@ -368,6 +369,8 @@ objgrd_adj(EvalWorkspace *ew, int no, const real *X, real *G, fint *nerror)
 		for(; gr; gr = gr->next)
 			G[vmi[gr->varno]] *= c;
 		}
+	if (fixed_zero(ew) && (!nerror || !*nerror))
+		fixed_vector_ASL(ew, G);
 	}
 
  static void

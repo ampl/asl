@@ -96,6 +96,8 @@ a = \
 	f_read.c \
 	fg_read.c \
 	fg_write.c \
+	fixedmask.c \
+	fixedmask1.c \
 	fpecatch.c \
 	fpinit.c \
 	fullhes.c \
@@ -175,6 +177,9 @@ bscanf.o conscale.o degree.o derprop.o duthes.o dynlink.o eval1.o eval2.o \
 	obj_adj0.o obj_prec.o objval_.o objconst.o pfghread.o pshvprod.o \
 	repwhere.o sigcatch.o sjac0dim.o sos_add.o sphes.o studchk0.o \
 	suf_sos.o value.o writesol.o wrtsol_.o xp2known.o: $(Aslh)
+fixedmask1.o: $(Aslh) nlp.h opno.hd fixedmask.h
+fixedmask.o eval1.o eval2.o sphes.o pshvprod.o fullhes.o duthes.o obj_adj.o: fixedmask.h
+fixedmask.o: $(Aslh) asl_pfgh.h psinfo.h nlp.h nlp2.h opno2.h
 degree.o: nlp.h nlp2.h asl_pfg.h asl_pfgh.h obj_adj.h opno.hd opno2.h
 dtoa1.o: arith.h dtoa.c
 duthes.o fullhes.o indic_cons.o mqpcheckv.o sphes.o suf_sos.o: \
@@ -311,6 +316,9 @@ xs0 = \
 	f_read.c \
 	fg_read.c \
 	fg_write.c \
+	fixedmask.c \
+	fixedmask1.c \
+	fixedmask.h \
 	float.h0 \
 	fpecatch.c \
 	fpinit.c \

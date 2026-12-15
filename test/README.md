@@ -133,6 +133,62 @@ derivative has a nonzero weight (built with `WANT_INFNAN`: never for `pow"`;
 `sqrt'` still reports). It runs on
 `hes2err1`, `hes2err3`, `hes2err4` and `owerr1`.
 
+`fixedmask-asl2` and `fixedcompare-asl2` exercise the optional `fg` and
+`pfgh` fixed-variable mask. Run the cases with `ctest -R '^fixedmask'`. The text NL
+models in `fixed/` need no AMPL installation. The checker compares
+analytic results with a tolerance of `1e-11 * (1 + abs(expected))`.
+These models exercise nonlinear groups,
+a shared expression with a Hessian funnel, signed powers, free exponents
+and static activity across conditional branches. The `extrema` case
+checks lazy compilation and program reuse, including reset and reactivation.
+At a tie it frees each operand of `min` and `max` separately to verify
+that the compiled program retains every dependency. The `activity` case
+checks both operands of a product, its result and a two-operation group
+in a model without powers. The `badop` case replaces a derivative opcode
+in memory after reading `activity.nl` and checks that the walker reports
+the opcode and terminates the test process. The `aliases` case checks that
+two alternative definitions of a temporary retain both dependencies after
+mask changes.
+The `endpoints` case evaluates six functions with singular first derivatives
+in ordinary expressions and nonlinear groups. It checks both endpoints
+of inverse sine and cosine and releases one variable at the same point.
+The `fractional` case uses a free exponent between zero and one for both
+power functions. The `rootcommon` case shares a singular square root
+through a Hessian funnel. The `reduced` case combines `q^1.852`,
+`x*sqrt(q)` and `x*q*abs(q)^0.852`. It checks the mixed second derivative
+for a direction along a single free variable and changes the fixed value
+from zero to four.
+
+At fixed `q = 0` (and `r = 0` where present), the groups, common, signed,
+variable, fractional, rootcommon and reduced models reduce to `f = x*x + x*y` and
+`c = x*x + y*y`. With unit weights their free Hessian is
+`[[4,1],[1,2]]`. The checker compares all matrix representations and
+products, switches masks at the same point and checks workspace isolation.
+Repeating a mask must preserve the known point, Hessian cache state and
+pending derivative errors. This includes a separate copy of the same
+mask, equivalent nonzero bytes and both ways to clear the mask.
+Two existing fixtures cover a Hessian as the first call at the starting
+point (`hes2err1`) and the distinction between a singular square root
+derivative at zero and a value error below zero (`evalerr_03_objsqrt_lincons`).
+
+The `project` cases check both output policies, all three sparse
+triangles with zero-based and one-based indices, packed and padded
+dense matrices, and sparse product values. The `negative` and
+`origin` cases exercise mixed operands of powers and `atan2`. The
+`branchroot` case keeps both alternatives active for a square root of
+a conditional or minimum. In `nested`, a free `x` at zero must retain
+the singularity of `(x^1.2)^1.2` even though the inner slope is zero.
+
+`fixedcompare-asl2` compares `whole.nl` with `q` masked at zero against
+`eliminated.nl`, written by AMPL after `fix q := 0;`. To regenerate this
+pair, run `ampl compare.mod` in `fixed/`. Both readers check function
+values, objective gradients and Jacobians. The `pfgh` reader also checks
+the Hessian. On regular fixtures the checker compares free entries
+bit for bit with the unmasked evaluation and checks for positive zero
+when requested. It uses the empty and full masks and 16 deterministic
+pseudorandom masks. Cases include variable scaling, row-wise Jacobians,
+objective replacement, shared defined variables, groups and funnels.
+
 The `selftest.*` tests check the comparisons of `sphcheck` and `hesmatrix`:
 with `N` they put a NaN into a result, which must be reported as a
 difference (a test of the form `difference > tolerance` is false for a NaN).

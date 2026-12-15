@@ -18,6 +18,7 @@ Scope includes the `asl`/`asl2` source families, build variants, optional C++ wr
 
 - Read supported AMPL NL model data and expose problem structure, variables, bounds, objectives, constraints, and applicable suffix information through the chosen library/API family.
 - Evaluate model functions and supported derivatives, including objective gradients, constraint Jacobians, and Hessian-related operations as exposed by the selected API and read mode.
+- In ASL2 `fg` and `pfgh`, optionally mark fixed variables per evaluation workspace to handle the singular derivatives in [section 2.9](#29-fixed-variables-in-asl2-derivative-evaluation).
 - Provide solver-facing option, function-linking, suffix, and SOL output facilities. Associated examples demonstrate integration and evaluation.
 - Build `asl` and `asl2`, with optional shared, runtime-linkage, multithread, C++ wrapper, and supporting/example variants selected by CMake.
 - Provide optional f2c support and documented calling conventions for relevant Fortran interfaces.
@@ -109,6 +110,108 @@ For a concrete derivative-output workflow, build examples, place `gjh` on the ex
 
 Run the CTest suite (`-DBUILD_ASL_TESTS=ON`, then `ctest`) after changing readers or evaluators, and extend it for the changed behavior. Where it does not reach, validate using appropriate reference fixtures and example/client programs, and record commands, inputs, expected values, tolerances, and results. Do not report a successful build as a numerical test pass.
 
+### 2.9 Fixed variables in ASL2 derivative evaluation
+
+**Current.** After `fg_read` or `pfgh_read` with derivatives, call
+`setfixedmask(fixed, flags)` for the default workspace or
+`setfixedmask_ew(ew, fixed, flags)` for an explicit workspace.
+Both readers support first derivatives. Hessian and product calls require
+`pfgh_read`. Each workspace starts with all variables free. The caller supplies
+`n_var` bytes of type `unsigned char` in input point order. Zero means
+free and any nonzero byte means fixed. A null pointer and an all-zero
+array both select the empty fixed set. The caller may reuse or release
+the array immediately after the call.
+
+```c
+/* Three variables, with the first fixed. */
+unsigned char fixed[3] = {1, 0, 0};
+setfixedmask_ew(ew, fixed, ASL_fixed_zero);
+/* Evaluate at one or more full-length points. */
+setfixedmask_ew(ew, NULL, 0);
+```
+
+The mask selects coordinates to hold constant during differentiation.
+It does not inspect or change bounds. A fixed coordinate may be anywhere
+in its domain, and its value still comes from the full input point.
+A variable at a bound may move inward. Masking q at the lower bound of
+`minimize q - sqrt(q), 0 <= q <= 1` would hide its infinite slope and
+could lead to accepting q = 0 even though the minimum is at q = 0.25.
+
+**Repeated assignments.** Setting the same fixed set on the same
+workspace must return after checking the mask. It must skip allocation,
+dependency compilation, activity propagation and cache invalidation.
+Preserve the known point, cached derivatives and pending errors. Equality
+depends on which entries are nonzero, independent of the array address.
+Changing a byte from 1 to 255 leaves that variable fixed. Changing it to
+0 in the same array releases the variable. Checking a supplied array may
+require reading all `n_var` bytes.
+
+Set the mask between evaluations. A change of fixed set invalidates
+point-dependent numerical state and deferred derivative errors, even at
+identical coordinates. This cancels `xknown` but retains the last point
+for a direct Hessian or product call.
+The next evaluation refreshes the required data. Call `xknown` again
+to mark the point known. Changing just the flags preserves numerical
+state. Clearing a mask retains the dependency program and last activity
+array. Restoring that fixed set skips propagation. All mask changes
+preserve the loaded model and symbolic Hessian pattern.
+
+When the argument or power base `u` is structurally independent of the
+free variables, substitute zero for these singular local derivatives.
+
+| Function | Condition | Derivatives replaced |
+|---|---|---|
+| `sqrt(u)` | `u = 0` | First and second |
+| `asin(u)`, `acos(u)` | `u = -1` or `u = 1` | First and second |
+| `acosh(u)` | `u = 1` | First and second |
+| `pow(u,p)`, `signpow(u,p)` | `u = 0`, `0 < p < 1` | First and second in the base, and the mixed partial |
+| `pow(u,p)`, `signpow(u,p)` | `u = 0`, `1 < p < 2` | Second in the base |
+
+For these zero bases the exponent may be free. For a negative base
+and a structurally inactive finite integer exponent, differentiate
+`pow` in the base as an integer power and set the exponent and mixed
+partials to zero. A free exponent retains ordinary ASL behavior.
+At `atan2(0,0)`, if value evaluation succeeds and both operands are
+inactive, use zero derivatives. Keep the original derivative calculation
+if either operand is active. These rules do not handle general overflow
+or failures in external functions.
+
+Values, domain errors and derivatives of active arguments retain
+ordinary ASL behavior. A numerical zero alone
+never establishes independence. Activity includes both differentiable
+branches of a conditional, all candidate extrema operands and alternative
+definitions of reused temporaries. Uncertain dependencies remain active,
+so some singularities may still be reported.
+
+An unknown derivative instruction during mask compilation is a fatal
+internal error. The walker (`mask_fwd1` or `mask_fwd`) prints the opcode to
+`Stderr`, flushes the stream and calls `mainexit_ASL(1)`. The default
+exit routine terminates the process. Evaluation error handlers such as
+`nerror` do not catch this error.
+
+Use the free gradient entries, free Jacobian columns and free-free
+Hessian block. For a product, set the fixed components of the direction
+to zero and use the free components of the result. Output dimensions
+and indexing stay unchanged. With flags 0, entries involving fixed
+variables are unspecified and may be nonfinite. With `ASL_fixed_zero`, successful
+calls return positive zeros in fixed gradient and product entries,
+Jacobian columns and Hessian rows and columns. Sparse indices and counts
+are unchanged. The same direction precondition applies to both modes.
+These zeros cannot be used to recover original bound multipliers.
+
+The added pointer changes the size of `EvalWorkspace`. Build clients
+with matching headers and libraries. Custom source lists for ASL2 must
+include `src/solvers2/fixedmask.c` and `src/solvers2/fixedmask1.c`.
+In MT builds, keep `hesvecth = 0` for explicit masked workspaces.
+The existing internal product workers can read coefficients from
+the default workspace.
+
+The mask leaves the existing caller buffer requirements and upstream
+limitations in place. For this version of `hvcomps`, supply a non-null
+values buffer with space for `n_var` entries even for a sparse result.
+Dense Hessian calls after objective replacement are subject to
+[issue 45](https://github.com/ampl/asl/issues/45).
+
 ## 3. Design choices
 
 ### 3.1 Project structure and ownership
@@ -138,6 +241,7 @@ Documentation and development instructions are self-contained for public indepen
 - **Selectable library variants (current):** runtime linkage, shared/static, multithread, and wrapper choices support different clients. Consequence: matching headers, runtime, and concurrency assumptions are part of integration correctness.
 - **Non-unwinding `setjmp` in ASL2 with MinGW-w64 GCC (current):** evaluation errors return through `longjmp`. On 64-bit MinGW-w64 GCC, `src/solvers2/asl.h` defines `setjmp(b)` as `_setjmp(b, NULL)` after including `<setjmp.h>`, so `longjmp` restores registers without SEH unwinding, as on other systems. The SEH unwind data GCC emits for large frame-pointer functions such as `eval2_ASL` points XMM saves above the frame, and unwinding near the top of a stack faulted. Consequence: code compiled with this `asl.h` gets the same `setjmp`, and a `longjmp` to it runs no SEH termination handlers; `-DASL_SEH_SETJMP` keeps the toolchain default.
 - **Repeated evaluation after an error (current):** the shared defined variables are computed when x changes, before the functions that use them. While they are computed, the `x0kind` bit `ASL_redo_x` (both `asl.h`) marks x as not yet evaluated, so after an evaluation error there the next call at the same x computes them again and reports the error again, instead of using the values the failed evaluation left. `hvinite` evaluates at x first when needed, as `hvinit` does, in both families. The Hessian entry points (`hvinit`, `hvinite`, `hvcomp`, `hvcompd`, `hvcomps`, `sphes`, `fullhes`, `duthes` and their variants with `nerror`; in fgh `hvcomp`, `hvcompd`, `hvcomps`) test the bit too and evaluate at `Lastx` again. Consequence: while `ASL_redo_x` is set the values at `Lastx` are incomplete, and code that tests `x0kind` must not treat x as evaluated.
+- **Fixed variables in ASL2 (current).** On the first nonempty mask, `fixedmask.c` compiles operand dependencies from the `pfgh` derivative instructions, linear arguments, defined variables and nonlinear groups. The fg decoder in `fixedmask1.c` emits the same dependency pairs from scalar instructions, including local and shared defined variables. Each workspace keeps this list, a copy of the mask and one activity byte per real slot of `w`. A changed nonempty mask replays the list, combining dependencies of shared slots by OR. The evaluator tests activity at the singular operations in section 2.9. The existing gradient, Hessian and sparsity sweeps use the resulting coefficients. A change of fixed set uses `ASL_redo_x` to refresh the point under the next evaluation's error handler.
 - **Examples alongside libraries (current):** example programs make API workflows concrete. Consequence: use them as reproducible validation entry points, while recording whether numerical checks actually ran.
 
 Historical rationale and planned changes beyond the documented build comments need maintainer confirmation.

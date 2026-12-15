@@ -41,6 +41,8 @@ if(BUILD_ASL2_LIB)
   aslTestChecker(hesmatrix-asl2 asl2 hesmatrix.c)
   aslTestChecker(sph2check-asl2 asl2 ops/sph2check.c)
   aslTestChecker(evalagain-asl2 asl2 evalagain.c EVALAGAIN_ASL2)
+  aslTestChecker(fixedmask-asl2 asl2 fixedmask.c)
+  aslTestChecker(fixedcompare-asl2 asl2 fixedcompare.c)
   list(APPEND ASL_TEST_CONFIGS asl2:fg asl2:pfgh)
 endif()
 
@@ -643,6 +645,46 @@ foreach(case hes2err1:ocn hes2err3:cn hes2err4:on owerr1:c)
     endif()
   endforeach()
 endforeach()
+
+if(TARGET fixedmask-asl2)
+  add_test(NAME fixedmask.asl2-ampl
+    COMMAND fixedcompare-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/whole
+      ${CMAKE_CURRENT_SOURCE_DIR}/fixed/eliminated)
+  foreach(fixture funnel1 funnelc1 funnelo1 dvgroup1 dvsplit1 dvif1)
+    add_test(NAME fixedmask.asl2-random-${fixture}
+      COMMAND fixedcompare-asl2 ${ASL_TEST_NL_DIR}/${fixture})
+  endforeach()
+  add_test(NAME fixedmask.asl2-rowwise
+    COMMAND fixedcompare-asl2 ${ASL_TEST_NL_DIR}/funnel1 rowwise)
+  add_test(NAME fixedmask.asl2-replace
+    COMMAND fixedcompare-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/svc/drv/nl/drv_objrep_v replace)
+  add_test(NAME fixedmask.asl2-nested
+    COMMAND fixedmask-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/nested nested)
+  foreach(fixture groups common signed variable conditional extrema activity aliases
+                  endpoints fractional rootcommon reduced branchroot negative origin)
+    add_test(NAME fixedmask.asl2-${fixture}
+      COMMAND fixedmask-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/${fixture} ${fixture})
+  endforeach()
+  foreach(fixture groups common signed variable endpoints fractional rootcommon reduced branchroot negative origin)
+    add_test(NAME fixedmask.asl2-fg-${fixture}
+      COMMAND fixedmask-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/${fixture} ${fixture} fg)
+  endforeach()
+  add_test(NAME fixedmask.asl2-fg-sqrt
+    COMMAND fixedmask-asl2 ${ASL_TEST_NL_DIR}/evalerr_03_objsqrt_lincons sqrt fg)
+  foreach(mode project project1)
+    add_test(NAME fixedmask.asl2-${mode}
+      COMMAND fixedmask-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/reduced ${mode})
+  endforeach()
+  add_test(NAME fixedmask.asl2-first
+    COMMAND fixedmask-asl2 ${ASL_TEST_NL_DIR}/hes2err1 first)
+  add_test(NAME fixedmask.asl2-sqrt
+    COMMAND fixedmask-asl2 ${ASL_TEST_NL_DIR}/evalerr_03_objsqrt_lincons sqrt)
+  add_test(NAME fixedmask.asl2-badop
+    COMMAND fixedmask-asl2 ${CMAKE_CURRENT_SOURCE_DIR}/fixed/activity badop)
+  set_tests_properties(fixedmask.asl2-badop PROPERTIES
+    PASS_REGULAR_EXPRESSION "Unexpected opno -1 in mask_fwd"
+    FAIL_REGULAR_EXPRESSION "setfixedmask returned")
+endif()
 
 # The checks every ordinary fixture gets: derivatives through each reader,
 # Hessian-vector products over a sequence of points, degree_ASL against

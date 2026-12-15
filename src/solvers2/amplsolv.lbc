@@ -19,6 +19,8 @@ ewalloc2.obj
 f_read.obj
 fg_read.obj
 fg_write.obj
+fixedmask.obj
+fixedmask1.obj
 fpecatch.obj
 fpinit.obj
 fullhes.obj

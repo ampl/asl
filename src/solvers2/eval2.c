@@ -18,6 +18,7 @@ of or in connection with the use or performance of this software.
 
 #define PSHVREAD
 #include "asl.h"
+#include "fixedmask.h"
 #include "psinfo.h"
 #include "opno2.h"
 #include "errchk.h"
@@ -140,6 +141,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 	const char **sa;
 	derpblock **db, **db1;
 	func_info *fi;
+	int base_offs, exp_offs;
 	int i, j, k, n, nr, ns, *o1, **pop, prec, sign, wd, wdf, z;
 	jb_st J;
 	plterm *p, **pp;
@@ -296,8 +298,13 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 			}
 		o += 4;
 		goto top;
+	/* Save the base offset before advancing o. At a fixed zero base
+	 * and positive exponent, pow and signpow are zero on the free
+	 * variables. Replace only singular partials involving the base,
+	 * including the mixed partial for a variable exponent. */
 	  case OP1POW_g:
 		g = (GOps*)(w + o[1]);
+		base_offs = o[2];
 		rv.d = mypow(L = w[o[2]], R = w[o[3]]);
 		o += 4;
 		if (errchk(rv)) {
@@ -323,6 +330,10 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 					g->dL2 = R > 2. ? 0. : 2.;
 					goto top;
 					}
+				if (inactive_ew_ASL(ew, base_offs)) {
+					g->dL2 = 0.;
+					goto top;
+					}
 #ifdef WANT_INFNAN
 				g->dL2 = Infinity;
 #else
@@ -333,7 +344,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				g->dL = 1.;
 				g->dL2 = 0.;
 				}
-			else if (R == 0.)
+			else if (R == 0. || (R > 0. && inactive_ew_ASL(ew, base_offs)))
 				g->dL = g->dL2 = 0.;
 			else { /* 0 < R < 1 */
 #ifdef WANT_INFNAN
@@ -347,6 +358,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 		goto top;
 	  case nOPPOW10:
 		r = (Eresult*)(w + o[2]);
+		base_offs = o[3];
 		rv.d = mypow(L = w[o[3]], R = w[o[4]]);
 		o += 5;
 		if (errchk(rv)) {
@@ -372,6 +384,10 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 					r->dL2 = R > 2. ? 0. : 2.;
 					goto top;
 					}
+				if (inactive_ew_ASL(ew, base_offs)) {
+					r->dL2 = 0.;
+					goto top;
+					}
 #ifdef WANT_INFNAN
 				r->dL2 = Infinity;
 #else
@@ -382,7 +398,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				r->dL = 1.;
 				r->dL2 = 0.;
 				}
-			else if (R == 0.)
+			else if (R == 0. || (R > 0. && inactive_ew_ASL(ew, base_offs)))
 				r->dL = r->dL2 = 0.;
 			else { /* 0 < R < 1 */
 #ifdef WANT_INFNAN
@@ -397,6 +413,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 	  case OPCPOW_g:
 		g = (GOps*)(w + o[1]);
 		g->O = rv.d = mypow(L = w[o[2]], R = w[o[3]]);
+		exp_offs = o[3];
 		o += 4;
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
@@ -416,7 +433,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				g->dL = (t = log(L)) * rv.d;
 				g->dL2 = t * g->dL;
 				}
-			else if (L != 0.)
+			else if (L != 0. && !(L < 0. && fixed_exponent_ASL(ew, exp_offs, R)))
 				goto badpowder;
 			else	/* 0^x: 0 for x > 0, as in solvers (f_OPCPOW) */
 				g->dL = g->dL2 = 0.;
@@ -425,6 +442,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 	  case nOPPOW01:
 		r = (Eresult*)(w + o[2]);
 		r->O = rv.d = mypow(L = w[o[3]], R = w[o[4]]);
+		exp_offs = o[4];
 		o += 5;
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
@@ -442,7 +460,7 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				r->dL = (t = log(L)) * rv.d;
 				r->dL2 = t * r->dL;
 				}
-			else if (L != 0.)
+			else if (L != 0. && !(L < 0. && fixed_exponent_ASL(ew, exp_offs, R)))
 				goto badpowder;
 			else {
 				/* 0^R: 0 for R > 0, as in solvers (f_OPCPOW) */
@@ -452,7 +470,9 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 		goto top;
 	  case n_OPPOW2:
 		r = (Eresult*)(w + o[2]);
+		base_offs = o[3];
 		r->O = rv.d = mypow(L = w[o[3]], R = w[o[4]]);
+		exp_offs = o[4];
 		o += 5;
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
@@ -480,6 +500,11 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				goto top;
 				}
 			r->dL = r->dR = r->dL2 = r->dLR = r->dR2 = 0.;
+			if (L < 0. && fixed_exponent_ASL(ew, exp_offs, R)) {
+				r->dL = R * (rv.d/L);
+				r->dL2 = (R - 1.) * r->dL / L;
+				goto top;
+				}
 			if (L != 0.) {
  badpowder:
 				introuble2("pow'",L,R,2);
@@ -491,6 +516,8 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				if (R == 2.)
 					r->dL2 = 2;
 				else if (R < 2.) {
+					if (inactive_ew_ASL(ew, base_offs))
+						goto top; /* dL2 is already zero */
 					r->dL2 = Infinity;
 #ifndef WANT_INFNAN
 					introuble2("pow\"",L,R,3);
@@ -501,6 +528,8 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 			if (R == 1.)
 				r->dL = 1.;
 			else { /* 0 < R < 1 */
+				if (R > 0. && inactive_ew_ASL(ew, base_offs))
+					goto top; /* all partials are already zero */
 #ifdef WANT_INFNAN
 				r->dL = Infinity;
 				r->dL2 = r->dLR = negInfinity;
@@ -951,7 +980,9 @@ alignarg(more_if:)
 		if (errchk(rv))
 			goto badsqrt;
 		if (wd) {
-			if (rv.d <= 0.)
+			if (rv.d == 0. && inactive_ew_ASL(ew, o[2]))
+				g->dL = g->dL2 = 0.;
+			else if (rv.d <= 0.)
 				introuble("sqrt'",t,2);
 			else {
 				g->dL = 0.5 / rv.d;
@@ -970,7 +1001,9 @@ alignarg(more_if:)
 		if (errchk(rv))
 			goto badsqrt;
 		if (wd) {
-			if (rv.d <= 0.)
+			if (rv.d == 0. && inactive_ew_ASL(ew, o[3]))
+				r->dL = r->dL2 = 0.;
+			else if (rv.d <= 0.)
 				introuble("sqrt'",t,2);
 			else {
 				r->dL = 0.5 / rv.d;
@@ -1295,7 +1328,9 @@ alignarg(more_if:)
 		r->O = rv.d = atan2(L = w[o[3]], R = w[o[4]]);
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
-		if (wd) {
+		if (wd && !L && !R && inactive_ew_ASL(ew, o[3]) && inactive_ew_ASL(ew, o[4]))
+			r->dL = r->dL2 = 0.;
+		else if (wd) {
 			t = 1. / (L*L + R*R);
 			r->dL =  t * R;
 			t *= t;
@@ -1309,7 +1344,9 @@ alignarg(more_if:)
 		g->O = rv.d = atan2(L = w[o[2]], R = w[o[3]]);
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
-		if (wd) {
+		if (wd && !L && !R && inactive_ew_ASL(ew, o[2]) && inactive_ew_ASL(ew, o[3]))
+			g->dL = g->dL2 = 0.;
+		else if (wd) {
 			t = 1. / (L*L + R*R);
 			g->dL =  t * R;
 			t *= t;
@@ -1323,7 +1360,9 @@ alignarg(more_if:)
 		r->O = rv.d = atan2(L = w[o[3]], R = w[o[4]]);
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
-		if (wd) {
+		if (wd && !L && !R && inactive_ew_ASL(ew, o[3]) && inactive_ew_ASL(ew, o[4]))
+			r->dL = r->dL2 = 0.;
+		else if (wd) {
 			t = 1. / (L*L + R*R);
 			r->dL = -t * L;
 			t *= t;
@@ -1337,7 +1376,9 @@ alignarg(more_if:)
 		g->O = rv.d = atan2(L = w[o[2]], R = w[o[3]]);
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
-		if (wd) {
+		if (wd && !L && !R && inactive_ew_ASL(ew, o[2]) && inactive_ew_ASL(ew, o[3]))
+			g->dL = g->dL2 = 0.;
+		else if (wd) {
 			t = 1. / (L*L + R*R);
 			g->dL = -t * L;
 			t *= t;
@@ -1351,7 +1392,9 @@ alignarg(more_if:)
 		r->O = rv.d = atan2(L = w[o[3]], R = w[o[4]]);
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
-		if (wd) {
+		if (wd && !L && !R && inactive_ew_ASL(ew, o[3]) && inactive_ew_ASL(ew, o[4]))
+			r->dL = r->dR = r->dL2 = r->dLR = r->dR2 = 0.;
+		else if (wd) {
 			t = 1. / (L*L + R*R);
 			r->dL =  t * R;
 			r->dR = -t * L;
@@ -1455,9 +1498,13 @@ alignarg(more_if:)
 		g = (GOps*)(w + o[1]);
 		g->O = rv.d;
 		if (wd) {
-			if ((t1 = 1. - t*t) <= 0.)
-				introuble("asin'",t,2);
-			g->dL2 = t * (g->dL = 1. / sqrt(t1)) / t1;
+			if ((t1 = 1. - t*t) == 0. && inactive_ew_ASL(ew, o[2]))
+				g->dL = g->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("asin'",t,2);
+				g->dL2 = t * (g->dL = 1. / sqrt(t1)) / t1;
+				}
 			}
 		o += 3;
 		goto top;
@@ -1468,9 +1515,13 @@ alignarg(more_if:)
 		r = (Eresult*)(w + o[2]);
 		r->O = rv.d;
 		if (wd) {
-			if ((t1 = 1. - t*t) <= 0.)
-				introuble("asin'",t,2);
-			r->dL2 = t * (r->dL = 1. / sqrt(t1)) / t1;
+			if ((t1 = 1. - t*t) == 0. && inactive_ew_ASL(ew, o[3]))
+				r->dL = r->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("asin'",t,2);
+				r->dL2 = t * (r->dL = 1. / sqrt(t1)) / t1;
+				}
 			}
 		o += 4;
 		goto top;
@@ -1496,9 +1547,13 @@ alignarg(more_if:)
 		g = (GOps*)(w + o[1]);
 		g->O = rv.d;
 		if (wd) {
-			if (t1 <= 0.)
-				introuble("acosh'",t,2);
-			g->dL2 = -t * (g->dL = 1. / t1) / t0;
+			if (t1 == 0. && inactive_ew_ASL(ew, o[2]))
+				g->dL = g->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("acosh'",t,2);
+				g->dL2 = -t * (g->dL = 1. / t1) / t0;
+				}
 			}
 		o += 3;
 		goto top;
@@ -1511,9 +1566,13 @@ alignarg(more_if:)
 		r = (Eresult*)(w + o[2]);
 		r->O = rv.d;
 		if (wd) {
-			if (t1 <= 0.)
-				introuble("acosh'",t,2);
-			r->dL2 = -t * (r->dL = 1. / t1) / t0;
+			if (t1 == 0. && inactive_ew_ASL(ew, o[3]))
+				r->dL = r->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("acosh'",t,2);
+				r->dL2 = -t * (r->dL = 1. / t1) / t0;
+				}
 			}
 		o += 4;
 		goto top;
@@ -1531,9 +1590,13 @@ alignarg(more_if:)
 		g = (GOps*)(w + o[1]);
 		g->O = rv.d;
 		if (wd) {
-			if ((t1 = 1. - t*t) <= 0.)
-				introuble("acos'",t,2);
-			g->dL2 = t * (g->dL = -1. / sqrt(t1)) / t1;
+			if ((t1 = 1. - t*t) == 0. && inactive_ew_ASL(ew, o[2]))
+				g->dL = g->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("acos'",t,2);
+				g->dL2 = t * (g->dL = -1. / sqrt(t1)) / t1;
+				}
 			}
 		o += 3;
 		goto top;
@@ -1544,9 +1607,13 @@ alignarg(more_if:)
 		r = (Eresult*)(w + o[2]);
 		r->O = rv.d;
 		if (wd) {
-			if ((t1 = 1. - t*t) <= 0.)
-				introuble("acos'",t,2);
-			r->dL2 = t * (r->dL = -1. / sqrt(t1)) / t1;
+			if ((t1 = 1. - t*t) == 0. && inactive_ew_ASL(ew, o[3]))
+				r->dL = r->dL2 = 0.;
+			else {
+				if (t1 <= 0.)
+					introuble("acos'",t,2);
+				r->dL2 = t * (r->dL = -1. / sqrt(t1)) / t1;
+				}
 			}
 		o += 4;
 		goto top;
@@ -1794,6 +1861,7 @@ alignarg(more_CPOW0:)
 		bs = (real*)&o[4];
 alignarg(more_CPOW1:)
 		o1 = (int*)&bs[1];
+		base_offs = o[3];
 		++o;
  more_CPOW:
 		L = w[o[2]];
@@ -1827,6 +1895,8 @@ alignarg(more_CPOW1:)
 				if (R == 2.)
 					r->dL2 = 2;
 				else if (R < 2.) {
+					if (inactive_ew_ASL(ew, base_offs))
+						goto top; /* dL2 is already zero */
 					r->dL2 = Infinity;
 #ifndef WANT_INFNAN
 					introuble2("pow\"",L,R,3);
@@ -1837,6 +1907,8 @@ alignarg(more_CPOW1:)
 			if (R == 1.)
 				r->dL = 1.;
 			else { /* 0 < R < 1 */
+				if (R > 0. && inactive_ew_ASL(ew, base_offs))
+					goto top; /* all partials are already zero */
 #ifdef WANT_INFNAN
 				r->dL = Infinity;
 				r->dL2 = negInfinity;
@@ -2069,6 +2141,7 @@ alignarg(more_func1:)
 		goto top;
 
 	  case OP1signpow_g:
+		base_offs = o[2];
 		t0 = L = w[o[2]];
 		R = w[o[3]];
 		g = (GOps*)(w + o[1]);
@@ -2102,6 +2175,10 @@ alignarg(more_func1:)
 					g->dL2 = R > 2. ? 0. : 2.;
 					goto top;
 					}
+				if (inactive_ew_ASL(ew, base_offs)) {
+					g->dL2 = 0.;
+					goto top;
+					}
 #ifdef WANT_INFNAN
 				g->dL2 = Infinity;
 #else
@@ -2112,7 +2189,7 @@ alignarg(more_func1:)
 				g->dL = t;
 				g->dL2 = 0.;
 				}
-			else if (R == 0.)
+			else if (R == 0. || (R > 0. && inactive_ew_ASL(ew, base_offs)))
 				g->dL = g->dL2 = 0.;
 			else { /* 0 < R < 1 */
 #ifdef WANT_INFNAN
@@ -2126,6 +2203,7 @@ alignarg(more_func1:)
 		goto top;
 
 	  case nOPsignpow10:
+		base_offs = o[3];
 		t0 = L = w[o[3]];
 		R = w[o[4]];
 		t = 1.;
@@ -2159,6 +2237,10 @@ alignarg(more_func1:)
 					r->dL2 = R > 2. ? 0. : 2.;
 					goto top;
 					}
+				if (inactive_ew_ASL(ew, base_offs)) {
+					r->dL2 = 0.;
+					goto top;
+					}
 #ifdef WANT_INFNAN
 				r->dL2 = Infinity;
 #else
@@ -2169,7 +2251,7 @@ alignarg(more_func1:)
 				r->dL = t;
 				r->dL2 = 0.;
 				}
-			else if (R == 0.)
+			else if (R == 0. || (R > 0. && inactive_ew_ASL(ew, base_offs)))
 				r->dL = r->dL2 = 0.;
 			else { /* 0 < R < 1 */
 #ifdef WANT_INFNAN
@@ -2219,6 +2301,7 @@ alignarg(more_func1:)
 		goto top;
 
 	  case n_OPsignpow2:
+		base_offs = o[3];
 		t0 = L = w[o[3]];
 		R = w[o[4]];
 		t = 1.;
@@ -2264,6 +2347,8 @@ alignarg(more_func1:)
 				if (R == 2.)
 					r->dL2 = 2;
 				else if (R < 2.) {
+					if (inactive_ew_ASL(ew, base_offs))
+						goto top; /* dL2 is already zero */
 					r->dL2 = Infinity;
 #ifndef WANT_INFNAN
 					introuble2("signpow\"",L,R,3);
@@ -2274,6 +2359,8 @@ alignarg(more_func1:)
 			if (R == 1.)
 				r->dL = 1.;
 			else { /* 0 < R < 1 */
+				if (R > 0. && inactive_ew_ASL(ew, base_offs))
+					goto top; /* all partials are already zero */
 #ifdef WANT_INFNAN
 				r->dL = Infinity;
 				r->dL2 = r->dLR = negInfinity;
@@ -2363,6 +2450,7 @@ alignarg(more_Csignpow0:)
 		bs = (real*)&o[4];
 alignarg(more_Csignpow1:)
 		o1 = (int*)&bs[1];
+		base_offs = o[3];
 		++o;
  more_Csignpow:
 		t0 = L = w[o[2]];
@@ -2401,6 +2489,8 @@ alignarg(more_Csignpow1:)
 				if (R == 2.)
 					r->dL2 = 2;
 				else if (R < 2.) {
+					if (inactive_ew_ASL(ew, base_offs))
+						goto top; /* dL2 is already zero */
 					r->dL2 = Infinity;
 #ifndef WANT_INFNAN
 					introuble2("signpow\"",L,R,3);
@@ -2411,6 +2501,8 @@ alignarg(more_Csignpow1:)
 			if (R == 1.)
 				r->dL = 1.;
 			else { /* 0 < R < 1 */
+				if (R > 0. && inactive_ew_ASL(ew, base_offs))
+					goto top; /* all partials are already zero */
 #ifdef WANT_INFNAN
 				r->dL = t*Infinity;
 				r->dL2 = negInfinity;
@@ -3048,6 +3140,8 @@ jacpval_ew_ASL(EvalWorkspace *ew, const real *X, real *G, fint *nerror)
 		else
 			for(; gr; gr = gr->next)
 				G[gr->goff] = s[gr->varno];
+		if (fixed_zero(ew))
+			fixed_row_ASL(ew, G, gr1, 2);
 		}
 	ew->err_jmpw = Jsave;
 	}
@@ -3268,6 +3362,8 @@ objpgrd_ew_ASL(EvalWorkspace *ew, int i, const real *X, real *G, fint *nerror)
 			i = gr->varno;
 			G[i] = s[i];
 			}
+	if (fixed_zero(ew))
+		fixed_vector_ASL(ew, G);
 	ew->err_jmpw = Jsave;
 	}
 
@@ -3541,6 +3637,8 @@ Congrdp(EvalWorkspace *ew, int i, const real *X, real *G, fint *nerror)
 		while(i0 < i)
 			G[i0++] = 0;
 	  }
+	if (fixed_zero(ew))
+		fixed_row_ASL(ew, G, gr0, asl->i.congrd_mode);
 	ew->err_jmpw = Jsave;
 	}
 

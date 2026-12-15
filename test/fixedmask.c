@@ -1,0 +1,720 @@
+/* ASL2 fg and pfgh. Exercise fixed operands with normal reader settings. */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "asl_pfgh.h"
+#include "fixedmask.h"
+#include "opno2.h"
+
+#define CHECK(e) do { if (!(e)) { \
+	fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #e); \
+	return 1; } } while(0)
+
+static int near_value(real a, real b)
+{
+	return fabs(a - b) <= 1e-11*(1. + fabs(b));
+	}
+
+/* An active base must still signal the singularity even if a
+ * derivative happens to vanish at this point. */
+static int singular(ASL *asl, EvalWorkspace *ew, int obj, real *y, int var)
+{
+	real h[16];
+	fint err = 0;
+
+	fullhese_ew(ew, h, n_var, obj, 0, y, &err);
+#ifdef WANT_INFNAN
+	return !err && !isfinite(h[var*(n_var+1)]);
+#else
+	(void)var;
+	return err != 0;
+#endif
+	}
+
+/* No powers. f = sin(q)*exp(x), c = sin(exp(sin(q)+cos(x))).
+ * Check the product, both inputs and a group with two unary results
+ * before any numerical evaluation. */
+static int activity(ASL *asl)
+{
+	ASL_pfgh *pf = (ASL_pfgh*)asl;
+	EvalWorkspace *ew = asl->i.Ew0;
+	unsigned char mask[3] = {0, 0, 1};
+	psb_elem *b = pf->P.ops->pi.b;
+	psg_elem *g = pf->P.cps->g;
+	int *op, i, j, both;
+
+	CHECK(b && b+1 == pf->P.ops->pi.be);
+	op = b->o.b;
+	CHECK(op && *op == OPMULT2);
+	CHECK(g && g+1 == pf->P.cps->ge && g->nu == 2);
+	for(i = 0; i < 8; ++i) {
+		mask[0] = i & 1;
+		mask[1] = (i >> 1) & 1;
+		both = mask[0] && mask[1];
+		setfixedmask(mask, 0);
+		CHECK(inactive_ew_ASL(ew, op[3]) == mask[0]);
+		CHECK(inactive_ew_ASL(ew, op[4]) == mask[1]);
+		CHECK(inactive_ew_ASL(ew, op[2]) == both);
+		CHECK(inactive_ew_ASL(ew, g->gm) == both);
+		for(j = 0; j < g->nu; ++j)
+			CHECK(inactive_ew_ASL(ew, g->g.i[j]) == both);
+		}
+	setfixedmask(NULL, 0);
+	CHECK(!inactive_ew_ASL(ew, op[2]));
+	return 0;
+	}
+
+/* f = if z > 0 then sin(q)^p else sin(x)^p. The two sin results
+ * share a temporary. Either free operand must keep it active, even
+ * when the last definition belongs to the fixed branch. */
+static int aliases(ASL *asl)
+{
+	EvalWorkspace *ew = asl->i.Ew0;
+	unsigned char mask[3] = {0};
+	real x[3] = {0., 0., 1.}, h[9], y = 1.;
+	fint err = 0;
+	int i;
+
+	for(i = 0; i < 2; ++i) {
+		xunknown();
+		x[2] = i ? -1. : 1.;
+		mask[i] = 0;
+		mask[1-i] = 1;
+		setfixedmask(mask, 0);
+		xknowne(x, &err);
+		CHECK(!err && singular(asl, ew, 0, 0, i));
+		CHECK(singular(asl, ew, -1, &y, i));
+		mask[i] = 1;
+		setfixedmask(mask, 0);
+		fullhese(h, 3, 0, 0, &y, &err);
+		CHECK(!err && near_value(h[0], 0.) && near_value(h[4], 0.));
+		}
+	return 0;
+	}
+
+/* f = if z > 0 then q^p else x^p, c = (if z > 0 then q else x)^p.
+ * The branches have different input slots even if their results share
+ * a temporary. The outer power sees both possible arguments. */
+static int conditional(ASL *asl)
+{
+	EvalWorkspace *ew = asl->i.Ew0;
+	unsigned char mask[3] = {1, 0, 0};
+	real x[3] = {0., 0., 1.}, h[9], y = 1.;
+	fint err = 0;
+
+	setfixedmask(mask, 0);
+	xknowne(x, &err);
+	CHECK(!err);
+	fullhese(h, 3, 0, 0, 0, &err);
+	CHECK(!err && near_value(h[0], 0.) && near_value(h[4], 0.));
+	CHECK(singular(asl, ew, -1, &y, 0));
+#ifdef WANT_INFNAN
+	setfixedmask(mask, ASL_fixed_zero);
+	fullhese(h, 3, -1, 0, &y, &err);
+	CHECK(!err && h[0] == 0. && !signbit(h[0]));
+	setfixedmask(mask, 0);
+#endif
+
+	/* Switch branches without changing the mask. */
+	xunknown();
+	x[2] = -1.;
+	xknowne(x, &err);
+	CHECK(!err && singular(asl, ew, 0, 0, 1));
+	CHECK(singular(asl, ew, -1, &y, 1));
+	mask[1] = 1;
+	setfixedmask(mask, 0);
+	fullhese(h, 3, 0, 0, &y, &err);
+	CHECK(!err && near_value(h[4], 0.));
+	return 0;
+	}
+
+/* Repeating the fixed set preserves even a pending derivative error.
+ * The next evaluation at x must find the same point in the cache. */
+static int repeat_mask(ASL *asl, EvalWorkspace *ew, real *x, const unsigned char *mask)
+{
+	unsigned char copy[4] = {0};
+	struct FixedMask *program = ew->fixedmask;
+	DerivErrInfo *errors = ew->Derrs;
+	size_t nx = ew->nxval;
+	int hd = ew->ihdcur, i, kind;
+	fint err = 0;
+
+	CHECK(n_var <= 4 && !xknowne_ew(ew, x, &err) && !err);
+	kind = ew->x0kind;
+	CHECK(kind & ASL_x_known);
+	setfixedmask_ew(ew, mask, 0);
+	if (mask)
+		memcpy(copy, mask, n_var);
+	setfixedmask_ew(ew, copy, 0);
+	for(i = 0; i < n_var; ++i)
+		if (copy[i])
+			copy[i] = 255;
+	setfixedmask_ew(ew, copy, ASL_fixed_zero);
+	setfixedmask_ew(ew, copy, 0);
+	setfixedmask_ew(ew, copy, 0);
+	CHECK(ew->fixedmask == program && ew->Derrs == errors);
+	CHECK(ew->x0kind == kind && ew->ihdcur == hd);
+	CHECK(!xknowne_ew(ew, x, &err) && !err && ew->nxval == nx);
+	return 0;
+	}
+
+/* Both extrema select the first operand at the tie. Their static support
+ * still includes each of the other operands, independently of the first
+ * mask. Exercise replay in both directions, including resets. */
+static int extrema(ASL *asl)
+{
+	EvalWorkspace *ew = asl->i.Ew0;
+	struct FixedMask *program;
+	unsigned char mask[3] = {0};
+	real x[3] = {0}, h[9], y = 1.;
+	int i;
+	fint err = 0;
+
+	setfixedmask(NULL, 0);
+	setfixedmask(mask, 0);
+	CHECK(!ew->fixedmask);
+	xknowne(x, &err);
+	CHECK(!err);
+	CHECK(!repeat_mask(asl, ew, x, NULL));
+	memset(mask, 1, sizeof(mask));
+	setfixedmask(mask, 0);
+	program = ew->fixedmask;
+	CHECK(program);
+	for(i = 2; i >= 0; --i) {
+		fullhese(h, 3, 0, 0, &y, &err);
+		CHECK(!err && near_value(h[0], 0.));
+		mask[i] = 0;
+		setfixedmask(mask, 0);
+		CHECK(singular(asl, ew, 0, 0, 0));
+		CHECK(singular(asl, ew, -1, &y, 0));
+		mask[i] = 255;
+		setfixedmask(mask, 0);
+		CHECK(ew->fixedmask == program);
+		}
+	memset(mask, 0, sizeof(mask));
+	setfixedmask(mask, 0);
+	CHECK(singular(asl, ew, 0, &y, 0));
+	CHECK(!repeat_mask(asl, ew, x, NULL));
+	CHECK(singular(asl, ew, 0, &y, 0));
+	memset(mask, 1, sizeof(mask));
+	setfixedmask(mask, 0);
+	CHECK(ew->fixedmask == program);
+	fullhese(h, 3, 0, 0, &y, &err);
+	CHECK(!err && near_value(h[0], 0.));
+	return 0;
+	}
+
+/* At q = r = 0 the objective multiplies the six elementary values
+ * by x. The constraint evaluates them as six groups on q^2 + r^2
+ * or shifts of it, with the opposite endpoints for asin and acos. */
+static int endpoints(ASL *asl)
+{
+	ASL_pfgh *pf = (ASL_pfgh*)asl;
+	unsigned char mask[3] = {1, 0, 1};
+	real x[3] = {0., 2., 0.}, g[3], j[3], h[9], c, f, y = 1.;
+	real halfpi = asin(1.);
+	fint err = 0;
+
+	if (asl->i.ASLtype == ASL_read_pfgh)
+		CHECK(!pf->P.nobjgroups && pf->P.ncongroups == 6);
+	setfixedmask(mask, 0);
+	f = objval(0, x, &err);
+	CHECK(!err && near_value(f, 4. + 6.*halfpi));
+	conval(x, &c, &err);
+	CHECK(!err && near_value(c, 4. - halfpi));
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[1], 4. + 3.*halfpi));
+	jacval(x, j, &err);
+	CHECK(!err && near_value(j[1], 4.));
+	if (asl->i.ASLtype == ASL_read_pfgh) {
+		fullhese(h, 3, 0, 0, &y, &err);
+		CHECK(!err && near_value(h[4], 4.) && isfinite(h[0]));
+		}
+	CHECK(isfinite(g[0]) && isfinite(j[0]));
+
+	/* A free r keeps the group inputs active even though 2*r = 0.
+	 * The objective still has only q in its singular operands. */
+	mask[2] = 0;
+	setfixedmask(mask, 0);
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[1], 4. + 3.*halfpi));
+	jacval(x, j, &err);
+	CHECK(err);
+	mask[2] = 1;
+	setfixedmask(mask, 0);
+	congrd(0, x, j, &err);
+	CHECK(!err && near_value(j[1], 4.));
+	return 0;
+	}
+
+/* At q = r = 0, f = x*x + x*y and c = x*x + y*y. */
+static int check_free(ASL *asl, EvalWorkspace *ew, real *x)
+{
+	real f, c, g[4], j[4], h[16], H[16] = {0}, y = 1.;
+	real p[4] = {0., 2., -1., 0.}, hv[4], v[4] = {0};
+	varno_t z[4], nz;
+	SputInfo *si;
+	int i, k, n = n_var;
+	fint err = 0;
+
+	f = objval_ew(ew, 0, x, &err);
+	CHECK(!err && near_value(f, 10.));
+	conval_ew(ew, x, &c, &err);
+	CHECK(!err && near_value(c, 13.));
+	objgrd_ew(ew, 0, x, g, &err);
+	CHECK(!err && near_value(g[1], 7.) && near_value(g[2], 2.));
+	jacval_ew(ew, x, j, &err);
+	CHECK(!err && near_value(j[1], 4.) && near_value(j[2], 6.));
+
+	if (asl->i.ASLtype == ASL_read_fg) {
+		congrd_ew(ew, 0, x, g, &err);
+		CHECK(!err && near_value(g[1], 4.) && near_value(g[2], 6.));
+		return 0;
+		}
+
+	sphese_ew(ew, h, 0, 0, &y, &err);
+	CHECK(!err);
+	si = ew->Sputinfo;
+	for(i = 0; i < n; ++i)
+		for(k = si->hcolstarts[i]; k < si->hcolstarts[i+1]; ++k)
+			H[si->hrownos[k] + i*n] = h[k];
+	CHECK(near_value(H[1+n], 4.) && near_value(H[1+2*n], 1.)
+		&& near_value(H[2+2*n], 2.));
+	duthese_ew(ew, h, 0, 0, &y, &err);
+	CHECK(!err && near_value(h[2], 4.) && near_value(h[4], 1.)
+		&& near_value(h[5], 2.));
+	fullhese_ew(ew, h, n, 0, 0, &y, &err);
+	CHECK(!err && near_value(h[1+n], 4.) && near_value(h[1+2*n], 1.)
+		&& near_value(h[2+n], 1.) && near_value(h[2+2*n], 2.));
+	/* A finite coefficient here also checks that the masked opcode
+	 * was reached in WANT_INFNAN builds, even for separable powers. */
+	CHECK(isfinite(h[0]));
+	hvcomp_ew(ew, hv, p, 0, 0, &y);
+	CHECK(near_value(hv[1], 7.) && near_value(hv[2], 0.));
+	hvinit_ew(ew, 0, 0, &y);
+	hvcomp_ew(ew, hv, p, 0, 0, &y);
+	CHECK(near_value(hv[1], 7.) && near_value(hv[2], 0.));
+	hvcompd_ew(ew, hv, p, -1);
+	CHECK(near_value(hv[1], 3.) && near_value(hv[2], 2.));
+	nz = hvcomps_ew(ew, hv, p, 0, n, z);
+	CHECK(nz <= n);
+	for(k = 0; k < nz; ++k)
+		v[z[k]] = hv[k];
+	CHECK(near_value(v[1], 4.) && near_value(v[2], -2.));
+	return 0;
+	}
+
+/* At q=4 even the fixed entries are regular and nonzero. Switching
+ * output policy must not affect the underlying numerical caches. */
+static int projected(ASL *asl)
+{
+	unsigned char mask[] = {1,0,0};
+	real x[] = {4.,2.,3.}, p[] = {0.,1.,0.}, y = 1.;
+	real g[3], h[12], raw[9], v[3];
+	EvalWorkspace *ew = asl->i.Ew0;
+	SputInfo *si;
+	varno_t z[3], nz;
+	int i, j, k, tri, kind, hd;
+	MaskOp *ops;
+	unsigned char *activity;
+	size_t nx;
+	fint err = 0;
+
+	setfixedmask(mask, 0);
+	xknowne(x, &err);
+	CHECK(!err);
+	fullhese(raw, 3, 0, 0, &y, &err);
+	CHECK(!err && raw[0] && raw[1]);
+	hvinit(0, 0, &y);
+	nx = ew->nxval;
+	hd = ew->ihdcur;
+	kind = ew->x0kind;
+	setfixedmask(mask, ASL_fixed_zero);
+	CHECK(ew->nxval == nx && ew->ihdcur == hd && ew->x0kind == kind);
+	objgrd(0, x, g, &err);
+	CHECK(!err && g[0] == 0. && near_value(g[1], 9.));
+	jacval(x, g, &err);
+	CHECK(!err && g[0] == 0. && near_value(g[1], 4. + pow(4.,1.852)));
+	for(i = 0; i < 3; ++i) {
+		asl->i.congrd_mode = i;
+		g[0] = -1.;
+		congrd(0, x, g, &err);
+		CHECK(!err && g[0] == 0. && near_value(g[2], 6.));
+		}
+	asl->i.congrd_mode = 0;
+	for(i = 0; i < 12; ++i)
+		h[i] = -17.;
+	fullhese(h, 4, 0, 0, &y, &err);
+	CHECK(!err);
+	for(i = k = 0; i < 3; ++i) {
+		CHECK(h[4*i + 3] == -17.);
+		for(j = 0; j < 3; ++j)
+			CHECK(h[4*i+j] == (i && j ? raw[3*i+j] : 0.));
+		}
+	duthese(h, 0, 0, &y, &err);
+	CHECK(!err);
+	for(i = 0; i < 3; ++i)
+		for(j = 0; j <= i; ++j)
+			CHECK(h[k++] == (j ? raw[3*i+j] : 0.));
+	for(tri = 0; tri < 3; ++tri) {
+		CHECK(sphsetup(0, 0, 1, tri) > 0);
+		sphese(h, 0, 0, &y, &err);
+		CHECK(!err);
+		si = ew->Sputinfo;
+		for(i = 0; i < 3; ++i)
+			for(k = si->hcolstarts[i] - Fortran; k < si->hcolstarts[i+1] - Fortran; ++k) {
+				j = si->hrownos[k] - Fortran;
+				CHECK(h[k] == (i && j ? raw[3*i+j] : 0.));
+				}
+		}
+	hvcomp(v, p, 0, 0, &y);
+	CHECK(v[0] == 0. && near_value(v[1], 4.) && near_value(v[2], 1.));
+	hvcompd(v, p, -1);
+	CHECK(v[0] == 0. && near_value(v[1], 2.) && near_value(v[2], 1.));
+	nz = hvcomps(v, p, 0, 3, z);
+	CHECK(nz == 3 && z[0] == Fortran && v[0] == 0. && near_value(v[1], 2.));
+	CHECK(hvcomps(v, p, -1, 3, 0) == 3 && v[0] == 0.);
+	setfixedmask(mask, 0);
+	fullhese(h, 3, 0, 0, &y, &err);
+	CHECK(!err && !memcmp(h, raw, sizeof(raw)));
+	ops = ew->fixedmask->ops;
+	activity = ew->fixedmask->active;
+	setfixedmask(NULL, 0);
+	CHECK(ew->fixedmask->ops == ops && !ew->fixedmask->enabled);
+	setfixedmask(mask, ASL_fixed_zero);
+	CHECK(ew->fixedmask->ops == ops && ew->fixedmask->active == activity);
+	fullhese(h, 3, 0, 0, &y, &err);
+	CHECK(!err && h[0] == 0. && near_value(h[4], 4.));
+	return 0;
+	}
+
+/* x^p + (-2)^p, x*(-2)^p. The exponent is an ordinary variable. */
+static int negative(ASL *asl, int fg)
+{
+	unsigned char mask[] = {0,1};
+	real x[] = {-2.,3.}, g[2], h[4], p[] = {1.,0.}, f;
+	fint err = 0;
+
+	setfixedmask(mask, ASL_fixed_zero);
+	f = objval(0, x, &err);
+	CHECK(!err && near_value(f, -16.));
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[0], 12.) && g[1] == 0.);
+	jacval(x, g, &err);
+	CHECK(!err && near_value(g[0], -8.) && g[1] == 0.);
+	if (!fg) {
+		fullhese(h, 2, 0, 0, 0, &err);
+		CHECK(!err && near_value(h[0], -12.) && h[1] == 0.);
+		hvcomp(g, p, 0, 0, 0);
+		CHECK(near_value(g[0], -12.) && g[1] == 0.);
+		}
+	mask[0] = 1;
+	mask[1] = 0;
+	setfixedmask(mask, 0);
+	objgrd(0, x, g, &err);
+	CHECK(err || !isfinite(g[1]));
+	mask[1] = 1;
+	setfixedmask(mask, ASL_fixed_zero);
+	objgrd(0, x, g, &err);
+	CHECK(!err && g[0] == 0. && g[1] == 0.);
+	x[1] = 2.5;
+	f = objval(0, x, &err);
+	CHECK(err || !isfinite(f));
+	return 0;
+	}
+
+static int origin(ASL *asl, int fg)
+{
+	unsigned char mask[] = {1,1,0};
+	real x[] = {0.,0.,2.}, g[3], h[9], y = 1.;
+	fint err = 0;
+	int i;
+
+	/* Preserve the platform's value behavior at atan2(0,0). */
+	setfixedmask(mask, 0);
+	objval(0, x, &err);
+	if (err) {
+		setfixedmask(NULL, 0);
+		objval(0, x, &err);
+		CHECK(err);
+		return 0;
+		}
+	objgrd(0, x, g, &err);
+	CHECK(!err && g[0] == 0. && g[1] == 0. && near_value(g[2], 4.));
+	jacval(x, g, &err);
+	CHECK(!err && g[0] == 0. && g[1] == 0. && near_value(g[2], 4.));
+	if (!fg) {
+		fullhese(h, 3, 0, 0, &y, &err);
+		CHECK(!err && near_value(h[8], 4.));
+		for(i = 0; i < 8; ++i)
+			CHECK(h[i] == 0.);
+		}
+	mask[0] = 0;
+	setfixedmask(mask, 0);
+	objgrd(0, x, g, &err);
+	CHECK(err || !isfinite(g[0]));
+	return 0;
+	}
+
+int main(int argc, char **argv)
+{
+	ASL *asl;
+	ASL_pfgh *pf;
+	EvalWorkspace *ew, *other;
+	FILE *nl;
+	unsigned char mask[4] = {1, 0, 0, 1}, partial[4] = {0, 0, 1, 1};
+	real x[4] = {0., 2., 3., 0.}, h[16], y = 1., g[4], j[4];
+	fint err = 0;
+	size_t nx;
+	int groups, i, fg;
+
+	fg = argc == 4 && !strcmp(argv[3], "fg");
+	CHECK(argc == 3 || fg);
+	asl = ASL_alloc(fg ? ASL_read_fg : ASL_read_pfgh);
+	nl = jac0dim(argv[1], strlen(argv[1]));
+	want_xpi0 = 1;
+	if (!strcmp(argv[2], "project1"))
+		Fortran = 1;
+	CHECK(nl && !(fg ? fg_read(nl, ASL_return_read_err)
+		: pfgh_read(nl, ASL_return_read_err)));
+	if (!strcmp(argv[2], "nested")) {
+		/* At zero the inner slope vanishes, but x remains free. */
+		CHECK(n_var == 2);
+		mask[0] = 0;
+		mask[1] = 1;
+		setfixedmask(mask, ASL_fixed_zero);
+		xknowne(x, &err);
+		CHECK(!err && singular(asl, asl->i.Ew0, 0, 0, 0));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "negative") || !strcmp(argv[2], "origin")) {
+		if (n_var == 2)
+			CHECK(!negative(asl, fg));
+		else
+			CHECK(n_var == 3 && !origin(asl, fg));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "branchroot")) {
+		/* sqrt(if z > 0 then sin(q) else sin(x)) and sqrt(min(q,x)).
+		 * Both operands contribute even when the first one wins. */
+		x[1] = 0.;
+		for(i = 0; i < 2; ++i) {
+			mask[0] = mask[1] = 1;
+			mask[i] = 0;
+			setfixedmask(mask, 0);
+			objgrd(0, x, g, &err);
+			CHECK(err);
+			jacval(x, j, &err);
+			CHECK(err);
+			}
+		mask[1] = 1;
+		setfixedmask(mask, ASL_fixed_zero);
+		objgrd(0, x, g, &err);
+		CHECK(!err && near_value(g[2], 6.));
+		jacval(x, j, &err);
+		CHECK(!err && near_value(j[2], 6.));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (fg && strcmp(argv[2], "endpoints") && strcmp(argv[2], "sqrt")) {
+		CHECK(n_var == 3 || n_var == 4);
+		ew = ewalloc();
+		setfixedmask_ew(ew, mask, 0);
+		CHECK(!check_free(asl, ew, x));
+		CHECK(!repeat_mask(asl, ew, x, mask));
+		setfixedmask_ew(ew, mask, ASL_fixed_zero);
+		CHECK(!check_free(asl, ew, x));
+		setfixedmask(mask, ASL_fixed_zero);
+		CHECK(!check_free(asl, asl->i.Ew0, x));
+		if (!strcmp(argv[2], "rootcommon")) {
+			setfixedmask_ew(ew, NULL, 0);
+			objgrd_ew(ew, 0, x, g, &err);
+			CHECK(err);
+			setfixedmask_ew(ew, mask, 0);
+			CHECK(!check_free(asl, ew, x));
+			}
+		xunknown();
+		x[0] = 4.;
+		objgrd(0, x, g, &err);
+		CHECK(!err && g[0] == 0.);
+		for(i = 0; i <= 2; ++i) {
+			asl->i.congrd_mode = i;
+			congrd(0, x, j, &err);
+			CHECK(!err && j[0] == 0.);
+			}
+		jacval(x, j, &err);
+		CHECK(!err && j[0] == 0.);
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strncmp(argv[2], "project", 7)) {
+		CHECK(n_var == 3 && !projected(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "first")) {
+		/* hes2err1 reduces to f = x*x + x*y + y*y, c = x*x + exp(y).
+		 * The first Hessian call must use X0, including its nonzero y. */
+		CHECK(n_var == 3 && n_con == 1 && X0);
+		setfixedmask(mask, 0);
+		fullhese(h, 3, 0, 0, &y, &err);
+		CHECK(!err && near_value(h[4], 4.) && near_value(h[7], 1.)
+			&& near_value(h[8], 2. + exp(-0.3)));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "sqrt")) {
+		/* sqrt(q) + (q - 4)^2 + (x - 2)^2 at (0,1). */
+		CHECK(n_var == 2 && X0);
+		objgrd(0, X0, g, &err);
+		CHECK(err);
+		setfixedmask(mask, 0);
+		objgrd(0, X0, g, &err);
+		CHECK(!err && near_value(g[1], -2.));
+		if (!fg) {
+			fullhese(h, 2, 0, 0, 0, &err);
+			CHECK(!err && near_value(h[3], 2.));
+			}
+		x[0] = -1.;
+		objval(0, x, &err);
+		CHECK(err); /* The value still needs a nonnegative argument. */
+		setfixedmask(NULL, 0);
+		objgrd(0, X0, g, &err);
+		CHECK(err);
+		ASL_free(&asl);
+		return 0;
+		}
+	CHECK(n_var >= 3 && n_var <= 4 && n_con == 1 && n_obj == 1);
+	if (!strcmp(argv[2], "badop")) {
+		/* Only this process sees the invalid derivative instruction. */
+		psb_elem *b = ((ASL_pfgh*)asl)->P.ops->pi.b;
+		CHECK(b && b->o.f);
+		*b->o.f = -1;
+		setfixedmask(mask, 0);
+		fprintf(stderr, "setfixedmask returned after an unknown opcode\n");
+		return 1;
+		}
+	if (!strcmp(argv[2], "endpoints")) {
+		CHECK(n_var == 3 && !endpoints(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "activity")) {
+		CHECK(n_var == 3 && !activity(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "aliases")) {
+		CHECK(n_var == 3 && !aliases(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "extrema")) {
+		CHECK(n_var == 3 && !extrema(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "conditional")) {
+		CHECK(n_var == 3 && !conditional(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	pf = (ASL_pfgh*)asl;
+	groups = !strcmp(argv[2], "groups");
+	if (groups)
+		CHECK(pf->P.nobjgroups && pf->P.ncongroups);
+	if (!strcmp(argv[2], "common"))
+		CHECK(pf->P.nlhesfun);
+	ew = asl->i.Ew0;
+	other = ewalloc();
+	CHECK(sphsetup(0, 0, 1, 1) > 0);
+	if (!strcmp(argv[2], "reduced")) {
+		/* f = q^1.852 + x*sqrt(q) + x^2 + x*y,
+		 * c = x*q*abs(q)^0.852 + x^2 + y^2. */
+		real p[3] = {0., 1., 0.}, hv[3];
+		CHECK(n_var == 3);
+		setfixedmask_ew(other, mask, 0);
+		CHECK(!check_free(asl, other, x));
+		hvcompd_ew(other, hv, p, -1);
+		CHECK(near_value(hv[1], 2.) && near_value(hv[2], 1.));
+		xunknown_ew(other);
+		x[0] = 4.;
+		objgrd_ew(other, 0, x, g, &err);
+		CHECK(!err && near_value(g[1], 9.) && near_value(g[2], 2.));
+		jacval_ew(other, x, j, &err);
+		CHECK(!err && near_value(j[1], 4. + pow(4., 1.852)));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "rootcommon")) {
+		/* A shared sqrt(q^2 + r^2) feeds both functions. */
+		CHECK(n_var == 4 && pf->P.nlhesfun);
+		setfixedmask(mask, 0);
+		CHECK(!check_free(asl, ew, x));
+		setfixedmask(partial, 0);
+		objgrd(0, x, g, &err);
+		CHECK(err);
+		setfixedmask(mask, 0);
+		CHECK(!check_free(asl, ew, x));
+		ASL_free(&asl);
+		return 0;
+		}
+	xknowne(x, &err);
+	CHECK(!err && singular(asl, ew, 0, &y, 0));
+	CHECK(!repeat_mask(asl, ew, x, NULL));
+	CHECK(singular(asl, ew, 0, &y, 0));
+	if (!strcmp(argv[2], "fractional")) {
+		/* Both ordinary and signed powers have an active zero base. */
+		objgrd(0, x, g, &err);
+#ifdef WANT_INFNAN
+		CHECK(!err && !isfinite(g[0]));
+#else
+		CHECK(err);
+#endif
+		jacval(x, j, &err);
+#ifdef WANT_INFNAN
+		CHECK(!err && !isfinite(j[0]));
+#else
+		CHECK(err);
+#endif
+		}
+	nx = ew->nxval;
+	setfixedmask(mask, 0);
+	/* A direct Hessian call must refresh Lastx, including deferred errors. */
+	sphese(h, 0, 0, &y, &err);
+	CHECK(!err && ew->nxval != nx);
+	nx = ew->nxval;
+	CHECK(!check_free(asl, ew, x));
+	CHECK(ew->nxval == nx);
+	CHECK(!repeat_mask(asl, ew, x, mask));
+	CHECK(!check_free(asl, ew, x) && ew->nxval == nx);
+	xknowne_ew(other, x, &err);
+	CHECK(!err && singular(asl, other, 0, &y, 0));
+	setfixedmask_ew(other, mask, 0);
+	CHECK(other->fixedmask && other->fixedmask != ew->fixedmask);
+	CHECK(!check_free(asl, other, x));
+	CHECK(!repeat_mask(asl, other, x, mask));
+	setfixedmask(partial, 0);
+	CHECK(singular(asl, ew, 0, &y, 0));
+	CHECK(!repeat_mask(asl, ew, x, partial));
+	CHECK(singular(asl, ew, 0, &y, 0));
+	CHECK(!check_free(asl, other, x));
+	setfixedmask(mask, 0);
+	CHECK(!check_free(asl, ew, x));
+	/* A power with a fixed base must still contribute its true value
+	 * to the derivatives of expressions that use it. */
+	xunknown();
+	x[0] = 1.;
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[1], groups ? 7. : 8.));
+	jacval(x, j, &err);
+	CHECK(!err && near_value(j[1], groups ? 6. : 5.));
+	x[0] = 0.;
+	CHECK(!check_free(asl, ew, x));
+	setfixedmask(NULL, 0);
+	CHECK(singular(asl, ew, 0, &y, 0));
+	ASL_free(&asl);
+	return 0;
+	}

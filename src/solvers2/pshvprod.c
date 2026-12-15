@@ -17,6 +17,7 @@ of or in connection with the use or performance of this software.
 *******************************************************************/
 
 #include "jacpdim.h"
+#include "fixedmask.h"
 #include "opno2.h"
 
 #ifdef __cplusplus
@@ -2692,6 +2693,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		w = hv + n_var;
 		while(hv < w)
 			*hv++ *= *s++;
+		hv = w - n_var;
 		}
 #ifdef MULTIPLE_THREADS
 	if (asl->P.hesvecth > 0 && (asl->P.sph_opts & 64) && asl->P.thusedhv != maxit) {
@@ -2700,6 +2702,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		}
 	asl->P.thusedhv = maxit;
 #endif
+	if (fixed_zero(ew))
+		fixed_vector_ASL(ew, hv);
 	}
 
 /* Variant of hvpcomp_ew_ASL that has a final nerror argument, working
@@ -3351,6 +3355,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		del_mblk(dl);
 	if (!(oxk & ASL_x_known))	/* x was not known to the caller: */
 		ew->x0kind &= ~ASL_x_known;	/* do not leave it known */
+	if (fixed_zero(ew))
+		fixed_vector_ASL(ew, hv);
 	}
 
 /* Variant of hvpcompd_ew_ASL that has a final nerror argument, working
@@ -3403,7 +3409,7 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	ps_func *f;
 	psb_elem *b, *be;
 	psg_elem *g, *ge;
-	real g1, g2, *hve, *oc, *p0, *s, t, t2, *vscale, *w;
+	real g1, g2, *hv0 = hv, *hve, *oc, *p0, *s, t, t2, *vscale, *w;
 	int dk, *dl, dlfree, ndl;
 	varno_t F, i, rv, *ze;
 
@@ -3671,6 +3677,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		del_mblk(dl);
 	if (!(oxk & ASL_x_known))	/* x was not known to the caller: */
 		ew->x0kind &= ~ASL_x_known;	/* do not leave it known */
+	if (fixed_zero(ew) && hv0)
+		fixed_product_ASL(ew, hv0, nz, cg0, og0);
 	return rv;
 	}
 

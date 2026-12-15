@@ -310,6 +310,8 @@ Edagpars {
 #define sphes(h,no,ow,y)	asl->p.Sphes(asl->i.Ew0,0,h,no,ow,y)
 #define sphese(h,no,ow,y,ne)	asl->p.Sphese(asl->i.Ew0,0,h,no,ow,y,ne)
 #define sphsetup(no,ow,y,b)	asl->p.Sphset(asl->i.Ew0,0,no,ow,y,b)
+#define setfixedmask(m,f)	setfixedmask_ew_ASL(asl->i.Ew0,m,f)
+#define setfixedmask_ew(ew,m,f)	setfixedmask_ew_ASL(ew,m,f)
 #define xknown(x)		asl->p.Xknown(asl->i.Ew0,x,0)
 #define xknown_ew(ew,x)		asl->p.Xknown(ew,x,0)
 #define xknowne(x,ne)		asl->p.Xknown(asl->i.Ew0,x,ne)
@@ -505,6 +507,7 @@ EvalWorkspace {
 	ParHvInfo *parhvinfo;
 	ParHvInit *parhvinit;
 	EvalStats stats;
+	struct FixedMask *fixedmask; /* optional, fg and pfgh */
 	};
 
  enum {MBLK_KMAX_ASL = 30};
@@ -1272,6 +1275,9 @@ QPinfo {
 							/* 3 == Hessian */
  extern void scream(EdRead*, int rc, const char *fmt, ...);
  extern ASL *set_cur_ASL(ASL*);	/* returns previous value */
+ /* n_var bytes in x order, nonzero for fixed variables. NULL clears. */
+ enum { ASL_fixed_zero = 1 }; /* zero fixed entries in derivative outputs */
+ extern void setfixedmask_ew_ASL(EvalWorkspace*, const unsigned char*, int);
  extern real set_randseed_ASL(real nseed);	/* returns new seed, usually nseed, but */
 						/* automaticaally chosen if nseed == 0. */
  extern void show_funcs_ASL(ASL*);

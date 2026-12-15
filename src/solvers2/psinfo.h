@@ -461,6 +461,7 @@ tfinfo {
  extern fint sphes_setup_ew_ASL(EvalWorkspace*, SputInfo**, int nobj, int ow, int y, int ul);
  extern void sphes_ew_ASL(EvalWorkspace*, SputInfo**, real *H, int nobj, const real *ow, const real *y);
  extern void sphese_ew_ASL(EvalWorkspace*, SputInfo**, real *H, int nobj, const real *ow, const real *y, fint*);
+ extern void xp_invalidate_ASL(EvalWorkspace*);
  extern int xp_check_ASL(EvalWorkspace*, const real*);
  extern void xpsg_check_ASL(EvalWorkspace*, int nobj, const real *ow, const real *y);
 #else /* PSHVREAD */
