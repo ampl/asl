@@ -1636,31 +1636,6 @@ rtrip.ind_pldv.asl-fgh.g
 rtrip.op_plterm_dv.asl-fgh.g
 rtrip.op_plterm_s2.asl-fgh.g
 
-# solvers pfg_read, pfgh_read: wrong value of a piecewise-linear term
-# of a linear defined variable whose coefficients or constant differ
-# from those of its linear argument (f_OPPLTERM of rops2.c reads the
-# variable under the scaling and shift la_replace puts around it).
-deriv.ind_plcost.asl-mt-pfgh.1v
-deriv.ind_plcost.asl-pfgh.0v
-deriv.ind_plcost.asl-pfgh.1g
-deriv.ind_plcost.asl-pfgh.1v
-deriv.ind_plcost.asl-pfgh.binary
-deriv.ind_pldv.asl-mt-pfgh.1v
-deriv.ind_pldv.asl-pfgh.0v
-deriv.ind_pldv.asl-pfgh.1g
-deriv.ind_pldv.asl-pfgh.1v
-deriv.ind_pldv.asl-pfgh.binary
-rtrip.ind_plcost.asl-pfgh.g
-rtrip.ind_pldv.asl-pfgh.g
-value.ind_plcost.asl-pfgh.binary
-value.ind_plcost.asl-pfgh.d
-value.ind_plcost.asl-pfgh.h
-value.ind_plcost.asl-pfgh.n
-value.ind_pldv.asl-pfgh.binary
-value.ind_pldv.asl-pfgh.d
-value.ind_pldv.asl-pfgh.h
-value.ind_pldv.asl-pfgh.n
-
 # After an evaluation error jumps to err_jmp1 or err_jmp, later calls
 # ignore new points until xunknown() (every reader).
 # Issue #53.

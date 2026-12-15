@@ -992,14 +992,17 @@ f_OPPLTERM(expr *e A_ASL)
 	plterm *p;
 	real *bs;
 	real r, t;
-	MTNot_Used(asl);
 
 	p = e->L.p;
 	n = p->n;
 	z = p->z;
 	bs = p->bs + z;
 	z >>= 1;
-	r = ((expr_v *)e->R.e)->v;
+	/* pfg_read puts the variable of a linear argument here, scaled or
+	 * shifted (OPMULT, OPUMINUS, OPPLUS around it: la_replace) when
+	 * its coefficients or constant are not those of the linarg:
+	 * evaluate it, which also sets the dL its derivatives use. */
+	r = (*e->R.e->op)(e->R.e K_ASL);
 	if (r >= 0) {
 		n -= z;
 		if (n <= 1 || r <= bs[1])
