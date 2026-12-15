@@ -3885,3 +3885,10 @@ Lastx now has room for every variable, zero past the copied part.
   pfg_read.c:  the same evaluation at Lastx in the solvers library read
 values of linear variables that were never stored (the result is not
 used); Lastx is now zeroed when it is allocated.
+  solvers2/degree.c:  degree_ASL followed the jumps that hvcomp takes
+over code it does not need, e.g. over floor(y) or a min or max whose
+operands have no derivatives, and then used a degree that this code
+never computed (the contents of fresh memory):  it could call
+y*y + floor(y) quadratic, which mqpcheckv rejects (a driver that passes
+quadratic terms to the solver then stops).  It now steps over these
+jumps, as the evaluator does.
