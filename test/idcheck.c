@@ -46,7 +46,8 @@
  *
  * usage: idcheck stub reader seed qp    (quadratic functions; reader qp,
  *   fg or pfgh): for every objective and constraint, degree_ASL is 3
- *   exactly when nqpcheck returns -1, 2 when it returns a positive count,
+ *   exactly when nqpcheck returns -1, 2 when it returns a count (0 when
+ *   the quadratic terms cancel),
  *   0 or 1 when 0; mqpcheckv returns the same count.  Where quadratic or
  *   linear, the Q of nqpcheck and of mqpcheckv (on separate copies: each
  *   replaces the function by its constant) equals the Hessian of
@@ -922,10 +923,12 @@ qp_one(int co, real *x, void **vdeg, void **vqp)
 		}
 	asl = C;
 	nv = mqpcheckv(co, &qi, vqp);
-	if (!(deg == 3 ? nq == -1 : deg == 2 ? nq > 0 : nq == 0))
+	/* degree is structural: a degree-2 function whose quadratic terms
+	 * cancel, e.g. (x - d)^2 with d = x, has nqpcheck 0. */
+	if (!(deg == 3 ? nq == -1 : deg == 2 ? nq >= 0 : nq == 0))
 		printf("qp-degree-detail co %d: degree %d, nqpcheck %ld\n",
 			co, deg, (long)nq);
-	same("qp-degree", co, deg, deg == 3 ? nq == -1 : deg == 2 ? nq > 0
+	same("qp-degree", co, deg, deg == 3 ? nq == -1 : deg == 2 ? nq >= 0
 		: nq == 0, 1);
 	same("qp-mqpcheckv-count", co, 0, (real)nv, (real)nq);
 	if (nq < 0 || nv < 0 || !fun_value(co, x, &f, g))

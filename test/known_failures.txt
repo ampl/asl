@@ -431,6 +431,10 @@ scale.ind_port.asl-fg.conival
 scale.ind_port.asl-fgh.conival
 scale.ind_port.asl-pfgh.conival
 scale.ind_port.asl2-pfgh.conival
+scale.ind_qpdv.asl-fg.conival
+scale.ind_qpdv.asl-fgh.conival
+scale.ind_qpdv.asl-pfgh.conival
+scale.ind_qpdv.asl2-pfgh.conival
 scale.ind_split.asl-fg.conival
 scale.ind_split.asl-fgh.conival
 scale.ind_split.asl-pfgh.conival
@@ -1102,6 +1106,9 @@ scale.ind_pool.asl2-pfgh.lag2
 scale.ind_port.asl-fgh.lag2
 scale.ind_port.asl-pfgh.lag2
 scale.ind_port.asl2-pfgh.lag2
+scale.ind_qpdv.asl-fgh.lag2
+scale.ind_qpdv.asl-pfgh.lag2
+scale.ind_qpdv.asl2-pfgh.lag2
 scale.ind_split.asl-fgh.lag2
 scale.ind_split.asl-pfgh.lag2
 scale.ind_split.asl2-pfgh.lag2
@@ -1445,6 +1452,13 @@ scale.op_trunc1_con.asl2-pfgh.lag2
 scale.op_trunc1_dv.asl-fgh.lag2
 scale.op_trunc1_dv.asl-pfgh.lag2
 scale.op_trunc1_dv.asl2-pfgh.lag2
+
+# solvers2 nqpcheck, mqpcheckv, degree after pfgh_read: a function whose
+# squared sums all cancel ((n - b + s)^2 with n = b - s) crashes
+# nqpcheck; an identically zero defined variable counts as
+# non-quadratic.
+degree.ind_qpdv.asl2-pfgh
+qp.ind_qpdv.asl2-pfgh
 
 # fg_write, solvers2: crashes on min and max lists, n-ary sums, and, or; stops on not (Unexpected opno in eval1_ASL)
 # Issue #56.
