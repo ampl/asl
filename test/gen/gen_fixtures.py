@@ -365,6 +365,13 @@ SINGLE_MORE = {
                   'minimize o: sin(z*<<2.2; 1, 2>> x)'
                   ' + y*<<1; -1, 1>> z + d^2;\n\n'
                   's.t. c: y*<<1.6, 2.3; 2, -1, 3>> x + d*z <= 100;'),
+    # piecewise-linear terms of nonlinear defined variables (AMPL takes
+    # only variables as arguments): the Hessian passes the second
+    # derivatives of the argument on through the slope
+    'op_plterm_dv': ('<<breakpoints; slopes>> defined variable',
+                     'var d = x*y;\n\nvar e = y^2 + z;\n\n'
+                     'minimize o: <<1; -1, 1>> d + z*<<0.8; -1, 2>> e;\n\n'
+                     's.t. c: <<1.5; 2, -1>> d + y*z <= 100;'),
     # if-then-else with constant branches (no derivatives) and with a
     # variable and a constant branch, as factors; for the shifted copies
     'op_if_cst': ('if . then constant else constant', (

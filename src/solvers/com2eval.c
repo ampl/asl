@@ -263,6 +263,7 @@ hv_back(expr *e)
 
 		case Hv_plterm:
 			e->R.e->aO += e->dL * e->aO;
+			e->R.e->adO += e->dL * e->adO;
 			break;
 
 		case Hv_sumlist:

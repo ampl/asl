@@ -745,10 +745,11 @@ hv_back(int *o, real *w, real aO0, real adO0)
 		/* pointer that follows is shifted for alignment */
 		case OP_PLTERM1align:
 #endif
-		case n_OPPLTERM1:
+		case n_OPPLTERM1:	/* second derivative 0: adO passes as aO */
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->aO += r->dL * r->aO;
+			L->adO += r->dL * r->adO;
 			break;
 
 		case OPSUMLIST1:
