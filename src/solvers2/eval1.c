@@ -1403,12 +1403,14 @@ eval1(int *o, EvalWorkspace *ew)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz1;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz1;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -1416,6 +1418,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = w[i] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz1:	/* zero base: no return, the rest of the expression follows */
 		o += 4;
 		goto top;
 
@@ -1429,12 +1432,14 @@ eval1(int *o, EvalWorkspace *ew)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz2;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz2;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -1442,6 +1447,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = w[i] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz2:	/* zero base: no return, the rest of the expression follows */
 		if (wd) {
 			if (t0 > 0.)
 				w[i+1] = R * (rv.d/L);
@@ -1474,12 +1480,14 @@ eval1(int *o, EvalWorkspace *ew)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz3;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz3;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -1487,6 +1495,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = w[i] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz3:	/* zero base: no return, the rest of the expression follows */
 		if (wd) {
 			if (t0 > 0.) {
 				t1 = log(t0);
@@ -1520,12 +1529,14 @@ eval1(int *o, EvalWorkspace *ew)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz4;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz4;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -1533,6 +1544,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = w[i] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz4:	/* zero base: no return, the rest of the expression follows */
 		if (wd) {
 			if (t0 > 0.) {
 				t1 = log(t0);
@@ -1573,12 +1585,14 @@ eval1(int *o, EvalWorkspace *ew)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz5;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz5;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -1586,6 +1600,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = w[i] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz5:	/* zero base: no return, the rest of the expression follows */
 		if (wd) {
 			if (L != 0.)
 				w[i+1] = R * (rv.d/L);

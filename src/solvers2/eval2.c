@@ -2044,12 +2044,14 @@ alignarg(more_func1:)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz6;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz6;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -2057,6 +2059,7 @@ alignarg(more_func1:)
 		rv.d = w[o[1]] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz6:	/* zero base: no return, the rest of the expression follows */
 		o += 4;
 		goto top;
 
