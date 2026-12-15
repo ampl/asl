@@ -408,8 +408,10 @@ hv_back0(ASL_fgh *asl, int i, int n)
 			hv_back(e);
 			}
 		else if ((e = c->e)->op != f_OPNUM) {
-			e->aO = t;
-			e->adO = v->adO;
+			/* e is a variable or another defined variable, whose
+			 * adjoints collect the contributions of all its uses. */
+			e->aO += t;
+			e->adO += v->adO;
 			}
 		}
 		while(c != ce);
@@ -441,8 +443,10 @@ hv_back1(ASL_fgh *asl, cde *d)
 			hv_back(e);
 			}
 		else if ((e = c->e)->op != f_OPNUM) {
-			e->aO = t;
-			e->adO = v->adO;
+			/* e is a variable or another defined variable, whose
+			 * adjoints collect the contributions of all its uses. */
+			e->aO += t;
+			e->adO += v->adO;
 			}
 		}
 		while(c != ce);
