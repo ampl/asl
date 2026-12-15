@@ -446,6 +446,7 @@ power written first (AMPL writes `d` first).
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
+| `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |
 | `dvcon1`, `dvif1`..`dvif3` | shared defined variables: next to a constraint without them, in `if` branches, with another defined variable as body; in `dvif3` the conditions switch between the `hvseq` points |
 | `dvlin1`..`dvlin3` | a shared defined variable whose product has a factor with a linear argument (`sin(x+y)`, `(x+y)^2`) |
 | `dvfirst1`..`dvfirst3` | a defined variable holding a `max`, shared by constraints only, of one constraint, or shared by objectives other than 0: a product for another function, as the first call of the run, must not visit it |

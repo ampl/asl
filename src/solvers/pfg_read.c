@@ -792,6 +792,7 @@ eread(EdRead *R)
 			rv->op = (efunc *)(size_t)k;
 			rv->L.p = p;
 			rv->R.e = eread(R);
+			rv->a = noa;	/* ewalk sets it if deriv */
 			return rv;
 
 		case 5: /* if */
@@ -2820,11 +2821,12 @@ ewalk(Static *S, expr *e, int deriv)
 				PSHV(last_e = 0;)
 				ewalk(S, L, deriv);
 				PSHV(d->ee = last_e;)
-				if (op == f_OPNUM || L->a == noa) {
+				/* !deriv: as in fg_read; dv.i is used by derpadjust */
+				if (op == f_OPNUM || L->a == noa || !deriv) {
 					d->d = dsave;
 					d->dv.i = noa;
 					}
-				else if (deriv) {
+				else {
 					d->d = new_relo(S, L, dsave, &d->dv.i);
 					j++;
 					if (a1 < lasta)

@@ -3892,3 +3892,15 @@ never computed (the contents of fresh memory):  it could call
 y*y + floor(y) quadratic, which mqpcheckv rejects (a driver that passes
 quadratic terms to the solver then stops).  It now steps over these
 jumps, as the evaluator does.
+  fg_read.c:  a piecewise-linear term read without derivatives
+(want_derivs = 0) left its derivative index unset, which cexp_read
+then tested; it is now that of no variable.  fgh_read.c and pfg_read.c
+did the same, and for a min or max read without derivatives (in the
+condition of an if) they also left the derivative index of each
+operand unset, which derpadjust then used as an array index; these
+operands are now treated as having no derivatives, as in fg_read.c.
+  fgh_read.c:  integer constants of binary .nl files were read into a
+long, of which the binary reader sets only 32 bits:  on platforms with
+64-bit long (Linux, macOS) the constant had whatever value the other
+half made of it.  They are now read into an fint, as in the other
+readers.

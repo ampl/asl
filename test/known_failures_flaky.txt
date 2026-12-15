@@ -8,11 +8,6 @@
 # and escaped characters such as "\."; no "\d", "\w", "\s", "{n}" or
 # "(?" (the script rejects them).
 
-# Integer constants in binary files: the solvers fgh reader reads them
-# into a long, the binary reader writes an int; the upper half is whatever
-# the memory held (fails or passes by compiler, options and platform).
-^(deriv|value)\..*\.asl-fgh\.binary$
-
 # numberof in the condition of an if: solvers2 pfgh reads outside its work
 # array; sphcheck crashes or reports an evaluation error by memory content.
 # With fg_read, the quadratic check (idcheck qp) crashes or passes by
