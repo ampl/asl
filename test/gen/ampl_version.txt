@@ -14,6 +14,7 @@ feat/feat_qpnl1 20261125
 feat/feat_qpnl2 20261125
 feat/feat_rows 20261125
 feat/ind_acpf 20261204
+feat/ind_cancel 20261204
 feat/ind_chain 20261204
 feat/ind_colloc 20261204
 feat/ind_dup 20261204

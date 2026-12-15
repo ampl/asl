@@ -363,6 +363,10 @@ scale.ind_acpf.asl-fg.conival
 scale.ind_acpf.asl-fgh.conival
 scale.ind_acpf.asl-pfgh.conival
 scale.ind_acpf.asl2-pfgh.conival
+scale.ind_cancel.asl-fg.conival
+scale.ind_cancel.asl-fgh.conival
+scale.ind_cancel.asl-pfgh.conival
+scale.ind_cancel.asl2-pfgh.conival
 scale.ind_chain.asl-fg.conival
 scale.ind_chain.asl-fgh.conival
 scale.ind_chain.asl-pfgh.conival
@@ -1047,6 +1051,9 @@ scale.if_or_s2.asl2-pfgh.lag2
 scale.ind_acpf.asl-fgh.lag2
 scale.ind_acpf.asl-pfgh.lag2
 scale.ind_acpf.asl2-pfgh.lag2
+scale.ind_cancel.asl-fgh.lag2
+scale.ind_cancel.asl-pfgh.lag2
+scale.ind_cancel.asl2-pfgh.lag2
 scale.ind_chain.asl-fgh.lag2
 scale.ind_chain.asl-pfgh.lag2
 scale.ind_chain.asl2-pfgh.lag2
@@ -1438,6 +1445,44 @@ scale.op_trunc1_con.asl2-pfgh.lag2
 scale.op_trunc1_dv.asl-fgh.lag2
 scale.op_trunc1_dv.asl-pfgh.lag2
 scale.op_trunc1_dv.asl2-pfgh.lag2
+
+# solvers pfg_read, pfgh_read: wrong derivatives of a function of a
+# linear form that vanishes once a linear defined variable is
+# substituted (d + x - y with d = y - x): afree keeps the expression,
+# whose derivatives miss those of the defined variable.
+deriv.ind_cancel.asl-mt-pfgh.1v
+deriv.ind_cancel.asl-pfgh.0v
+deriv.ind_cancel.asl-pfgh.1g
+deriv.ind_cancel.asl-pfgh.1v
+deriv.ind_cancel.asl-pfgh.binary
+hvseq.ind_cancel.asl-mt-pfgh
+hvseq.ind_cancel.asl-pfgh
+hvseq.ind_cancel.asl-pfgh-D
+hvseq.ind_cancel.asl-pfgh-F
+hvseq.ind_cancel.asl-pfgh-G
+hvseq.ind_cancel.asl-pfgh-I
+hvseq.ind_cancel.asl-pfgh-Q
+hvseq.ind_cancel.asl-pfgh-R
+hvseq.ind_cancel.asl-pfgh-S
+hvseq.ind_cancel.asl-pfgh-W
+hvseq.ind_cancel.asl-pfgh-Y
+hvseq.ind_cancel.asl-pfgh-d
+hvseq.ind_cancel.asl-pfgh-h
+hvseq.ind_cancel.asl-pfgh-i
+hvseq.ind_cancel.asl-pfgh-m
+hvseq.ind_cancel.asl-pfgh-o
+hvseq.ind_cancel.asl-pfgh-q
+hvseq.ind_cancel.asl-pfgh-r
+hvseq.ind_cancel.asl-pfgh-s
+hvseq.ind_cancel.asl-pfgh-w
+hvseq.ind_cancel.asl-pfgh-y
+hvseq.ind_cancel.asl-pfgh-z
+rtrip.ind_cancel.asl-pfgh.g
+
+# solvers2 nqpcheck, mqpcheckv after pfgh_read: a squared sum with
+# several nonlinear elements ((d2 - d1)^2 with linear defined
+# variables) keeps only the first element in Q.
+qp.ind_cancel.asl2-pfgh
 
 # fg_write, solvers2: crashes on min and max lists, n-ary sums, and, or; stops on not (Unexpected opno in eval1_ASL)
 # Issue #56.
