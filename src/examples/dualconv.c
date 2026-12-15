@@ -715,6 +715,7 @@ dfmt(int op)
 		fclose(f);
 		}
 	f = openfo(".duw", "wb");
+	memset(&dvth, 0, sizeof(dvthead));	/* no stray bytes in its padding */
 	for(i = 0; i < 10; i++)
 		dvth.Options[i] = ampl_options[i];
 	dvth.vbtol = ampl_vbtol;

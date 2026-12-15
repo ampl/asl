@@ -3904,3 +3904,5 @@ long, of which the binary reader sets only 32 bits:  on platforms with
 64-bit long (Linux, macOS) the constant had whatever value the other
 half made of it.  They are now read into an fint, as in the other
 readers.
+  examples/dualconv.c:  the header of the .duw file is zeroed before it
+is filled, so its padding is not written from uninitialized memory.
