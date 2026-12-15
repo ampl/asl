@@ -327,6 +327,16 @@ fixture with the multithreaded libraries `asl-mt` and `asl2-mt`: tests
 `deriv.<fixture>.<lib>-mt-<reader>.1v` and `hvseq.<fixture>.<lib>-mt-pfgh`,
 label `mt`. `-DASL_TEST_MT=OFF` leaves them out.
 
+`hvthreads.<fixture>.asl2-mt-pfgh` (label `mt`) sets `hesvecth` to 4 and
+compares Hessian-vector products of the helper threads with serial ones,
+each case on a fresh instance: a second `hvcomp` with a new direction or
+new weights (a new array or the same array changed), `hvinit` and `hvcomp`
+twice with new weights (`sph_opts` 256), `hvcomp_ew` on an explicit
+workspace that has moved to another point than the default one, and a
+second call with more threads than the first (`ASL_free` must then free
+everything once). Fixtures with fewer than two ranges, or an evaluation
+error at the start point, are skipped (status 4).
+
 ### Tolerances
 
 Each comparison has the tolerance of what it compares, relative to the

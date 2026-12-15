@@ -2090,12 +2090,7 @@ tstart3(void *arg)
 	y = tp->y;
 	nobj = tp->nobj;
 	asl = tp->asl;
-	if (!(ew = tp1->ew)) {
-		tp1->ew = ew = ewalloc4_ASL(asl, tp->ew);
-		tp1->W = ew->w;
-		}
-	else if (ew->nxval != asl->i.Ew0->nxval)
-		memcpy(ew->w, asl->i.Ew0->w, asl->i.wlen);
+	ew = tp1->ew;	/* see hv_helpers */
 	w = ew->w;
 	wh = ew->hvscratch;
 	x = wh + n_var;
@@ -2180,6 +2175,40 @@ tstart3(void *arg)
 
  extern void hvpinit_nc_ASL(EvalWorkspace*, int, int, const real*, const real*);
 
+#ifdef MULTIPLE_THREADS
+/* Whether a stored range Hessian is not current at this x: the helper */
+/* threads would use it (they test r->hest alone), so the product is */
+/* computed serially, which recomputes such ranges. */
+/* Workspaces of helper threads 1, ..., m-1: copies of the caller's (ew), */
+/* made here before the threads start.  Made by the threads themselves, */
+/* they raced with worker 0, which works in ew itself meanwhile. */
+ static void
+hv_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv1 *tp1, int m)
+{
+	int j;
+
+	for(j = 1; j < m; ++j) {
+		if (!tp1[j].ew) {
+			tp1[j].ew = ewalloc4_ASL(asl, ew);
+			tp1[j].W = tp1[j].ew->w;
+			}
+		else if (tp1[j].ew->nxval != ew->nxval)
+			memcpy(tp1[j].ew->w, ew->w, asl->i.wlen);
+		}
+	}
+
+ static int
+hv_stale(ASL_pfgh *asl, EvalWorkspace *ew)
+{
+	Ihinfo *ihi;
+
+	for(ihi = asl->P.ihi1; ihi && ihi->r; ihi = ihi->next)
+		if (ihi->r->hest && ihi->ihd > ew->ihdcur)
+			return 1;
+	return 0;
+	}
+#endif
+
  void
 hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, const real *y)
 	/* p = direction */
@@ -2253,17 +2282,17 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		v->aO = v->adO = 0;
 		}
 #ifdef MULTIPLE_THREADS
-	if ((m = ASL_helper_threads(asl->P.hesvecth)) <= 0 || (asl->P.sph_opts & 128))
+	if ((m = ASL_helper_threads(asl->P.hesvecth)) <= 0 || (asl->P.sph_opts & 128)
+	 || hv_stale(asl, ew))
 		m = 0;
 	else {
 		nrng = asl->P.nran;
 		if (m > nrng)
 			m = nrng;
-		if ((phvi = ew->parhvinfo)) {
-			if (m <= phvi->thpv1max)
-				goto have_phvi;
-			free(phvi);
-			}
+		if ((phvi = ew->parhvinfo) && m <= phvi->thpv1max)
+			goto have_phvi;
+		/* A smaller block from an earlier call is left to ASL_free: */
+		/* M1alloc recorded it, so free() here would free it twice. */
 		ew->parhvinfo = phvi = (ParHvInfo*)M1alloc(sizeof(ParHvInfo)
 							+ asl->P.hvhslen*sizeof(real)
 							+ m*(sizeof(Thparshv1)
@@ -2272,11 +2301,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 			ew->hvscratch = (real*)M1alloc(2*n_var*sizeof(real));
 		phvi->asl = asl;
 		phvi->ew = ew;
-		phvi->nobj = nobj;
 		phvi->W = W;
-		phvi->ow = ow;
-		phvi->p = p;
-		phvi->y = y;
 		PTHREADS(pthread_mutex_init(&phvi->mutex, 0);)
 		phvi->thpv1max = m;
 		hs0 = phvi->hs0 = (real*)(phvi + 1);
@@ -2293,10 +2318,16 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		PTHREADS(phvi->T = (pthread_t*)tp1;)
 		tp1->ew = ew;
  have_phvi:
+		/* this call's arguments, also when the block is reused */
+		phvi->nobj = nobj;
+		phvi->ow = ow;
+		phvi->p = p;
+		phvi->y = y;
 		hs0 = phvi->hs0;
 		PTHREADS(T = phvi->T;)
 		phvi->ihi = asl->P.ihi1;
 		tp1 = phvi->tpv1;
+		hv_helpers(asl, ew, tp1, m);
 		phvi->r = 0;
 #ifdef ALLOW_OPENMP
 #pragma omp parallel num_threads(m)

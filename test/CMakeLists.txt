@@ -56,12 +56,14 @@ endif()
 if(ASL_TEST_MT AND TARGET asl2-mt AND BUILD_ASL2_LIB)
   aslTestChecker(derivcheck-asl2-mt asl2-mt derivcheck.c DERIVCHECK_ASL2)
   aslTestChecker(hvseq-asl2-mt asl2-mt hvseq.c)
+  aslTestChecker(hvthreads-asl2-mt asl2-mt hvthreads.c)
   list(APPEND ASL_TEST_MT_CONFIGS asl2-mt:fg asl2-mt:pfgh)
 endif()
 # On macOS the -mt libraries get only OpenMP's include directory; a
 # program linked with them needs the OpenMP runtime itself.
 if(ASL_TEST_MT_CONFIGS AND APPLE AND TARGET OpenMP::OpenMP_C)
-  foreach(t derivcheck-asl-mt hvseq-asl-mt derivcheck-asl2-mt hvseq-asl2-mt)
+  foreach(t derivcheck-asl-mt hvseq-asl-mt derivcheck-asl2-mt hvseq-asl2-mt
+      hvthreads-asl2-mt)
     if(TARGET ${t})
       target_link_libraries(${t} PRIVATE OpenMP::OpenMP_C)
     endif()
@@ -363,6 +365,14 @@ function(aslHvSeqTests fixture)
         LABELS mt)
     endif()
   endforeach()
+  # solvers2 products with helper threads against serial ones (hvthreads.c):
+  # changed arguments, an explicit workspace, more threads in a later call.
+  if(TARGET hvthreads-asl2-mt)
+    add_test(NAME hvthreads.${fixture}.asl2-mt-pfgh COMMAND hvthreads-asl2-mt
+      ${ASL_TEST_NL_DIR}/${fixture} 4)
+    set_tests_properties(hvthreads.${fixture}.asl2-mt-pfgh PROPERTIES
+      LABELS mt SKIP_RETURN_CODE 4)
+  endif()
 endfunction()
 
 # hvseq with some constraint weights 0 (zeromask: bit i for constraint i),
