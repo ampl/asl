@@ -932,7 +932,7 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 	psg_elem *g, *ge;
 	real *L, *U, *delsq, *delsq0, *delsq1, objadj, *oc, *oc0, scal, t, *x;
 	size_t *colq, *colq1, nelq, nelq0;
-	term **Cterms, *T, *T1, **W;
+	term **Cterms, *T, *T1, *T2, **W;
 	void (*Comeval)(Static*, int, int);
 
 	e = 0;
@@ -1146,38 +1146,21 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 				}
 			T1 = 0;
 			og = 0;
-			if ((b = g->pi.b)) {
-			 	if (b->o.f)
+			/* The squared sum has nonlinear elements g->pi.b through */
+			/* g->pi.be (e.g. (d2 - d1)^2 with defined variables d1 */
+			/* and d2): add the linear terms of every one of them. */
+			for(b = g->pi.b; b && b < g->pi.be; ++b) {
+				/* (o.f, the forward ops, does not matter: o.e has all) */
+				if (!(T2 = ewalk2(S, b->o.e)))
 					goto done;
-				switch(b->o.e[0]) {
-					case OPRET:
-						break;
-					case OP_GOTO:
-					case OP_NEXTBLK:
-					case OPGOTO2:
-						if (**(int**)(b->o.e+1) != OPRET)
-							goto done;
-						break;
-#ifdef X64_bit_pointers
-					case OP_GOTOalign:
-					case OP_NEXTBLKalign:
-					case OPGOTO2align:
-						if (**(int**)(b->o.e+2) != OPRET)
-							goto done;
-						break;
-#endif
-					default:
-						goto done;
-					}
-				 if ((i = b->o.e[1]) < 0
-				 || !(T1 = tval2(S, i)))
-					goto done;
-				if (T1->Q) {
+				if (T2->Q) {
 					T = 0;
 					goto done;
 					}
-				og = T1->L;
+				T1 = T1 ? termsum(S, T1, T2) : T2;
 				}
+			if (T1)
+				og = T1->L;
 			if (g->g0)
 				og = new_og(S, og, -1, g->g0);
 			if ((lp = g->L)) {

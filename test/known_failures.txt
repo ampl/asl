@@ -1446,11 +1446,6 @@ scale.op_trunc1_dv.asl-fgh.lag2
 scale.op_trunc1_dv.asl-pfgh.lag2
 scale.op_trunc1_dv.asl2-pfgh.lag2
 
-# solvers2 nqpcheck, mqpcheckv after pfgh_read: a squared sum with
-# several nonlinear elements ((d2 - d1)^2 with linear defined
-# variables) keeps only the first element in Q.
-qp.ind_cancel.asl2-pfgh
-
 # fg_write, solvers2: crashes on min and max lists, n-ary sums, and, or; stops on not (Unexpected opno in eval1_ASL)
 # Issue #56.
 rtrip.cmb_nary.asl2-fg.b
