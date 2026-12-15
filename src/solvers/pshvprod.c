@@ -135,6 +135,20 @@ func_back(expr_f *f)
 		}
 	}
 
+/* The gradient part of func_back, for hfg_back: hfg_fwd neither
+ * clears adO nor computes dO, so the Hessian terms of func_back would
+ * use what an earlier Hessian computation, or nothing, left there. */
+ static void
+func_back1(expr_f *f)
+{
+	argpair *da, *dae;
+	real aO;
+
+	aO = f->aO;
+	for(da = f->da, dae = f->dae; da < dae; da++)
+		da->e->aO += *da->u.v * aO;
+	}
+
  static void
 funnel_back(ASL_pfgh *asl, cexp *c, expr_v *v, real t)
 {
@@ -436,7 +450,7 @@ hfg_back(expr *e)
 			break;
 
 		case Hv_func:
-			func_back((expr_f *)e);
+			func_back1((expr_f *)e);
 			break;
 
 		case Hv_negate:

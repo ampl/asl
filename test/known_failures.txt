@@ -1639,6 +1639,7 @@ func.func_basic_s2.asl-fgh
 func.func_const.asl-fgh
 func.func_dv.asl-fgh
 func.func_exprarg.asl-fgh
+func.func_funnel.asl-fgh
 func.func_two.asl-fgh
 func.func_two_s2.asl-fgh
 
@@ -1655,6 +1656,7 @@ func.func_basic.asl2-fg.binary
 func.func_basic_s1.asl2-fg
 func.func_basic_s2.asl2-fg
 func.func_exprarg.asl2-fg
+func.func_funnel.asl2-fg
 
 # solvers2 pfgh_read: Hessian stops on a string argument next to an
 # expression argument (bad *o in hv_fwd).

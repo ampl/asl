@@ -3862,3 +3862,12 @@ linear part was stored by "i = ka[i]++", which assigns i while the
 increment of ka[i] still needs it (undefined in C89 and C99).  The
 index of the entry now goes to a separate variable, as in the other
 readers.
+  pshvprod.c (solvers and solvers2):  Hessians with an imported
+function in a defined variable that several objectives or constraints
+share:  the gradient pass of such a variable (funnelhes) treated the
+call as in a Hessian pass, adding to the derivatives of its arguments
+terms built from values that the gradient pass does not compute
+(left there by earlier computations or by memory contents), so the
+Hessian could be wrong, typically with an argument that is not a
+variable.  The gradient pass now carries only the first derivatives
+of the call.
