@@ -14,6 +14,9 @@
  * - in a suffix segment ("S<kind> <n> <name>") the count is checked and
  *   dropped.  Nonzero entries are sorted: a suffix value is 0 where
  *   the file gives none;
+ * - outside string fields, every token that is a number (also after the
+ *   "n" of a constant) is written again with %.17g, so that "6e+05" and
+ *   "600000" agree;
  * - the segments are sorted (as text).
  * The tokens must then be the same text.
  *
@@ -89,6 +92,39 @@ strip(char *line, size_t *payload)
 	end = line + strlen(line);
 	while (end > s && strchr(" \t\r\n", end[-1]))
 		*--end = 0;
+}
+
+/* Rewrites each token of the line that is a number, alone or after the
+ * "n" of a numeric constant, as %.17g: AMPL writes 600000 as "6e+05",
+ * fg_write as "600000", and both stand for the same value. */
+ static void
+norm_numbers(char *line, size_t size)
+{
+	char out[65536], *s = line, *end, *o = out;
+	size_t room = sizeof(out);
+	double v;
+	int k;
+
+	while (*s && room > 1) {
+		size_t blanks = strspn(s, " \t"), tok;
+		if (blanks) {
+			k = snprintf(o, room, "%.*s", (int)blanks, s);
+			o += k; room -= k; s += blanks;
+			continue;
+			}
+		tok = strcspn(s, " \t");
+		end = s + (*s == 'n');
+		v = strtod(end, &end);
+		if (end == s + tok && end > s + (*s == 'n'))
+			k = snprintf(o, room, "%s%.17g", *s == 'n' ? "n" : "", v);
+		else
+			k = snprintf(o, room, "%.*s", (int)tok, s);
+		if (k < 0 || (size_t)k >= room)
+			return;	/* too long: leave the line as it is */
+		o += k; room -= k; s += tok;
+		}
+	if (!*s && (size_t)(o - out) < size)
+		memcpy(line, out, o - out + 1);
 }
 
  static int
@@ -175,6 +211,8 @@ read_nl(const char *path, Nl *nl)
 		strip(line, &payload);
 		if (!*line && !continuation)
 			continue;
+		if (!continuation && !payload)
+			norm_numbers(line, sizeof(line));
 		if (++k <= HeaderLines) {
 			if (k != NameLine)
 				nl->head = append(nl->head, &hlen, line);
