@@ -655,6 +655,9 @@ eread(EdRead *R, int deriv)
 				rvif->a = nv1;
 				rvif->D = 0;
 				last_e = rvif->bak;
+				/* Outside the hv_fwd chain, but an enclosing if */
+				/* that chooses it reads its dO (as of a number). */
+				rvif->dO.r = 0;
 				}
 			return (expr *)rvif;
 

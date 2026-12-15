@@ -2953,6 +2953,9 @@ ewalk(Static *S, expr *e, int deriv)
 				rvif->a = noa;
 				rvif->D = 0;
 				PSHV(last_e = rvif->bak);
+				/* Outside the hv_fwd chain, but an enclosing if */
+				/* that chooses it reads its dO (as of a number). */
+				PSHV(rvif->dO.r = 0;)
 				}
 			break;
 

@@ -585,6 +585,10 @@ scale.op_if_funvar.asl-fg.conival
 scale.op_if_funvar.asl-fgh.conival
 scale.op_if_funvar.asl-pfgh.conival
 scale.op_if_funvar.asl2-pfgh.conival
+scale.op_if_ifcst.asl-fg.conival
+scale.op_if_ifcst.asl-fgh.conival
+scale.op_if_ifcst.asl-pfgh.conival
+scale.op_if_ifcst.asl2-pfgh.conival
 scale.op_intdiv.asl-fg.conival
 scale.op_intdiv.asl-fgh.conival
 scale.op_intdiv.asl-pfgh.conival
