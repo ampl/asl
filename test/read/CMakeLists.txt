@@ -67,6 +67,30 @@ foreach(file ${READ_VARIANTS})
   endforeach()
 endforeach()
 
+# A negative count of common expressions (__comneg) makes some readers
+# allocate gigabytes before they fail: run such tests one at a time, and
+# stop them early where a Debug runtime waits on a report instead of
+# exiting.  The tests that pass take about 0.1 s; sanitizers slow them
+# down, hence a longer default with -fsanitize or /fsanitize in the flags.
+set(_asl_flags "${CMAKE_C_FLAGS} ${CMAKE_EXE_LINKER_FLAGS}")
+foreach(_c ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_BUILD_TYPE})
+  string(TOUPPER "${_c}" _c)
+  string(APPEND _asl_flags " ${CMAKE_C_FLAGS_${_c}}")
+endforeach()
+if(_asl_flags MATCHES "[-/]fsanitize")
+  set(_asl_timeout 30)
+else()
+  set(_asl_timeout 3)
+endif()
+set(ASL_TEST_BIGMEM_TIMEOUT ${_asl_timeout} CACHE STRING
+  "Seconds for the tests of damaged files that allocate much memory")
+function(aslBigMemory name v)
+  if(v MATCHES "__comneg$")
+    set_tests_properties(${name} PROPERTIES
+      RESOURCE_LOCK asl_big_memory TIMEOUT ${ASL_TEST_BIGMEM_TIMEOUT})
+  endif()
+endfunction()
+
 file(GLOB READ_DAMAGED RELATIVE ${READ_BAD} ${READ_BAD}/*.nl)
 foreach(file ${READ_DAMAGED})
   string(REGEX REPLACE "\\.nl$" "" v ${file})
@@ -80,6 +104,7 @@ foreach(file ${READ_DAMAGED})
       "-DARGS=${reader};${READ_BAD}/${v};parts=0"
       -DDIR=${CMAKE_CURRENT_BINARY_DIR}/run/${name} -DGOT=stdout
       "-DSTATUS=1|5" "-DMESSAGE=[A-Za-z]" -P ${RUN_COMPARE})
+    aslBigMemory(${name} ${v})
   endforeach()
   # The error code, for one reader of each library.
   if(v MATCHES "^feat_rows__")
@@ -89,6 +114,7 @@ foreach(file ${READ_DAMAGED})
           ${READ_BAD}/${v} readerr parts=0)
         set_tests_properties(readerr.${v}.${lib}-fg PROPERTIES
           PASS_REGULAR_EXPRESSION "read returns 5")
+        aslBigMemory(readerr.${v}.${lib}-fg ${v})
       endif()
     endforeach()
   endif()

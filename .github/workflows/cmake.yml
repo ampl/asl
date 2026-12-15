@@ -167,12 +167,19 @@ jobs:
     continue-on-error: true
     env:
       BUILD_TYPE: RelWithDebInfo
-      MSAN_OPTIONS: print_stacktrace=1
       MSAN_FLAGS: -fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer
 
     steps:
     - name: Checkout
       uses: actions/checkout@v4
+
+    # Some sanitizer runtimes abort at start with the 32 bits of mmap
+    # randomization of current runner images (actions/runner-images#9491);
+    # the symbolizer gives the reports file names and lines.
+    - name: Prepare MemorySanitizer
+      run: |
+        sudo sysctl -w vm.mmap_rnd_bits=28
+        echo "MSAN_SYMBOLIZER_PATH=$(readlink -f "$(command -v llvm-symbolizer || ls /usr/bin/llvm-symbolizer-* | sort -V | tail -n 1)")" >> "$GITHUB_ENV"
 
     - name: Configure CMake
       run: cmake -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DCMAKE_C_FLAGS="${{env.MSAN_FLAGS}}" -DCMAKE_EXE_LINKER_FLAGS="${{env.MSAN_FLAGS}}" -DUSE_LTO=OFF -DBUILD_MT_LIBS=OFF -DBUILD_CPP=OFF -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"

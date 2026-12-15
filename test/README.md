@@ -295,6 +295,13 @@ the counts below are approximate and grow as tests are added):
 | `ASL_TEST_MT` | `ON` | `OFF` leaves out the tests of the multithreaded libraries even when they are built. |
 | `BUILD_ASL_LIB`, `BUILD_ASL2_LIB` | `ON` | `OFF` leaves out one library and its tests (about 20,000 tests for ASL1 alone, 17,000 for ASL2 alone). |
 
+The tests of damaged files with a negative count of common expressions
+(`__comneg`) run one at a time, because some readers allocate gigabytes
+before they fail, and with a timeout of `ASL_TEST_BIGMEM_TIMEOUT` seconds:
+3 by default, 30 when the compiler or linker flags contain `-fsanitize`
+or `/fsanitize`. The tests that pass take about 0.1 s; the limit ends the
+listed failures that a Debug C runtime keeps waiting on a report.
+
 `BUILD_ASL_EXAMPLES` does not change the suite: the tests build the example
 programs they run themselves (see [examples/CMakeLists.txt](examples/CMakeLists.txt)),
 so they need neither f2c nor the PORT library. `CMAKE_BUILD_TYPE` and
