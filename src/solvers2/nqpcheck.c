@@ -335,6 +335,9 @@ comterm2(Static *S, int i)
 				T = termsum(S, T, T1);
 			}
 		}
+	if (!T)	/* identically zero, e.g. d1 = d0 - x with d0 = x: */
+		/* the constant 0, not "non-quadratic" */
+		T = new_term(S, new_og(S, 0, -1, 0.));
 	return T;
 	}
 
@@ -1166,6 +1169,8 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 			}
 		if (zerodiv)
 			goto done;
+		if (!T)	/* every group cancelled, e.g. (x - d)^2 with d = x */
+			T = new_term(S, 0);
 		}
 	else if (!(T = ewalk1(S, e)) || zerodiv) {
  done:

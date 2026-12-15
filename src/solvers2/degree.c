@@ -570,8 +570,20 @@ degree_ASL(ASL *asl, int co, void **pv)
 					default:
 						goto ret3;
 					}
-				if ((b = g->pi.b)) {
-					if (b->o.f || !(o = b->o.e))
+				/* The squared sum has nonlinear elements g->pi.b */
+				/* through g->pi.be, e.g. (d2 - 2*d1)^2 with linear */
+				/* defined variables: each must be linear (or */
+				/* constant) for the group to be quadratic, as */
+				/* nqpcheck and mqpcheckv require. */
+				for(b = g->pi.b; b && b < g->pi.be; ++b) {
+					if (b->o.f) {
+						switch(kind2(b->o.e, w, 0)) {
+						  case 1: rv = 2;
+						  case 0: continue;
+						  default: goto ret3;
+						  }
+						}
+					if (!(o = b->o.e))
 						goto ret3;
 					switch(o[0]) {
 						case OPRET:
