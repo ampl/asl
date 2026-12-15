@@ -3078,6 +3078,11 @@ ewalk(Static *S, expr *e, int deriv)
 				last_e = (expr  *)rvf;
 				rvf->dO.i = Hv_func;
 				b = al->hes;
+				/* func_back reads fh as nd x nd, nd = dae - da: */
+				/* the arguments with derivatives, which kf (all */
+				/* nonconstant arguments) exceeds when one of */
+				/* them has none, e.g. an if of two constants. */
+				kf = da - rvf->da;
 				for(i1 = 0; i1 < kf; i1++) {
 					i = nn0[i1];
 					for(j1 = 0; j1 < kf; j1++) {

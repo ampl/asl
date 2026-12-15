@@ -3916,3 +3916,9 @@ logistic in the structure of such a Hessian ("bad *o = 187 in
 heswork").  When a branch with derivatives was taken, the pass added
 the derivative of the result to the branch twice, so the Hessian was
 wrong (this also gave the wrong hvcomp results of github issue #39).
+  pfg_read.c:  Hessians of imported functions with an argument that
+depends on the variables but has no derivative (such as an if of two
+constants), next to arguments that have one:  the table of second
+derivatives was laid out for all such arguments and read for the
+differentiable ones only, and its layout used indices that were never
+set, so the Hessian was wrong or memory outside the table was read.
