@@ -541,14 +541,15 @@ endif()
 # func_noderiv has an argument that varies but has no derivative.
 # func_ind_thermo and func_ind_nested are process models: property
 # calls indexed by stage and component in shared defined variables, and
-# calls nested in calls with linear defined variables as arguments.
+# calls nested in calls with linear defined variables as arguments;
+# func_ind_linarg calls with one linear form scaled and shifted.
 # Errors a function reports (func_err), and a function nobody provides
 # (func_missing): the reader's return value, its exit with status 4 and
 # a message, and ASL_allow_missing_funcs (fg only: asl.h documents the
 # flag for that reader; the others end the program as without it).
 set(FUNC_FIXTURES func_two func_two_s2 func_str func_strexpr
   func_exprarg func_const func_dv func_basic func_basic_s1 func_basic_s2
-  func_funnel func_noderiv func_ind_thermo func_ind_nested)
+  func_funnel func_noderiv func_ind_thermo func_ind_nested func_ind_linarg)
 foreach(config ${ASL_TEST_CONFIGS})
   string(REPLACE ":" ";" parts ${config})
   list(GET parts 0 lib)
