@@ -568,13 +568,25 @@ eread(EdRead *R, int deriv)
 				badline(R);
 			if (k >= nvar0)
 				k += nvinc;
+			/* As for a variable operand (case 'v'): a defined variable
+			 * must be read before, and its use is recorded, so that its
+			 * derivatives are included where it is used. */
+			if (k >= nv0 && k < max_var
+			 && !(k < nv01 ? cexps[k-nv0].e : cexps1[k-nv01].e))
+				scream(R, ASL_readerr_corrupt,
+					"defined variable %d is used before its definition\n",
+					k);
+			if (k < nv01 && deriv && !zc[k]++)
+				zci[nzc++] = k;
 			rv = (expr *)mem(sizeof(expr));
 			rv->op = f_OPPLTERM;
 			rv->L.p = p;
 			rv->R.e = (expr *)(var_e + k);
 			rv->a = nv1;	/* no derivative unless deriv */
 			if (deriv) {
-				new_derp(k, rv->a = lasta++, &rv->dL);
+				/* the adjoint of variable k: a defined variable's is
+				 * var_e[k].a (cexp_read), not k */
+				new_derp(var_e[k].a, rv->a = lasta++, &rv->dL);
 				rv->bak = last_e;
 				last_e = rv;
 				rv->dO.i = Hv_plterm;
