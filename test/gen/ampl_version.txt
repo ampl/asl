@@ -4,6 +4,7 @@
 feat/feat_compl 20261125
 feat/feat_int 20261125
 feat/feat_lp 20261125
+feat/feat_manylin 20261204
 feat/feat_net 20261125
 feat/feat_objrep 20261125
 feat/feat_objrep_eq 20261125

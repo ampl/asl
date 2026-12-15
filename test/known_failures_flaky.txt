@@ -43,6 +43,11 @@
 # count and numberof as numbers: the solvers pfgh_read gradient and
 # Hessian (Issue #41); the Hessian structure check fails on MS Windows.
 ^sphes2\.num_(count|numberof)\.asl-pfgh$
+# The same Hessian uses fields that the count or numberof node never
+# sets: the identity, scaling and sphes checks compare two Hessians made
+# from the same memory and pass; MemorySanitizer (Linux) reports the reads.
+^(ident|scale)\.num_(count|numberof)\.asl-pfgh\.(0|1|scale|lagfirst)$
+^sphes1\.num_(count|numberof)\.asl-pfgh$
 
 # A missing imported function: the read-error checks of the solvers
 # readers crash now and then on MS Windows (MSYS2 UCRT64); not

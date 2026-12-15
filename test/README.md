@@ -182,7 +182,7 @@ groups that follow what a solver can meet. Each has its own
 |---|---|---|
 | `examples/` | `examples` | the programs of `src/examples` built for both libraries, and the comparisons of `src/examples/makefile.u` (target `test1`) with the outputs kept there: `lin1`, `lin2`, `lin3`, `linrc` (`f_read`, row-wise and column-wise linear parts, Fortran subscripts, names), `dualconv` (an `.nl` file written; a `.sol` file read and written), `qtest` (`qp_read`, `nqpcheck`), `nlcopy` (`fg_wread`, `fg_write`), `et` on `et.in` |
 | `ops/` | `ops` | one model per NL operator (`op_*`), per condition of an `if` (`if_*`) and per counting operator used as a number (`num_*`); the operator appears in an objective, in constraints, with a constant operand, in products, under a square and in a shared defined variable. `op_<name>_<context>` holds one context only |
-| `feat/` | `feat` | model features: every kind of constraint and bound (`feat_rows`), integer variables in each class of the variable ordering (`feat_int`), several objectives with both senses and constants (`feat_objs`), network nodes and arcs (`feat_net`), complementarity (`feat_compl`), a linear program (`feat_lp`, also through `f_read`), quadratic functions (`feat_qp`) |
+| `feat/` | `feat` | model features: every kind of constraint and bound (`feat_rows`), integer variables in each class of the variable ordering (`feat_int`), several objectives with both senses and constants (`feat_objs`), network nodes and arcs (`feat_net`), complementarity (`feat_compl`), a linear program (`feat_lp`, also through `f_read`), quadratic functions (`feat_qp`), many linear variables after two nonlinear ones (`feat_manylin`) |
 | `svc/` | `svc` | the services around evaluation, through `svccheck` (a small driver) and `numcheck`: option processing (`getstops`, every keyword function of `getstub.h`, `$svccheck_options`, bad values, unknown keywords, `-=`, `-?`); names with and without `.row`/`.col` (`var_name`, `con_name`, `lcon_name`, `obj_name`); incoming suffixes of every kind, declared or kept (`ASL_keep_all_suffixes`), text and binary files; `write_sol` with output suffixes of every kind, `objno`, `solve_result_num`, `wantsol`, binary `.sol`, and `read_sol`; `suf_sos` with each flag and the `.sol` written after it; `mip_pri`; `g_fmt`, `g_fmtp`, `g_fmtop`, `strtod`, `Sprintf`, `Snprintf` |
 | `read/` | `read` | variants of AMPL-written files (`gen/gen_variants.py`): `nl/` holds files a reader must treat like the base file (comments on every line, CR LF, blanks at line ends, 17-digit numbers), compared with the base file's `derivcheck` records and AMPL values; `bad/` holds damaged files (truncated, a wrong count, an index out of range, an unknown operator or segment) that every reader must reject with status 1 (or 5) after a message and, with `ASL_return_read_err`, the code `ASL_readerr_corrupt`; `dump/` holds what the readers deliver (`nldump`), the same for every reader, storage layout and pre-set field |
 
@@ -212,7 +212,13 @@ Each fixture of `ops/` and `feat/` gets the checks of the fixtures in
 
 - `valcheck`: `objval`, `conval` and `conival` at the start point equal
   the `.exp` values, for each reader, with `want_derivs` 1 and 0
-  (`value.<fixture>.<lib>-<reader>.d`, `.n`);
+  (`value.<fixture>.<lib>-<reader>.d`, `.n`); for `feat/` (except
+  `feat_compl`), also after a
+  `pfgh_read` without `X0` whose first evaluation call is `sphes`
+  (`value.<fixture>.<lib>-pfgh.h`): that call evaluates at x = 0 and
+  clears the reader's copy of the last point, which in `solvers2` had
+  room for the nonlinear variables only (`feat_manylin`, many linear
+  variables after two nonlinear ones);
 - the binary file gives the same values (`value.*.binary`) and the same
   `derivcheck` records as the text file (`deriv.*.binary`).
 
@@ -247,7 +253,9 @@ be 0 unless `STATUS` lists others; a program run first (`PRE`) must end
 with status 0 (or one of `PRE_STATUS`); `MESSAGE` is a regular expression
 the error output must match (a rejected file needs a message); a report of
 AddressSanitizer, UndefinedBehaviorSanitizer or MemorySanitizer fails the
-test whatever the status. Every test also gets `FAIL_REGULAR_EXPRESSION` for those
+test whatever the status (MemorySanitizer reports a read of uninitialized
+memory with `WARNING:`, a crash or an oversized allocation with `ERROR:`
+and status 1, the status of a rejected file). Every test also gets `FAIL_REGULAR_EXPRESSION` for those
 reports (set with the labels at the end of each directory, CMake 3.12 or
 later): CTest checks it besides the exit status, which a sanitizer that
 does not abort (UndefinedBehaviorSanitizer by default) leaves at 0, and

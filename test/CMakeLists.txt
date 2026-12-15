@@ -150,7 +150,7 @@ function(aslKnownFailureLabels)
     if(NOT will_fail)
       set_property(TEST ${t} APPEND PROPERTY FAIL_REGULAR_EXPRESSION
         "ERROR: AddressSanitizer" "runtime error:" "ERROR: LeakSanitizer"
-        "WARNING: MemorySanitizer")
+        "WARNING: MemorySanitizer" "ERROR: MemorySanitizer")
     endif()
   endforeach()
   # A test that needs a fixture whose setup test is listed cannot run

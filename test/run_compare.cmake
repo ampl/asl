@@ -16,10 +16,12 @@
 # (several separated by "|").  A report of AddressSanitizer,
 # UndefinedBehaviorSanitizer or MemorySanitizer in the output fails the
 # test whatever the status: a sanitizer that does not abort exits with
-# 1, which some tests expect.
+# 1, which some tests expect.  MemorySanitizer also ends a crash or an
+# oversized allocation with status 1 ("ERROR: MemorySanitizer"), which a
+# test of a damaged file would take for a rejection.
 cmake_policy(SET CMP0057 NEW)	# if(... IN_LIST ...)
 set(SANITIZER_REPORT
-  "ERROR: AddressSanitizer|runtime error:|ERROR: LeakSanitizer|WARNING: MemorySanitizer")
+  "ERROR: AddressSanitizer|runtime error:|ERROR: LeakSanitizer|WARNING: MemorySanitizer|ERROR: MemorySanitizer")
 if(NOT DEFINED STATUS)
   set(STATUS 0)
 endif()

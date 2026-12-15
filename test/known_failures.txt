@@ -191,6 +191,10 @@ scale.feat_lp.asl-fg.conival
 scale.feat_lp.asl-fgh.conival
 scale.feat_lp.asl-pfgh.conival
 scale.feat_lp.asl2-pfgh.conival
+scale.feat_manylin.asl-fg.conival
+scale.feat_manylin.asl-fgh.conival
+scale.feat_manylin.asl-pfgh.conival
+scale.feat_manylin.asl2-pfgh.conival
 scale.feat_net.asl-fg.conival
 scale.feat_net.asl-fgh.conival
 scale.feat_net.asl-pfgh.conival
@@ -805,6 +809,9 @@ scale.feat_compl.asl2-pfgh.lag2
 scale.feat_int.asl-fgh.lag2
 scale.feat_int.asl-pfgh.lag2
 scale.feat_int.asl2-pfgh.lag2
+scale.feat_manylin.asl-fgh.lag2
+scale.feat_manylin.asl-pfgh.lag2
+scale.feat_manylin.asl2-pfgh.lag2
 scale.feat_net.asl-fgh.lag2
 scale.feat_net.asl-pfgh.lag2
 scale.feat_net.asl2-pfgh.lag2
