@@ -387,16 +387,19 @@ that fail on Linux or MS Windows (from the CI logs of those platforms)
 but pass on macOS, or pass there now and then.
 Every CI job runs `ctest -LE known-failure` and the labelled tests, then
 uploads the labelled log as a `known-failures-*` artifact. The check
-reports listed passes as warnings while `kf_strict` is `OFF`.
+runs with `STRICT` from the workflow variable `kf_strict`, which is `ON`:
+in every job a listed test that passes fails the job, as does an unlisted
+failure. A change that fixes a defect therefore removes its tests from
+`known_failures.txt` in the same commit; a test that passes on some
+platforms or runs only gets a flaky pattern with its reason. Setting
+`kf_strict` to `OFF` turns listed passes back into warnings.
 
-To select a strict reference job, first download the
-`known-failures-*` artifacts into separate directories and merge the
-logs with `gen/known_failures.py`, using `--configs` to record the
-configurations. Review the updated entries and any flaky patterns.
-Use the labelled logs to shrink the known-failure list. CTest may also
-run fixture setup tests in those jobs. Use a full run to discover new
-failures. Once the reference job has no listed passes, set `kf_strict`
-to `ON` for that job in the workflow.
+To update the lists from CI, download the `known-failures-*` artifacts
+into separate directories and merge the logs with
+`gen/known_failures.py`, using `--configs` to record the configurations.
+Review the updated entries and any flaky patterns. The labelled logs only
+shrink the known-failure list (CTest may also run fixture setup tests in
+those jobs); use a full run to discover new failures.
 
 The Hessian reference of `derivcheck` (`aslHesRef`) is the first reader
 with Hessians whose test is not listed. When the list changes, the

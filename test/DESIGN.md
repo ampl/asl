@@ -174,8 +174,9 @@ fails visibly, with the CTest label `known-failure`;
 Every CI job runs `ctest -LE known-failure`, then the labelled tests in
 a step that does not fail the build, uploads that log as a
 `known-failures-*` artifact, and runs the check with `STRICT` taken from
-the workflow variable `kf_strict` (default `OFF`). To regenerate the
-list from CI, merge the downloaded artifacts with
+the workflow variable `kf_strict`. It is `ON`, since the lists are clean
+on every CI platform: a listed test that passes fails its job. To
+regenerate the list from CI, merge the downloaded artifacts with
 `gen/known_failures.py --configs ...` and review the result; labelled
 logs only shrink the list, new failures need a full run. The present
 list comes from macOS arm64, Apple clang, Release, multithreaded
@@ -225,14 +226,11 @@ objectives, and files from other NL writers (Pyomo, JuMP).
 
 Next steps:
 
-1. A strict reference job: regenerate the list from its artifact, then
-   turn `kf_strict` on for that job only (the variable is workflow-wide
-   today, so `ON` would make every job strict).
-2. A Linux job with AddressSanitizer and UndefinedBehaviorSanitizer.
-3. `mqpcheckv` in its count-only form with evaluation after it;
+1. A Linux job with AddressSanitizer and UndefinedBehaviorSanitizer.
+2. `mqpcheckv` in its count-only form with evaluation after it;
    `lconval`.
-4. Regenerating `known_failures.txt` once library fixes are merged.
-5. Small items: `nltextcmp` calls two empty files equal (no test reaches
+3. Regenerating `known_failures.txt` once library fixes are merged.
+4. Small items: `nltextcmp` calls two empty files equal (no test reaches
    this); the CI check step should be skipped when no log was written.
 
 ## 8. How to add a test
