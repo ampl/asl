@@ -1,3 +1,4 @@
 # Written by gen_calls.py: the version of AMPL that wrote the fixtures
-# of this directory.
-20261125
+# of this directory.  20261204 is a development build of AMPL, not a
+# release; earlier fixtures, written by 20261125, did not change.
+20261204
