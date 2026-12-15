@@ -3871,3 +3871,17 @@ terms built from values that the gradient pass does not compute
 Hessian could be wrong, typically with an argument that is not a
 variable.  The gradient pass now carries only the first derivatives
 of the call.
+  solvers2/ewalloc2.c, solvers2/pshvprod.c, solvers2/sphes.c:  the
+evaluation workspaces of pfgh_read kept room in Lastx (the copy of the
+last x) for the nonlinear variables only, but sphes, duthes, fullhes,
+hvinit and hvcomp (and hvcompd, hvcomps) cleared n_var entries of it when
+they were the first evaluation call and the caller had no X0, which
+overwrote the numbers of the expressions held after it in the same
+workspace (e.g. with many linear variables, every constant of the
+nonlinear parts became 0 for the rest of the run).  These routines also
+evaluated at Lastx, linear parts included, reading the linear
+variables' values from the memory after it (a result they do not use).
+Lastx now has room for every variable, zero past the copied part.
+  pfg_read.c:  the same evaluation at Lastx in the solvers library read
+values of linear variables that were never stored (the result is not
+used); Lastx is now zeroed when it is allocated.

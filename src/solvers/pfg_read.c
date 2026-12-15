@@ -4486,8 +4486,11 @@ pfg_read_ASL(ASL *a, FILE *nl, int flags)
 			nderps += nderp;
 			adjust(S, flags);
 			nzjac = nz;
+			/* xp_check_ASL copies x0len bytes (the nonlinear */
+			/* variables), but the Hessian routines evaluate at */
+			/* Lastx, linear parts included: zero the rest. */
 			if (!Lastx)
-				Lastx = (real *)M1alloc(nvx*sizeof(real));
+				Lastx = (real *)M1zapalloc(nvx*sizeof(real));
 #ifdef PSHVREAD
 			a->i.ncxval = (int*)M1zapalloc(nco*sizeof(int));
 			a->i.noxval = a->i.ncxval + nc;

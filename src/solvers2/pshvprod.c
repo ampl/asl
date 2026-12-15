@@ -1939,7 +1939,10 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	La = nf * sizeof(arglist);
 	Lo = (nc + no)*sizeof(real);
 	Lu = asl->I.gscrx * sizeof(real);
-	Lx = x0len;
+	/* Lastx: room for all variables, as in ewalloc2_ASL */
+	Lx = (asl->i.n_var0 + asl->i.nsufext[ASL_Sufkind_var])*sizeof(real);
+	if (Lx < x0len)
+		Lx = x0len;
 	Le = (sizeof(EvalWorkspace) + sizeof(real) - 1) & ~(sizeof(real)-1);
 	Lxc = ((2*(nc + no)+ nlogc)*sizeof(size_t) + sizeof(real) - 1) & ~(sizeof(real)-1);
 	nlv = nlvhes_ASL((ASL*)asl);
@@ -1973,6 +1976,7 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	rv->uhw_free = rv->uhw_free0 = rv->uhw_free_end = 0;
 	rv->H0 = 0;
 	lastx = (real*)s;
+	memset(lastx, 0, Lx);
 	s += Lx;
 	rv->unopscr = (real*)s;
 	s += Lu;
