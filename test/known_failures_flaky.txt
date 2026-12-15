@@ -61,10 +61,12 @@
 # there (the long name of the same test is still cut).
 ^names2\.crlf\.asl2?$
 
-# numberof as a number: the solvers2 fg_read reads outside its work
-# array (Issue #41); the identity and scaling checks fail on Linux and
-# MS Windows.
-^(ident|scale)\.num_numberof\.asl2-fg\.[a-z0-9]+$
+# numberof as a number: the solvers2 evaluators compare the target with
+# one operand too many and then skip the first int of the following
+# operation, so the count is wrong or the program crashes, by what
+# follows (Issue #41); seen with fg_read on Linux and MS Windows, and
+# with pfgh_read (a Hessian-vector check crashed on MS Windows).
+^[a-z0-9]+\.num_numberof(_min)?\.asl2-(fg|pfgh)([.-][A-Za-z0-9]+)?$
 
 # numberof in the condition of an if, solvers2 fg_read (see above): the
 # identity check crashes on MS Windows (MSYS2 UCRT64).
