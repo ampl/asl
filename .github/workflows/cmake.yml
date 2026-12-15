@@ -145,7 +145,11 @@ jobs:
       - name: Build
         run: cmake --build '${{github.workspace}}/build' --config ${{env.BUILD_TYPE}}
 
+      # ctest has twice stopped here for good (no test running past its
+      # --timeout, no new test started); end such a step after 30 minutes
+      # (a full run takes about 10).
       - name: Test
+        timeout-minutes: 30
         run: ctest --test-dir '${{github.workspace}}/build' -C ${{env.BUILD_TYPE}} --output-on-failure -j 2 --timeout 300 -LE known-failure --output-log '${{github.workspace}}/build/test.log'
 
       # Tests of known library defects (test/known_failures.txt,
@@ -153,6 +157,7 @@ jobs:
       - name: Test known failures
         if: ${{ !cancelled() }}
         continue-on-error: true
+        timeout-minutes: 30
         run: ctest --test-dir '${{github.workspace}}/build' -C ${{env.BUILD_TYPE}} -j 2 --timeout 300 -L known-failure --output-log '${{github.workspace}}/build/known_failures.log'
 
       # The logs: the known-failure log for gen/known_failures.py, which
