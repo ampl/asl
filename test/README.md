@@ -246,8 +246,8 @@ a scratch directory and compares one of its results. The exit status must
 be 0 unless `STATUS` lists others; a program run first (`PRE`) must end
 with status 0 (or one of `PRE_STATUS`); `MESSAGE` is a regular expression
 the error output must match (a rejected file needs a message); a report of
-AddressSanitizer or UndefinedBehaviorSanitizer fails the test whatever
-the status. Every test also gets `FAIL_REGULAR_EXPRESSION` for those
+AddressSanitizer, UndefinedBehaviorSanitizer or MemorySanitizer fails the
+test whatever the status. Every test also gets `FAIL_REGULAR_EXPRESSION` for those
 reports (set with the labels at the end of each directory, CMake 3.12 or
 later): CTest checks it besides the exit status, which a sanitizer that
 does not abort (UndefinedBehaviorSanitizer by default) leaves at 0, and
@@ -393,6 +393,16 @@ failure. A change that fixes a defect therefore removes its tests from
 `known_failures.txt` in the same commit; a test that passes on some
 platforms or runs only gets a flaky pattern with its reason. Setting
 `kf_strict` to `OFF` turns listed passes back into warnings.
+
+Two jobs look for reads of memory that was never written, which a
+Release build may pass by luck when that memory happens to be zero.
+`windows-2025-debug-mt-ON` runs the suite in a Debug build, whose heap
+fills new memory with `0xCD`; it is checked like the others.
+`ubuntu-24.04-msan` builds with clang's MemorySanitizer (without
+`BUILD_MT_LIBS` and `BUILD_CPP`, whose OpenMP and C++ libraries are not
+instrumented); a MemorySanitizer report fails the test. This job does
+not fail the workflow (`continue-on-error`) until its findings are fixed
+or listed.
 
 To update the lists from CI, download the `known-failures-*` artifacts
 into separate directories and merge the logs with

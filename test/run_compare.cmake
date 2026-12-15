@@ -13,11 +13,13 @@
 #     [-DMESSAGE=<regex the program's stderr must match>]
 #     -P run_compare.cmake
 # The exit status must be 0 unless -DSTATUS=<n> gives the allowed values
-# (several separated by "|").  A report of AddressSanitizer or
-# UndefinedBehaviorSanitizer in the output fails the test whatever the
-# status: a sanitizer that does not abort exits with 1, which some tests
-# expect.
+# (several separated by "|").  A report of AddressSanitizer,
+# UndefinedBehaviorSanitizer or MemorySanitizer in the output fails the
+# test whatever the status: a sanitizer that does not abort exits with
+# 1, which some tests expect.
 cmake_policy(SET CMP0057 NEW)	# if(... IN_LIST ...)
+set(SANITIZER_REPORT
+  "ERROR: AddressSanitizer|runtime error:|ERROR: LeakSanitizer|WARNING: MemorySanitizer")
 if(NOT DEFINED STATUS)
   set(STATUS 0)
 endif()
@@ -51,8 +53,7 @@ if(PRE)
       string(APPEND pretext "${t}")
     endif()
   endforeach()
-  if(NOT prc IN_LIST pre_allowed OR pretext MATCHES
-      "ERROR: AddressSanitizer|runtime error:|ERROR: LeakSanitizer")
+  if(NOT prc IN_LIST pre_allowed OR pretext MATCHES "${SANITIZER_REPORT}")
     message(FATAL_ERROR "the program run first (${PRE}) ended with "
       "status ${prc} (allowed: ${PRE_STATUS}) or reported a sanitizer "
       "error:\n${pretext}")
@@ -83,7 +84,7 @@ foreach(f "${out}" "${DIR}/stderr.txt")
     string(APPEND errtext "${t}")
   endif()
 endforeach()
-if(errtext MATCHES "ERROR: AddressSanitizer|runtime error:|ERROR: LeakSanitizer")
+if(errtext MATCHES "${SANITIZER_REPORT}")
   message(FATAL_ERROR "sanitizer report (exit status ${rc}):\n${errtext}")
 endif()
 string(REPLACE "|" ";" allowed "${STATUS}")
