@@ -18,7 +18,9 @@
  *              which has no fullhes, they stand in for it below
  *   duthes     the upper triangle of fullhes, by columns; fullhes is
  *              symmetric and writes all n_var x n_var elements
- *   weights    nobj = k equals nobj = -1 with OW = e_k; the Hessian is
+ *   weights    nobj = k equals nobj = -1 with OW = e_k; nobj = k with OW
+ *              and Y, called for each k in turn at a new point, gives
+ *              what it gives as the first call there; the Hessian is
  *              linear in (OW, Y): H(a, b) = H(a, 0) + H(0, b),
  *              H(2a, 2b) = 2 H(a, b); zero for zero or null weights
  *   sphes      for uptri 0, 1, 2: the rows of each column ascend and lie
@@ -337,6 +339,41 @@ dut_check(real *H, real *ow, real *y)
 	free(D);
 }
 
+/* nobj = k with OW and Y, for k = 0, 1, ... one after the other at a
+ * new point (xknown, no evaluation there before: a solver that asks for
+ * the Hessian of one objective at a time) with the same OW and Y: each
+ * must give what the same call gives as the first one at that point,
+ * and not reuse the state of the call for the objective before.  (How
+ * OW[k] weights objective k differs between the readers: the
+ * comparison is with the same call.)  Ends at x again. */
+ static void
+nobj_ow_check(real *x, real *ow, real *y)
+{
+	int j, k;
+	real **H1, *H2, *x1;
+
+	if (n_obj < 2)
+		return;
+	x1 = vec(n_var);
+	for(j = 0; j < n_var; ++j)
+		x1[j] = x[j] * (1. + 1e-3) + 1e-4;
+	H1 = (real**)Malloc(n_obj*sizeof(real*));
+	xknown(x1);
+	for(k = 0; k < n_obj; ++k)
+		H1[k] = full(k, ow, y);
+	for(k = 0; k < n_obj; ++k) {
+		xknown(x);	/* then x1 again: a new point, nothing to reuse */
+		xknown(x1);
+		H2 = full(k, ow, y);
+		same_matrix("weights-nobj-ow", H1[k], H2, 1.);
+		free(H2);
+		free(H1[k]);
+		}
+	xknown(x);
+	free(H1);
+	free(x1);
+}
+
 /* Weights: nobj = k against OW = e_k; linearity; zero weights. */
  static void
 weight_check(real *Hab, real *ow, real *y)
@@ -473,6 +510,7 @@ second_order(real *x)
 		hv_check(H, ow, y);
 		}
 	weight_check(H, ow, y);
+	nobj_ow_check(x, ow, y);
 	free(H);
 	free(ow);
 	free(y);

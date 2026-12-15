@@ -975,6 +975,17 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 			return;
 		ow = 0;
 		}
+	else if (nobj >= 0 && nobj < n_obj) {
+		/* Only objective nobj counts, with weight ow ? ow[nobj] : 1 */
+		/* (as below); the key must name it, also when ow is given. */
+		if (nobj < no) {
+			t = ow ? ow[nobj] : 1.;
+			if (t == 1.)
+				tno = nobj;
+			else if (t)
+				tno = -3 - nobj;	/* weight t: compared below */
+			}
+		}
 	else if (ow) {
 		for(i = 0; i < no; ++i) {
 			if ((t = ow[i])) {
@@ -986,8 +997,6 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 				}
 			}
 		}
-	else if (nobj >= 0 && nobj < no)
-		tno = nobj;
 	if (!(x = asl->P.oyow))
 		asl->P.oyow = x = (real*)M1alloc((nc + no)*sizeof(real));
 	else {
@@ -995,6 +1004,8 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 		 || asl->P.onobj != tno)
 			goto work;
 		if (tno == -2 && memcmp(ow, x, no*sizeof(real)))
+			goto work;
+		if (tno <= -3 && x[-3 - tno] != ow[-3 - tno])
 			goto work;
 		if (nc) {
 			if (y) {
