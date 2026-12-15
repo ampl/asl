@@ -1248,8 +1248,19 @@ afree(Static *S, ograd *og, expr **ep)
 	ASLTYPE *asl = S->asl;
 
 	rv = 0;
-	if (!og || !(og = compress(S,og,&c,&comvar)))
+	if (!og)
 		goto done;
+	if (!(og = compress(S,og,&c,&comvar))) {
+		/* The linear form vanished (e.g., d + x - y with d = y - x, */
+		/* a linear defined variable): it is the constant c.  Keeping */
+		/* the expression would leave derivatives that miss those of */
+		/* the defined variable. */
+		if (ep) {
+			efree(S, *ep);
+			*ep = (expr *)new_expr_n(S, c);
+			}
+		goto done;
+		}
 
 	if ((la = ltfree))
 		ltfree = la->hnext;
