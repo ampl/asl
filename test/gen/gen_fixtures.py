@@ -322,6 +322,17 @@ SINGLE_MORE = {
         '(if x < y then x*y else z)')),
     'op_if_funcst': ('if . then . else constant', funnel(
         '(if x < y then x*y else 1.5)')),
+    # the same with the then branch taken: its value reaches the result
+    # through a copy, which the gradient pass of the funnel once counted
+    # besides the branch itself
+    'op_if_funthen': ('if . then . else ., then taken', funnel(
+        '(if x > y then x*y else y*z)')),
+    'op_if_funcstthen': ('if . then . else constant, then taken', funnel(
+        '(if x > y then x*y else 1.5)')),
+    # the else branch taken, the then branch without derivatives: the
+    # copy that ends the else branch is OPCOPY1
+    'op_if_funcstelse': ('if . then constant else ., else taken', funnel(
+        '(if x < y then 1.5 else x*y)')),
     # min and max in a defined variable used in three terms with other
     # variables (fewer terms give no funnel): the funnel code follows
     # the chain of the selected operand; a plain-variable operand

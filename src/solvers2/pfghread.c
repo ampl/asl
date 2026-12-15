@@ -6632,6 +6632,7 @@ alignarg(more_CPOW1:)
 		case OP_exp1:
 		case OP_log101:
 		case OP_log1:
+		case OP_logistic1:
 		case OP_sin1:
 		case OP_sinh1:
 		case OP_sqrt1:

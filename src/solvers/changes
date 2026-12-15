@@ -3906,3 +3906,13 @@ half made of it.  They are now read into an fint, as in the other
 readers.
   examples/dualconv.c:  the header of the .duw file is zeroed before it
 is filled, so its padding is not written from uninitialized memory.
+  solvers2/pshvprod.c, pfghread.c:  Hessians with an if, a logistic,
+or a power whose exponent has no derivative (such as floor(x)) in a
+defined variable that several objectives or constraints share:  the
+gradient pass of such a variable (funnelhes) did not know these
+operations or the copy that ends the else branch of an if, and the
+program ended with "bad *o in hfg_fwd"; pfgh_read did not know
+logistic in the structure of such a Hessian ("bad *o = 187 in
+heswork").  When a branch with derivatives was taken, the pass added
+the derivative of the result to the branch twice, so the Hessian was
+wrong (this also gave the wrong hvcomp results of github issue #39).

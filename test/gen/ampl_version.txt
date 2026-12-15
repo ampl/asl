@@ -86,6 +86,9 @@ ops/op_if_cst_s1 20261125
 ops/op_if_cst_s2 20261125
 ops/op_if_fun 20261125
 ops/op_if_funcst 20261125
+ops/op_if_funcstelse 20261204
+ops/op_if_funcstthen 20261204
+ops/op_if_funthen 20261204
 ops/op_if_funvar 20261125
 ops/op_intdiv 20261125
 ops/op_intdiv_con 20261125
