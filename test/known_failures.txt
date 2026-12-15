@@ -359,6 +359,74 @@ scale.if_or_s2.asl-fg.conival
 scale.if_or_s2.asl-fgh.conival
 scale.if_or_s2.asl-pfgh.conival
 scale.if_or_s2.asl2-pfgh.conival
+scale.ind_acpf.asl-fg.conival
+scale.ind_acpf.asl-fgh.conival
+scale.ind_acpf.asl-pfgh.conival
+scale.ind_acpf.asl2-pfgh.conival
+scale.ind_colloc.asl-fg.conival
+scale.ind_colloc.asl-fgh.conival
+scale.ind_colloc.asl-pfgh.conival
+scale.ind_colloc.asl2-pfgh.conival
+scale.ind_dup.asl-fg.conival
+scale.ind_dup.asl-fgh.conival
+scale.ind_dup.asl-pfgh.conival
+scale.ind_dup.asl2-pfgh.conival
+scale.ind_dvbare.asl-fg.conival
+scale.ind_dvbare.asl-fgh.conival
+scale.ind_dvbare.asl-pfgh.conival
+scale.ind_dvbare.asl2-pfgh.conival
+scale.ind_flash.asl-fg.conival
+scale.ind_flash.asl-fgh.conival
+scale.ind_flash.asl-pfgh.conival
+scale.ind_flash.asl2-pfgh.conival
+scale.ind_gasbig.asl-fg.conival
+scale.ind_gasbig.asl-fgh.conival
+scale.ind_gasbig.asl-pfgh.conival
+scale.ind_gasbig.asl2-pfgh.conival
+scale.ind_gasnet.asl-fg.conival
+scale.ind_gasnet.asl-fgh.conival
+scale.ind_gasnet.asl-pfgh.conival
+scale.ind_gasnet.asl2-pfgh.conival
+scale.ind_hen.asl-fg.conival
+scale.ind_hen.asl-fgh.conival
+scale.ind_hen.asl-pfgh.conival
+scale.ind_hen.asl2-pfgh.conival
+scale.ind_kinet.asl-fg.conival
+scale.ind_kinet.asl-fgh.conival
+scale.ind_kinet.asl-pfgh.conival
+scale.ind_kinet.asl2-pfgh.conival
+scale.ind_order.asl-fg.conival
+scale.ind_order.asl-fgh.conival
+scale.ind_order.asl-pfgh.conival
+scale.ind_order.asl2-pfgh.conival
+scale.ind_plcost.asl-fg.conival
+scale.ind_plcost.asl-fgh.conival
+scale.ind_plcost.asl-pfgh.conival
+scale.ind_plcost.asl2-pfgh.conival
+scale.ind_pldv.asl-fg.conival
+scale.ind_pldv.asl-fgh.conival
+scale.ind_pldv.asl-pfgh.conival
+scale.ind_pldv.asl2-pfgh.conival
+scale.ind_pool.asl-fg.conival
+scale.ind_pool.asl-fgh.conival
+scale.ind_pool.asl-pfgh.conival
+scale.ind_pool.asl2-pfgh.conival
+scale.ind_port.asl-fg.conival
+scale.ind_port.asl-fgh.conival
+scale.ind_port.asl-pfgh.conival
+scale.ind_port.asl2-pfgh.conival
+scale.ind_split.asl-fg.conival
+scale.ind_split.asl-fgh.conival
+scale.ind_split.asl-pfgh.conival
+scale.ind_split.asl2-pfgh.conival
+scale.ind_struct.asl-fg.conival
+scale.ind_struct.asl-fgh.conival
+scale.ind_struct.asl-pfgh.conival
+scale.ind_struct.asl2-pfgh.conival
+scale.ind_water.asl-fg.conival
+scale.ind_water.asl-fgh.conival
+scale.ind_water.asl-pfgh.conival
+scale.ind_water.asl2-pfgh.conival
 scale.num_count.asl-fg.conival
 scale.num_count.asl-fgh.conival
 scale.num_count.asl2-pfgh.conival
@@ -964,6 +1032,57 @@ scale.if_or_s1.asl2-pfgh.lag2
 scale.if_or_s2.asl-fgh.lag2
 scale.if_or_s2.asl-pfgh.lag2
 scale.if_or_s2.asl2-pfgh.lag2
+scale.ind_acpf.asl-fgh.lag2
+scale.ind_acpf.asl-pfgh.lag2
+scale.ind_acpf.asl2-pfgh.lag2
+scale.ind_colloc.asl-fgh.lag2
+scale.ind_colloc.asl-pfgh.lag2
+scale.ind_colloc.asl2-pfgh.lag2
+scale.ind_dup.asl-fgh.lag2
+scale.ind_dup.asl-pfgh.lag2
+scale.ind_dup.asl2-pfgh.lag2
+scale.ind_dvbare.asl-fgh.lag2
+scale.ind_dvbare.asl-pfgh.lag2
+scale.ind_dvbare.asl2-pfgh.lag2
+scale.ind_flash.asl-fgh.lag2
+scale.ind_flash.asl-pfgh.lag2
+scale.ind_flash.asl2-pfgh.lag2
+scale.ind_gasbig.asl-fgh.lag2
+scale.ind_gasbig.asl-pfgh.lag2
+scale.ind_gasbig.asl2-pfgh.lag2
+scale.ind_gasnet.asl-fgh.lag2
+scale.ind_gasnet.asl-pfgh.lag2
+scale.ind_gasnet.asl2-pfgh.lag2
+scale.ind_hen.asl-fgh.lag2
+scale.ind_hen.asl-pfgh.lag2
+scale.ind_hen.asl2-pfgh.lag2
+scale.ind_kinet.asl-fgh.lag2
+scale.ind_kinet.asl-pfgh.lag2
+scale.ind_kinet.asl2-pfgh.lag2
+scale.ind_order.asl-fgh.lag2
+scale.ind_order.asl-pfgh.lag2
+scale.ind_order.asl2-pfgh.lag2
+scale.ind_plcost.asl-fgh.lag2
+scale.ind_plcost.asl-pfgh.lag2
+scale.ind_plcost.asl2-pfgh.lag2
+scale.ind_pldv.asl-fgh.lag2
+scale.ind_pldv.asl-pfgh.lag2
+scale.ind_pldv.asl2-pfgh.lag2
+scale.ind_pool.asl-fgh.lag2
+scale.ind_pool.asl-pfgh.lag2
+scale.ind_pool.asl2-pfgh.lag2
+scale.ind_port.asl-fgh.lag2
+scale.ind_port.asl-pfgh.lag2
+scale.ind_port.asl2-pfgh.lag2
+scale.ind_split.asl-fgh.lag2
+scale.ind_split.asl-pfgh.lag2
+scale.ind_split.asl2-pfgh.lag2
+scale.ind_struct.asl-fgh.lag2
+scale.ind_struct.asl-pfgh.lag2
+scale.ind_struct.asl2-pfgh.lag2
+scale.ind_water.asl-fgh.lag2
+scale.ind_water.asl-pfgh.lag2
+scale.ind_water.asl2-pfgh.lag2
 scale.num_count.asl-fgh.lag2
 scale.num_count.asl2-pfgh.lag2
 scale.num_numberof.asl-fgh.lag2
@@ -1343,6 +1462,16 @@ rtrip.if_or_s2.asl2-fg.b
 rtrip.if_or_s2.asl2-fg.g
 rtrip.if_or_s2.asl2-fg.gk
 rtrip.if_or_s2.asl2-pfgh.g
+rtrip.ind_hen.asl2-fg.b
+rtrip.ind_hen.asl2-fg.g
+rtrip.ind_hen.asl2-fg.gk
+rtrip.ind_hen.asl2-fg.text
+rtrip.ind_hen.asl2-pfgh.g
+rtrip.ind_kinet.asl2-fg.b
+rtrip.ind_kinet.asl2-fg.g
+rtrip.ind_kinet.asl2-fg.gk
+rtrip.ind_kinet.asl2-fg.text
+rtrip.ind_kinet.asl2-pfgh.g
 rtrip.op_max2.asl2-fg.b
 rtrip.op_max2.asl2-fg.g
 rtrip.op_max2.asl2-fg.gk
@@ -1479,11 +1608,21 @@ deriv.ifor1.asl2-pfgh.0v
 deriv.ifor1.asl2-pfgh.1g
 deriv.ifor1.asl2-pfgh.1v
 
-# Piecewise-linear term of a nonlinear defined variable: solvers fgh_read
+# Piecewise-linear term of a defined variable: solvers fgh_read
 # gives wrong gradient and Jacobian entries for the variable of the term,
-# also when the variable is not shared; op_plterm_dv may crash
-# (access violation in derprop.c, from obj2val).
+# also when the variable is not shared; op_plterm_dv and ind_pldv may
+# crash (access violation in derprop.c, from obj2val).
 # Issue #44, part 2.
+deriv.ind_plcost.asl-fgh.0v
+deriv.ind_plcost.asl-fgh.1g
+deriv.ind_plcost.asl-fgh.1v
+deriv.ind_plcost.asl-fgh.binary
+deriv.ind_plcost.asl-mt-fgh.1v
+deriv.ind_pldv.asl-fgh.0v
+deriv.ind_pldv.asl-fgh.1g
+deriv.ind_pldv.asl-fgh.1v
+deriv.ind_pldv.asl-fgh.binary
+deriv.ind_pldv.asl-mt-fgh.1v
 deriv.op_plterm_dv.asl-fgh.0v
 deriv.op_plterm_dv.asl-fgh.1g
 deriv.op_plterm_dv.asl-fgh.1v
@@ -1492,8 +1631,51 @@ deriv.op_plterm_s2.asl-fgh.0v
 deriv.op_plterm_s2.asl-fgh.1g
 deriv.op_plterm_s2.asl-fgh.1v
 deriv.op_plterm_s2.asl-fgh.binary
+rtrip.ind_plcost.asl-fgh.g
+rtrip.ind_pldv.asl-fgh.g
 rtrip.op_plterm_dv.asl-fgh.g
 rtrip.op_plterm_s2.asl-fgh.g
+
+# solvers pfg_read, pfgh_read: wrong value of a piecewise-linear term
+# of a linear defined variable whose coefficients or constant differ
+# from those of its linear argument (f_OPPLTERM of rops2.c reads the
+# variable under the scaling and shift la_replace puts around it).
+deriv.ind_plcost.asl-mt-pfgh.1v
+deriv.ind_plcost.asl-pfgh.0v
+deriv.ind_plcost.asl-pfgh.1g
+deriv.ind_plcost.asl-pfgh.1v
+deriv.ind_plcost.asl-pfgh.binary
+deriv.ind_pldv.asl-mt-pfgh.1v
+deriv.ind_pldv.asl-pfgh.0v
+deriv.ind_pldv.asl-pfgh.1g
+deriv.ind_pldv.asl-pfgh.1v
+deriv.ind_pldv.asl-pfgh.binary
+rtrip.ind_plcost.asl-pfgh.g
+rtrip.ind_pldv.asl-pfgh.g
+value.ind_plcost.asl-pfgh.binary
+value.ind_plcost.asl-pfgh.d
+value.ind_plcost.asl-pfgh.h
+value.ind_plcost.asl-pfgh.n
+value.ind_pldv.asl-pfgh.binary
+value.ind_pldv.asl-pfgh.d
+value.ind_pldv.asl-pfgh.h
+value.ind_pldv.asl-pfgh.n
+
+# solvers fgh_read: Hessian contributions lost when a defined variable's
+# expression is another defined variable or a variable (hv_back0 and
+# hv_back1 of com2eval.c overwrite its adjoints).
+deriv.ind_dvbare.asl-fgh.0v
+deriv.ind_dvbare.asl-fgh.1g
+deriv.ind_dvbare.asl-fgh.1v
+deriv.ind_dvbare.asl-fgh.binary
+deriv.ind_dvbare.asl-mt-fgh.1v
+deriv.ind_split.asl-fgh.0v
+deriv.ind_split.asl-fgh.1g
+deriv.ind_split.asl-fgh.1v
+deriv.ind_split.asl-fgh.binary
+deriv.ind_split.asl-mt-fgh.1v
+rtrip.ind_dvbare.asl-fgh.g
+rtrip.ind_split.asl-fgh.g
 
 # After an evaluation error jumps to err_jmp1 or err_jmp, later calls
 # ignore new points until xunknown() (every reader).
@@ -1528,6 +1710,8 @@ func.func_const.asl-fgh
 func.func_dv.asl-fgh
 func.func_exprarg.asl-fgh
 func.func_funnel.asl-fgh
+func.func_ind_nested.asl-fgh
+func.func_ind_thermo.asl-fgh
 func.func_noderiv.asl-fgh
 func.func_two.asl-fgh
 func.func_two_s2.asl-fgh
@@ -1546,6 +1730,8 @@ func.func_basic_s1.asl2-fg
 func.func_basic_s2.asl2-fg
 func.func_exprarg.asl2-fg
 func.func_funnel.asl2-fg
+func.func_ind_nested.asl2-fg
+func.func_ind_thermo.asl2-fg
 
 # solvers2 pfgh_read: Hessian stops on a string argument next to an
 # expression argument (bad *o in hv_fwd).
@@ -1554,6 +1740,7 @@ func.func_basic.asl2-pfgh
 func.func_basic.asl2-pfgh.binary
 func.func_basic_s1.asl2-pfgh
 func.func_basic_s2.asl2-pfgh
+func.func_ind_thermo.asl2-pfgh
 func.func_strexpr.asl2-pfgh
 
 # fullhes after ASL_obj_replace_*: writes past n_var*n_var (c_vars and
