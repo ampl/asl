@@ -84,6 +84,8 @@ ops/op_floor 20261125
 ops/op_if_cst 20261125
 ops/op_if_cst_s1 20261125
 ops/op_if_cst_s2 20261125
+ops/op_if_dvaffine 20261204
+ops/op_if_dvaffine2 20261204
 ops/op_if_fun 20261125
 ops/op_if_funcst 20261125
 ops/op_if_funcstelse 20261204

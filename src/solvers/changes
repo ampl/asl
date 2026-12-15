@@ -3927,3 +3927,15 @@ piecewise-linear term of a nonlinear defined variable (with
 pl_linearize 0; AMPL linearizes such terms otherwise):  the second
 derivatives of the variable were not passed on through the slope, so
 the Hessian lacked them (pfgh_read in both libraries, fgh_read).
+  xp1known.c, xp2known.c:  the value of a linear defined variable in
+pfg_read and pfgh_read when its terms are split between the
+expression and its linear part, such as L = x + y + 1.5 (Pyomo writes
+Expression components this way) or, with option linelim 0,
+K = 2*L + z + 0.5:  the reader keeps the whole affine form of such a
+variable apart (including the constant) and may clear or move terms
+of the expression, but the value was computed from the expression
+and the linear part.  It lost the constant or terms, so a condition
+on the variable (an if, a comparison) could choose the wrong branch,
+while the derivatives and the other uses of the variable were right
+(github issue #63); a constant expression such as 2*0.75 was counted
+twice.  The value now comes from the affine form.

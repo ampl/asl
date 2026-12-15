@@ -333,6 +333,24 @@ SINGLE_MORE = {
     # copy that ends the else branch is OPCOPY1
     'op_if_funcstelse': ('if . then constant else ., else taken', funnel(
         '(if x < y then 1.5 else x*y)')),
+    # conditions on a linear defined variable with a constant term (an
+    # affine load), both branches compared with the expected values: the
+    # solvers pfgh reader once dropped the constant from the value that
+    # the conditions see
+    'op_if_dvaffine': ('if on an affine defined variable', (
+        'var L = x + y + 1.5;\n\n'
+        'minimize o: (if L >= 3 then 10*L else 20*L) + z^2;\n\n'
+        's.t. c: (if L <= 3.2 then L*z else 2*z) <= 100;')),
+    # the same with a second affine variable K of L: with linelim 0 AMPL
+    # writes K as the expression 2*L + 0.5 and the linear term z, and
+    # pfgh_read moved the expression's terms to its list ll, so the
+    # value of K lost them
+    'op_if_dvaffine2': ('if on affine defined variables, linelim 0', (
+        'option linelim 0;\n\n'
+        'var L = x + y + 1.5;\n'
+        'var K = 2*L + z + 0.5;\n\n'
+        'minimize o: K + (if K >= 9 then 10*K else 20*K) + z^2;\n\n'
+        's.t. c: (if K <= 9.2 then K*z else 2*z) + L <= 100;')),
     # min and max in a defined variable used in three terms with other
     # variables (fewer terms give no funnel): the funnel code follows
     # the chain of the selected operand; a plain-variable operand
