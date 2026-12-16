@@ -150,11 +150,14 @@ Set the mask between evaluations. A change of fixed set invalidates
 point-dependent numerical state and deferred derivative errors, even at
 identical coordinates. This cancels `xknown` but retains the last point
 for a direct Hessian or product call.
-The next evaluation refreshes the required data. Call `xknown` again
-to mark the point known. Changing just the flags preserves numerical
-state. Clearing a mask retains the dependency program and last activity
-array. Restoring that fixed set skips propagation. All mask changes
-preserve the loaded model and symbolic Hessian pattern.
+The next evaluation refreshes the required data, as at a new point:
+values, partials and, with `pfgh`, the stored second-derivative data.
+Call `xknown` again to mark the point known. Changing just the flags
+preserves numerical state. A workspace compiles its dependency program
+at its first nonempty mask; each change of fixed set replays it once.
+Clearing a mask retains the program and the last activity array.
+Restoring that fixed set skips propagation. All mask changes preserve
+the loaded model and symbolic Hessian pattern.
 
 When the argument or power base `u` is structurally independent of the
 free variables, substitute zero for these singular local derivatives.
@@ -181,7 +184,13 @@ ordinary ASL behavior. A numerical zero alone
 never establishes independence. Activity includes both differentiable
 branches of a conditional, all candidate extrema operands and alternative
 definitions of reused temporaries. Uncertain dependencies remain active,
-so some singularities may still be reported.
+so some singularities may still be reported. The readers find activity
+in different instructions: `fg` in every operation, `pfgh` in the
+derivative instructions only. A dependency that passes only through an
+operation without a derivative, such as `floor` or a comparison, makes
+an operand active for `fg` but not for `pfgh`. `pfgh` can therefore
+replace a singular derivative that `fg` reports; the free derivatives
+agree where both succeed.
 
 An unknown derivative instruction during mask compilation is a fatal
 internal error. The walker (`mask_fwd1` or `mask_fwd`) prints the opcode to
@@ -190,21 +199,23 @@ exit routine terminates the process. Evaluation error handlers such as
 `nerror` do not catch this error.
 
 Use the free gradient entries, free Jacobian columns and free-free
-Hessian block. For a product, set the fixed components of the direction
-to zero and use the free components of the result. Output dimensions
-and indexing stay unchanged. With flags 0, entries involving fixed
-variables are unspecified and may be nonfinite. With `ASL_fixed_zero`, successful
+Hessian block. Products use the direction with its fixed components
+taken as zero, in both modes, without changing the caller's array; use
+the free components of the result. Output dimensions and indexing stay
+unchanged. With flags 0, entries involving fixed variables are
+unspecified and may be nonfinite. With `ASL_fixed_zero`, successful
 calls return positive zeros in fixed gradient and product entries,
 Jacobian columns and Hessian rows and columns. Sparse indices and counts
-are unchanged. The same direction precondition applies to both modes.
-These zeros cannot be used to recover original bound multipliers.
+are unchanged. These zeros cannot be used to recover original bound
+multipliers.
 
 The added pointer changes the size of `EvalWorkspace`. Build clients
 with matching headers and libraries. Custom source lists for ASL2 must
 include `src/solvers2/fixedmask.c` and `src/solvers2/fixedmask1.c`.
-In MT builds, keep `hesvecth = 0` for explicit masked workspaces.
-The existing internal product workers can read coefficients from
-the default workspace.
+In MT builds, `hesvecth` may be set for any masked workspace. The
+helper threads of `hvcomp` work on copies of the caller's workspace,
+made after its masked second-derivative data and the projected
+direction are in place, and they never evaluate functions.
 
 The mask leaves the existing caller buffer requirements and upstream
 limitations in place. For this version of `hvcomps`, supply a non-null

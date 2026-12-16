@@ -2542,6 +2542,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 	/* again: sphsetup or this call may have evaluated the functions */
 	/* (sphsetup clears the errors recorded before) */
 	deriv2_errchkw_ASL(ew, 3, nobj, ow, y);
+	/* with a fixed-variable mask, zero the direction's fixed components */
+	p = fixed_direction_ASL(ew, p);
 	nv = n_var;
 	kp = htcl(nv*sizeof(real));
 	p0 = 0;
@@ -2693,7 +2695,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		w = hv + n_var;
 		while(hv < w)
 			*hv++ *= *s++;
-		hv = w - n_var;
+		hv = w - n_var;	/* the projection below needs the start */
 		}
 #ifdef MULTIPLE_THREADS
 	if (asl->P.hesvecth > 0 && (asl->P.sph_opts & 64) && asl->P.thusedhv != maxit) {
@@ -3152,6 +3154,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 	oxk = ew->x0kind;
 	ew->x0kind |= ASL_x_known;
 	hvd_eval(ew, co);
+	/* with a fixed-variable mask, zero the direction's fixed components */
+	p = fixed_direction_ASL(ew, p);
 
 	p0 = 0;
 	cg0 = 0;
@@ -3437,6 +3441,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	oxk = ew->x0kind;
 	ew->x0kind |= ASL_x_known;
 	hvd_eval(ew, co);
+	/* with a fixed-variable mask, zero the direction's fixed components */
+	p = fixed_direction_ASL(ew, p);
 
 	p0 = 0;
 	cg0 = 0;
@@ -3677,6 +3683,9 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		del_mblk(dl);
 	if (!(oxk & ASL_x_known))	/* x was not known to the caller: */
 		ew->x0kind &= ~ASL_x_known;	/* do not leave it known */
+	/* hv has advanced; hv0 is the start.  A null hv0 is an index-only */
+	/* query, which the !hv branches above provide for; the memset at */
+	/* the start does not allow it yet, but nothing is to be zeroed. */
 	if (fixed_zero(ew) && hv0)
 		fixed_product_ASL(ew, hv0, nz, cg0, og0);
 	return rv;

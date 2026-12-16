@@ -1786,6 +1786,13 @@ func.func_basic_s1.asl2-pfgh
 func.func_basic_s2.asl2-pfgh
 func.func_ind_thermo.asl2-pfgh
 func.func_strexpr.asl2-pfgh
+# func_ind_thermo: pfgh_read itself stops (heswork).
+fixedcmp.func_basic.asl2-pfgh
+fixedcmp.func_basic_s1.asl2-pfgh
+fixedcmp.func_basic_s2.asl2-pfgh
+fixedcmp.func_ind_thermo.asl2-pfgh
+fixedcmp.func_ind_thermo.asl2-pfgh.d
+fixedcmp.func_strexpr.asl2-pfgh
 
 # fullhes after ASL_obj_replace_*: writes past n_var*n_var (c_vars and
 # o_vars not updated); the Hessian is wrong.
@@ -1794,6 +1801,8 @@ objrep.feat_objrep.asl-pfgh.both.hes
 objrep.feat_objrep.asl2-pfgh.both.hes
 objrep.feat_objrep_eq.asl-pfgh.both.hes
 objrep.feat_objrep_eq.asl2-pfgh.both.hes
+fixedcmp.drv_objrep_v.asl2-pfgh.r
+fixedcmp.feat_objrep.asl2-pfgh.r
 
 # fullhes after ASL_obj_replace_* with several objectives: reads past
 # the objective weights and ends the program (objpval: NOBJ out of

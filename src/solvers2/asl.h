@@ -1275,8 +1275,9 @@ QPinfo {
 							/* 3 == Hessian */
  extern void scream(EdRead*, int rc, const char *fmt, ...);
  extern ASL *set_cur_ASL(ASL*);	/* returns previous value */
- /* n_var bytes in x order, nonzero for fixed variables. NULL clears. */
  enum { ASL_fixed_zero = 1 }; /* zero fixed entries in derivative outputs */
+ /* Fixed-variable mask (specifications.md, 2.9): n_var bytes in x order, */
+ /* nonzero for fixed variables; NULL or all zero clears it. */
  extern void setfixedmask_ew_ASL(EvalWorkspace*, const unsigned char*, int);
  extern real set_randseed_ASL(real nseed);	/* returns new seed, usually nseed, but */
 						/* automaticaally chosen if nseed == 0. */

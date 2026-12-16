@@ -368,9 +368,10 @@ objgrd_adj(EvalWorkspace *ew, int no, const real *X, real *G, fint *nerror)
 			gr = asl->i.Cgrad0[od->ico];
 		for(; gr; gr = gr->next)
 			G[vmi[gr->varno]] *= c;
+		/* congrd zeroed the fixed entries; a negative c made -0 */
+		if (fixed_zero(ew))
+			fixed_vector_ASL(ew, G);
 		}
-	if (fixed_zero(ew) && (!nerror || !*nerror))
-		fixed_vector_ASL(ew, G);
 	}
 
  static void

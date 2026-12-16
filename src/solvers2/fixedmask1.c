@@ -1,5 +1,21 @@
-/* The fg reader uses scalar w offsets and its own forward instructions.
- * Decode them once, without depending on a numerical branch choice. */
+/* Dependency list of the fixed-variable mask for fg_read (fixedmask.c
+ * has the pfgh one and the rest of the mask). The fg reader keeps one
+ * stream of scalar instructions, which compute the values and the
+ * first partials together; w offsets are in units of real.
+ *
+ * mask_fwd1 records a pair (result, operand) for every operand of
+ * every instruction from o up to, not including, end (an exclusive
+ * end, unlike mask_fwd, whose oend is the last instruction walked),
+ * and at nOPRET one from the returned slot to dst, when dst >= 0.
+ * Both branches of an if and all operands of min, max and the list
+ * operators are recorded, whatever the numbers choose.
+ *
+ * Unlike the pfgh walk, this one cannot tell which operands carry a
+ * derivative: it follows every instruction, including those whose
+ * derivative is zero (floor, ceil, round, trunc, comparisons, counts),
+ * so a slot that depends on a free variable only through them is
+ * active here and may be inactive for pfgh (section 2.9). That is
+ * conservative: it can only leave a singularity reported. */
 #include "nlp.h"
 #include "opno.hd"
 #include "fixedmask.h"
@@ -138,6 +154,8 @@ mask_fwd1(EvalWorkspace *ew, FixedMask *m, int *o, int *end, int dst)
 			o += 3;
 			continue;
 		default:
+			/* An internal error: a reader emitted an instruction this
+			 * walk does not know. exit is mainexit_ASL (asl.h). */
 			fprintf(Stderr, "\nUnexpected opno %d in mask_fwd1()\n", *o);
 			fflush(Stderr);
 			exit(1);
@@ -145,6 +163,9 @@ mask_fwd1(EvalWorkspace *ew, FixedMask *m, int *o, int *end, int dst)
 		}
 	}
 
+/* Defined variables first, in the order the evaluators compute them
+ * (ncom0 shared ones, then ncom1 local ones, numbered from defvar0),
+ * each with its linear part; then the objectives and constraints. */
  void
 mask_compile1_ASL(EvalWorkspace *ew, FixedMask *m)
 {

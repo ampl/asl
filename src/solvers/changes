@@ -4017,8 +4017,10 @@ signpow.  Use the derivatives for free variables and the free-free
 Hessian block.  The size of EvalWorkspace changed.  Include fixedmask.c
 and fixedmask1.c when building solvers2 with a custom source list.
   ASL_fixed_zero requests zeros for fixed positions in all derivative
-outputs.  With flags 0 the caller must ignore those positions.  Clearing
-the mask retains the compiled dependencies and last activity array.
+outputs.  With flags 0 the caller must ignore those positions.
+Hessian-vector products take the fixed components of the direction as
+zero; the caller's direction is not changed.  Clearing the mask
+retains the compiled dependencies and last activity array.
   In both readers, handle negative bases with fixed integer exponents
 and skip singular atan2 derivatives at the origin when both operands
 are fixed and value evaluation succeeded.

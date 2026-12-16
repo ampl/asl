@@ -135,7 +135,7 @@ a = \
 	xectim.obj \
 	xp2known.obj
 
-amplsolv.lib: $a amplsolv.lbc
+amplsolv.lib: $a
 	lib -out:amplsolv.lib @amplsolv.lbc
 
 Aslh = arith.h asl.h funcadd.h stdio1.h

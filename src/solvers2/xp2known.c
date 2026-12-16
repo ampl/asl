@@ -117,7 +117,8 @@ xp_check_ASL(EvalWorkspace *ew, const real *x)
 	if (ew->Derrs)
 		deriv_errclear_ASL(ew);
 	ew->wantderiv = want_derivs;
-	memcpy(ew->Lastx, x, x0len);
+	if (x != ew->Lastx)	/* ASL_redo_x: evaluating at Lastx itself */
+		memcpy(ew->Lastx, x, x0len);
 	ew->nxval++;
 	ew->ihdcur = 0;
 	/* ASL_redo_x until the shared defined variables are */

@@ -1,8 +1,8 @@
 # GH-55 · Fixed variables in ASL2 derivative evaluation
 
-Review · Codex · 2026-12-15 UTC
+Review · Codex, revised by Claude · 2026-12-16 UTC
 
-[ampl/asl issue 55](https://github.com/ampl/asl/issues/55) · [Base PR 65](https://github.com/ampl/asl/pull/65) · [Contract, section 2.9](../../../specifications.md#29-fixed-variables-in-asl2-derivative-evaluation)
+[ampl/asl issue 55](https://github.com/ampl/asl/issues/55) · [PR 66](https://github.com/ampl/asl/pull/66) · [Base PR 72](https://github.com/ampl/asl/pull/72) · [Contract, section 2.9](../../../specifications.md#29-fixed-variables-in-asl2-derivative-evaluation)
 
 ## Goal and scope
 
@@ -14,45 +14,68 @@ At q = 0 with q fixed, the derivatives in x of `sqrt(q)*x` and
 ASL behavior for free variables and errors in function values.
 
 Support first derivatives in fg and pfgh and second derivatives in
-pfgh. The caller supplies zero directions on fixed coordinates for
-Hessian-vector products. ASL1, dynamic branch activity, general
-overflow and external function errors are outside the scope.
+pfgh. Hessian-vector products take the fixed components of the
+direction as zero. ASL1, dynamic branch activity, general overflow and
+external function errors are outside the scope.
 
 ## Decisions
 
 - Copy the mask into the evaluation workspace. Compile dependencies on
   the first nonempty mask and replay them on a change of fixed set.
   Retain the compiled program and last activity array across clears.
+  Keep a list of the fixed indices for the output zeroing. A program
+  shared by all workspaces of one ASL is left for later.
 - Propagate dependencies structurally. Include both conditional branches
   and all candidates of extrema. A numerical zero alone never establishes
   independence. Handle mixed operands of powers and atan2 separately.
+  pfgh finds activity in derivative instructions only, so it can treat
+  an operand as inactive where fg does not (documented in section 2.9).
 - Invalidate point-dependent caches and deferred errors on a change
   of fixed set, including at an unchanged point. Equivalent assignments
   and output policy changes preserve cached numerical results.
 - With flags 0 the caller ignores fixed entries. With `ASL_fixed_zero`
   write positive zeros to those positions in the caller's output.
   Keep internal derivative caches, groups, funnels and sparsity intact.
+  Products zero the fixed components of a copy of the direction in
+  both modes (review of PR 66: a violated precondition was silent).
+- Dense Hessians zero only the n by n block they fill, n =
+  max(c_vars, o_vars), which is below `n_var` after `ASL_cc_simplify`.
+- The masked signpow path at a zero base is limited to 0 < R < 1, the
+  only singular case; R >= 1 keeps the ordinary finite partials.
+
+## Progress and next step
+
+Rebased onto `task-053/external-issues` (PR 72) at `5e5089d`; the one
+conflict, five signpow hunks of `eval1.c`, was resolved as the review
+proposed. The review's required items, its threads, specification,
+direction and test items, its optional items and its comment requests
+are addressed in a follow-up commit on the rebased branch; see
+Validation. Open:
+
+- `whole.nl` and `eliminated.nl` need `gen/ampl_version.txt` entries and
+  `models/compare.mod` the documented options; both need AMPL to
+  regenerate the pair.
+- Update the pull request and reply to the review.
 
 ## Validation and review
 
-Based on `task-053/hessian-fixes` at `97d9cd8`. Review the public API,
-reader-specific activity walkers and tests together. The existing
-internal worker, sparse-product buffer and objective-replacement
-limitations are documented in section 2.9.
-
-- On Linux x86-64 with `BUILD_ASL_TESTS=ON` and `USE_LTO=OFF`,
-  `ctest -R '^fixedmask[.]'` passed all 42 cases in Release,
-  `WANT_INFNAN` and AddressSanitizer builds. Leak detection was disabled
-  under tracing. All 42 also passed with the Release MT library and
-  internal product workers disabled.
-- The [regression tests](../../../test/README.md) include an independent
-  AMPL reduction with q eliminated, deterministic masks, same-point mask
-  changes, shared expressions, groups, funnels and an active singularity.
-  They run from checked-in NL files without an AMPL installation.
-- A local comparison on 100 additional models per reader matched
-  unmasked results on the base revision bit for bit. Complementary
-  masks preserved the free entries exactly in both output modes.
-- The full regression suite and native Windows builds were not run
-  on this revision. The pfgh walk still encounters an unsupported
-  string-literal instruction on some imported-function models
-  ([issue 47, part 2](https://github.com/ampl/asl/issues/47)).
+- Release build, Linux x86-64, `BUILD_ASL_TESTS=ON`,
+  `BUILD_MT_LIBS=ON`, `USE_LTO=OFF`: the rebased commit before the
+  review changes passed all 43454 tests of `ctest -LE known-failure`.
+- With the review changes, same configuration: all 45009 tests of
+  `ctest -LE known-failure` passed, and the strict known-failure check
+  was clean (no listed test passed, no unlisted test failed). The
+  `fixed` area alone (2177 tests, 429 of them `mt`) failed only on its
+  listed tests in that build, with `-DWANT_INFNAN`, and (without MT,
+  1748 tests) with AddressSanitizer and UndefinedBehaviorSanitizer
+  without the alignment check. UBSan also reports, in base code,
+  `vscale - Fortran` on a null pointer in `sphes.c` (`project1` case).
+- The [regression tests](../../../test/README.md) now compare masked
+  and unmasked evaluation on every fixture of the suite with both
+  readers (`fixedcmp.*`, label `fixed`), with variable scaling,
+  `ihd_limit 0`, explicit workspaces, helper threads for `hvcomp` and
+  `hvinit`, objective replacement, row-wise Jacobians and
+  `ASL_cc_simplify`, besides the analytic cases (`fixedmask.*`) and an
+  AMPL reduction with q eliminated. Known failures of the base (issues
+  45, 46 and 47) are listed in `test/known_failures.txt`.
+- Native Windows builds were not run on this revision.

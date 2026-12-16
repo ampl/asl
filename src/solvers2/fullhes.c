@@ -162,7 +162,7 @@ fullhes_ew_ASL(EvalWorkspace *ew, real *H, fint LH, int nobj, const real *ow, co
 			}
 		}
 	if (fixed_zero(ew))
-		fixed_dense_ASL(ew, H, n_var, LH);
+		fixed_dense_ASL(ew, H, n, LH);
 	}
 
 /* Variant of fullhes() that has a final nerror argument, working

@@ -1454,6 +1454,9 @@ eval1(int *o, EvalWorkspace *ew)
 	/* a constant integer.  A zero base jumps past pow() to spzN and */
 	/* on to the derivative code: it must not return, which made this */
 	/* value that of the whole expression and skipped the rest (#68). */
+	/* With a fixed-variable mask, a zero base that depends on fixed */
+	/* variables only and 0 < R < 1, where the partials are infinite, */
+	/* goes to fixed_signpow instead (specifications.md, 2.9). */
 	  case nOPsignpow0:
 		R = w[o[3]];
 		i = o[1];
@@ -1470,7 +1473,7 @@ eval1(int *o, EvalWorkspace *ew)
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				if (R > 0. && inactive_ew_ASL(ew, o[2]))
+				if (R > 0. && R < 1. && inactive_ew_ASL(ew, o[2]))
 					goto fixed_signpow;
 				rv.d = w[i] = R ? 0. : 1.;
 				goto spz1;
@@ -1501,7 +1504,7 @@ eval1(int *o, EvalWorkspace *ew)
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				if (R > 0. && inactive_ew_ASL(ew, o[2]))
+				if (R > 0. && R < 1. && inactive_ew_ASL(ew, o[2]))
 					goto fixed_signpow;
 				rv.d = w[i] = R ? 0. : 1.;
 				goto spz2;
@@ -1551,7 +1554,7 @@ eval1(int *o, EvalWorkspace *ew)
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				if (R > 0. && inactive_ew_ASL(ew, o[2]))
+				if (R > 0. && R < 1. && inactive_ew_ASL(ew, o[2]))
 					goto fixed_signpow;
 				rv.d = w[i] = R ? 0. : 1.;
 				goto spz3;
@@ -1602,7 +1605,7 @@ eval1(int *o, EvalWorkspace *ew)
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				if (R > 0. && inactive_ew_ASL(ew, o[2]))
+				if (R > 0. && R < 1. && inactive_ew_ASL(ew, o[2]))
 					goto fixed_signpow;
 				rv.d = w[i] = R ? 0. : 1.;
 				goto spz4;
@@ -1660,7 +1663,7 @@ eval1(int *o, EvalWorkspace *ew)
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				if (R > 0. && inactive_ew_ASL(ew, o[2]))
+				if (R > 0. && R < 1. && inactive_ew_ASL(ew, o[2]))
 					goto fixed_signpow;
 				rv.d = w[i] = R ? 0. : 1.;
 				goto spz5;
@@ -1693,7 +1696,12 @@ eval1(int *o, EvalWorkspace *ew)
 		goto top;
 
  fixed_signpow:
-		/* This instruction may be followed by more of the expression. */
+		/* Zero base, 0 < R < 1, base inactive: the value is 0; the */
+		/* partial in the base is infinite but multiplies only fixed */
+		/* directions, so it is set to 0; the partial in R is 0, since */
+		/* signpow(0,R) = 0 for every R > 0.  For R >= 1 the code above */
+		/* gives the ordinary finite partials.  Like spzN, this does */
+		/* not return: more of the expression may follow. */
 		w[i] = 0.;
 		if (*o != nOPsignpow0 && Partials) {
 			w[i+1] = 0.;

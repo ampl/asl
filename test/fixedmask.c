@@ -456,216 +456,278 @@ static int origin(ASL *asl, int fg)
 	return 0;
 	}
 
-int main(int argc, char **argv)
+/* The cases.  mask fixes q (and r): x = (q, x, y, r) at (0, 2, 3, 0). */
+static unsigned char mask[4] = {1, 0, 0, 1}, partial[4] = {0, 0, 1, 1};
+
+/* At zero the inner slope vanishes, but x remains free. */
+static int case_nested(ASL *asl, int fg)
 {
-	ASL *asl;
-	ASL_pfgh *pf;
+	real x[4] = {0., 2., 3., 0.};
+	fint err = 0;
+	unsigned char m[2] = {0, 1};
+
+	(void)fg;
+	CHECK(n_var == 2);
+	setfixedmask(m, ASL_fixed_zero);
+	xknowne(x, &err);
+	CHECK(!err && singular(asl, asl->i.Ew0, 0, 0, 0));
+	return 0;
+	}
+
+static int case_powers(ASL *asl, int fg)
+{
+	if (n_var == 2)
+		CHECK(!negative(asl, fg));
+	else
+		CHECK(n_var == 3 && !origin(asl, fg));
+	return 0;
+	}
+
+/* sqrt(if z > 0 then sin(q) else sin(x)) and sqrt(min(q,x)).
+ * Both operands contribute even when the first one wins. */
+static int case_branchroot(ASL *asl, int fg)
+{
+	real x[4] = {0., 0., 3., 0.}, g[4], j[4];
+	unsigned char m[4];
+	fint err = 0;
+	int i;
+
+	(void)fg;
+	for(i = 0; i < 2; ++i) {
+		m[0] = m[1] = 1;
+		m[2] = 0;
+		m[3] = 1;
+		m[i] = 0;
+		setfixedmask(m, 0);
+		objgrd(0, x, g, &err);
+		CHECK(err);
+		jacval(x, j, &err);
+		CHECK(err);
+		}
+	m[1] = 1;
+	setfixedmask(m, ASL_fixed_zero);
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[2], 6.));
+	jacval(x, j, &err);
+	CHECK(!err && near_value(j[2], 6.));
+	return 0;
+	}
+
+/* fg: the free gradient and Jacobian of the models that reduce to
+ * f = x*x + x*y, c = x*x + y*y at q = 0, in an explicit and the default
+ * workspace, and the true derivatives at q = 4. */
+static int case_fg(ASL *asl, const char *name)
+{
+	EvalWorkspace *ew;
+	real x[4] = {0., 2., 3., 0.}, g[4], j[4];
+	fint err = 0;
+	int i;
+
+	CHECK(n_var == 3 || n_var == 4);
+	ew = ewalloc();
+	setfixedmask_ew(ew, mask, 0);
+	CHECK(!check_free(asl, ew, x));
+	CHECK(!repeat_mask(asl, ew, x, mask));
+	setfixedmask_ew(ew, mask, ASL_fixed_zero);
+	CHECK(!check_free(asl, ew, x));
+	setfixedmask(mask, ASL_fixed_zero);
+	CHECK(!check_free(asl, asl->i.Ew0, x));
+	if (!strcmp(name, "rootcommon")) {
+		setfixedmask_ew(ew, NULL, 0);
+		objgrd_ew(ew, 0, x, g, &err);
+		CHECK(err);
+		setfixedmask_ew(ew, mask, 0);
+		CHECK(!check_free(asl, ew, x));
+		}
+	xunknown();
+	x[0] = 4.;
+	objgrd(0, x, g, &err);
+	CHECK(!err && g[0] == 0.);
+	for(i = 0; i <= 2; ++i) {
+		asl->i.congrd_mode = i;
+		congrd(0, x, j, &err);
+		CHECK(!err && j[0] == 0.);
+		}
+	jacval(x, j, &err);
+	CHECK(!err && j[0] == 0.);
+	return 0;
+	}
+
+static int case_project(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(n_var == 3 && !projected(asl));
+	return 0;
+	}
+
+/* hes2err1 reduces to f = x*x + x*y + y*y, c = x*x + exp(y).
+ * The first Hessian call must use X0, including its nonzero y. */
+static int case_first(ASL *asl, int fg)
+{
+	real h[16], y = 1.;
+	fint err = 0;
+
+	(void)fg;
+	CHECK(n_var == 3 && n_con == 1 && X0);
+	setfixedmask(mask, 0);
+	fullhese(h, 3, 0, 0, &y, &err);
+	CHECK(!err && near_value(h[4], 4.) && near_value(h[7], 1.)
+		&& near_value(h[8], 2. + exp(-0.3)));
+	return 0;
+	}
+
+/* sqrt(q) + (q - 4)^2 + (x - 2)^2 at (0,1). */
+static int case_sqrt(ASL *asl, int fg)
+{
+	real x[4] = {-1., 2., 3., 0.}, h[16], g[4];
+	fint err = 0;
+
+	CHECK(n_var == 2 && X0);
+	objgrd(0, X0, g, &err);
+	CHECK(err);
+	setfixedmask(mask, 0);
+	objgrd(0, X0, g, &err);
+	CHECK(!err && near_value(g[1], -2.));
+	if (!fg) {
+		fullhese(h, 2, 0, 0, 0, &err);
+		CHECK(!err && near_value(h[3], 2.));
+		}
+	objval(0, x, &err);
+	CHECK(err); /* The value still needs a nonnegative argument. */
+	setfixedmask(NULL, 0);
+	objgrd(0, X0, g, &err);
+	CHECK(err);
+	return 0;
+	}
+
+/* The models below have 3 or 4 variables, one constraint, one objective. */
+static int small(ASL *asl)
+{
+	return n_var >= 3 && n_var <= 4 && n_con == 1 && n_obj == 1;
+	}
+
+/* Only this process sees the invalid derivative instruction. */
+static int case_badop(ASL *asl, int fg)
+{
+	psb_elem *b;
+
+	(void)fg;
+	CHECK(small(asl));
+	b = ((ASL_pfgh*)asl)->P.ops->pi.b;
+	CHECK(b && b->o.f);
+	*b->o.f = -1;
+	setfixedmask(mask, 0);
+	fprintf(stderr, "setfixedmask returned after an unknown opcode\n");
+	return 1;
+	}
+
+static int case_endpoints(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(small(asl) && n_var == 3 && !endpoints(asl));
+	return 0;
+	}
+
+static int case_activity(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(small(asl) && n_var == 3 && !activity(asl));
+	return 0;
+	}
+
+static int case_aliases(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(small(asl) && n_var == 3 && !aliases(asl));
+	return 0;
+	}
+
+static int case_extrema(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(small(asl) && n_var == 3 && !extrema(asl));
+	return 0;
+	}
+
+static int case_conditional(ASL *asl, int fg)
+{
+	(void)fg;
+	CHECK(small(asl) && n_var == 3 && !conditional(asl));
+	return 0;
+	}
+
+/* f = q^1.852 + x*sqrt(q) + x^2 + x*y,
+ * c = x*q*abs(q)^0.852 + x^2 + y^2. */
+static int case_reduced(ASL *asl, int fg)
+{
+	EvalWorkspace *other;
+	real x[4] = {0., 2., 3., 0.}, p[3] = {0., 1., 0.}, hv[3], g[4], j[4];
+	fint err = 0;
+
+	(void)fg;
+	CHECK(small(asl) && n_var == 3);
+	other = ewalloc();
+	CHECK(sphsetup(0, 0, 1, 1) > 0);
+	setfixedmask_ew(other, mask, 0);
+	CHECK(!check_free(asl, other, x));
+	hvcompd_ew(other, hv, p, -1);
+	CHECK(near_value(hv[1], 2.) && near_value(hv[2], 1.));
+	xunknown_ew(other);
+	x[0] = 4.;
+	objgrd_ew(other, 0, x, g, &err);
+	CHECK(!err && near_value(g[1], 9.) && near_value(g[2], 2.));
+	jacval_ew(other, x, j, &err);
+	CHECK(!err && near_value(j[1], 4. + pow(4., 1.852)));
+	return 0;
+	}
+
+/* A shared sqrt(q^2 + r^2) feeds both functions. */
+static int case_rootcommon(ASL *asl, int fg)
+{
+	real x[4] = {0., 2., 3., 0.}, g[4];
+	fint err = 0;
+
+	(void)fg;
+	CHECK(small(asl) && n_var == 4 && ((ASL_pfgh*)asl)->P.nlhesfun);
+	ewalloc();
+	CHECK(sphsetup(0, 0, 1, 1) > 0);
+	setfixedmask(mask, 0);
+	CHECK(!check_free(asl, asl->i.Ew0, x));
+	setfixedmask(partial, 0);
+	objgrd(0, x, g, &err);
+	CHECK(err);
+	setfixedmask(mask, 0);
+	CHECK(!check_free(asl, asl->i.Ew0, x));
+	return 0;
+	}
+
+/* pfgh, the models that reduce to f = x*x + x*y, c = x*x + y*y at
+ * q = 0 (groups, common, signed, variable, fractional): singular
+ * Hessians without the mask, the free entries with it, in the default
+ * and in a second workspace, mask changes at the same point. */
+static int case_pfgh(ASL *asl, const char *name)
+{
+	ASL_pfgh *pf = (ASL_pfgh*)asl;
 	EvalWorkspace *ew, *other;
-	FILE *nl;
-	unsigned char mask[4] = {1, 0, 0, 1}, partial[4] = {0, 0, 1, 1};
 	real x[4] = {0., 2., 3., 0.}, h[16], y = 1., g[4], j[4];
 	fint err = 0;
 	size_t nx;
-	int groups, i, fg;
+	int groups;
 
-	fg = argc == 4 && !strcmp(argv[3], "fg");
-	CHECK(argc == 3 || fg);
-	asl = ASL_alloc(fg ? ASL_read_fg : ASL_read_pfgh);
-	nl = jac0dim(argv[1], strlen(argv[1]));
-	want_xpi0 = 1;
-	if (!strcmp(argv[2], "project1"))
-		Fortran = 1;
-	CHECK(nl && !(fg ? fg_read(nl, ASL_return_read_err)
-		: pfgh_read(nl, ASL_return_read_err)));
-	if (!strcmp(argv[2], "nested")) {
-		/* At zero the inner slope vanishes, but x remains free. */
-		CHECK(n_var == 2);
-		mask[0] = 0;
-		mask[1] = 1;
-		setfixedmask(mask, ASL_fixed_zero);
-		xknowne(x, &err);
-		CHECK(!err && singular(asl, asl->i.Ew0, 0, 0, 0));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "negative") || !strcmp(argv[2], "origin")) {
-		if (n_var == 2)
-			CHECK(!negative(asl, fg));
-		else
-			CHECK(n_var == 3 && !origin(asl, fg));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "branchroot")) {
-		/* sqrt(if z > 0 then sin(q) else sin(x)) and sqrt(min(q,x)).
-		 * Both operands contribute even when the first one wins. */
-		x[1] = 0.;
-		for(i = 0; i < 2; ++i) {
-			mask[0] = mask[1] = 1;
-			mask[i] = 0;
-			setfixedmask(mask, 0);
-			objgrd(0, x, g, &err);
-			CHECK(err);
-			jacval(x, j, &err);
-			CHECK(err);
-			}
-		mask[1] = 1;
-		setfixedmask(mask, ASL_fixed_zero);
-		objgrd(0, x, g, &err);
-		CHECK(!err && near_value(g[2], 6.));
-		jacval(x, j, &err);
-		CHECK(!err && near_value(j[2], 6.));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (fg && strcmp(argv[2], "endpoints") && strcmp(argv[2], "sqrt")) {
-		CHECK(n_var == 3 || n_var == 4);
-		ew = ewalloc();
-		setfixedmask_ew(ew, mask, 0);
-		CHECK(!check_free(asl, ew, x));
-		CHECK(!repeat_mask(asl, ew, x, mask));
-		setfixedmask_ew(ew, mask, ASL_fixed_zero);
-		CHECK(!check_free(asl, ew, x));
-		setfixedmask(mask, ASL_fixed_zero);
-		CHECK(!check_free(asl, asl->i.Ew0, x));
-		if (!strcmp(argv[2], "rootcommon")) {
-			setfixedmask_ew(ew, NULL, 0);
-			objgrd_ew(ew, 0, x, g, &err);
-			CHECK(err);
-			setfixedmask_ew(ew, mask, 0);
-			CHECK(!check_free(asl, ew, x));
-			}
-		xunknown();
-		x[0] = 4.;
-		objgrd(0, x, g, &err);
-		CHECK(!err && g[0] == 0.);
-		for(i = 0; i <= 2; ++i) {
-			asl->i.congrd_mode = i;
-			congrd(0, x, j, &err);
-			CHECK(!err && j[0] == 0.);
-			}
-		jacval(x, j, &err);
-		CHECK(!err && j[0] == 0.);
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strncmp(argv[2], "project", 7)) {
-		CHECK(n_var == 3 && !projected(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "first")) {
-		/* hes2err1 reduces to f = x*x + x*y + y*y, c = x*x + exp(y).
-		 * The first Hessian call must use X0, including its nonzero y. */
-		CHECK(n_var == 3 && n_con == 1 && X0);
-		setfixedmask(mask, 0);
-		fullhese(h, 3, 0, 0, &y, &err);
-		CHECK(!err && near_value(h[4], 4.) && near_value(h[7], 1.)
-			&& near_value(h[8], 2. + exp(-0.3)));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "sqrt")) {
-		/* sqrt(q) + (q - 4)^2 + (x - 2)^2 at (0,1). */
-		CHECK(n_var == 2 && X0);
-		objgrd(0, X0, g, &err);
-		CHECK(err);
-		setfixedmask(mask, 0);
-		objgrd(0, X0, g, &err);
-		CHECK(!err && near_value(g[1], -2.));
-		if (!fg) {
-			fullhese(h, 2, 0, 0, 0, &err);
-			CHECK(!err && near_value(h[3], 2.));
-			}
-		x[0] = -1.;
-		objval(0, x, &err);
-		CHECK(err); /* The value still needs a nonnegative argument. */
-		setfixedmask(NULL, 0);
-		objgrd(0, X0, g, &err);
-		CHECK(err);
-		ASL_free(&asl);
-		return 0;
-		}
-	CHECK(n_var >= 3 && n_var <= 4 && n_con == 1 && n_obj == 1);
-	if (!strcmp(argv[2], "badop")) {
-		/* Only this process sees the invalid derivative instruction. */
-		psb_elem *b = ((ASL_pfgh*)asl)->P.ops->pi.b;
-		CHECK(b && b->o.f);
-		*b->o.f = -1;
-		setfixedmask(mask, 0);
-		fprintf(stderr, "setfixedmask returned after an unknown opcode\n");
-		return 1;
-		}
-	if (!strcmp(argv[2], "endpoints")) {
-		CHECK(n_var == 3 && !endpoints(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "activity")) {
-		CHECK(n_var == 3 && !activity(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "aliases")) {
-		CHECK(n_var == 3 && !aliases(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "extrema")) {
-		CHECK(n_var == 3 && !extrema(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "conditional")) {
-		CHECK(n_var == 3 && !conditional(asl));
-		ASL_free(&asl);
-		return 0;
-		}
-	pf = (ASL_pfgh*)asl;
-	groups = !strcmp(argv[2], "groups");
+	CHECK(small(asl));
+	groups = !strcmp(name, "groups");
 	if (groups)
 		CHECK(pf->P.nobjgroups && pf->P.ncongroups);
-	if (!strcmp(argv[2], "common"))
+	if (!strcmp(name, "common"))
 		CHECK(pf->P.nlhesfun);
 	ew = asl->i.Ew0;
 	other = ewalloc();
 	CHECK(sphsetup(0, 0, 1, 1) > 0);
-	if (!strcmp(argv[2], "reduced")) {
-		/* f = q^1.852 + x*sqrt(q) + x^2 + x*y,
-		 * c = x*q*abs(q)^0.852 + x^2 + y^2. */
-		real p[3] = {0., 1., 0.}, hv[3];
-		CHECK(n_var == 3);
-		setfixedmask_ew(other, mask, 0);
-		CHECK(!check_free(asl, other, x));
-		hvcompd_ew(other, hv, p, -1);
-		CHECK(near_value(hv[1], 2.) && near_value(hv[2], 1.));
-		xunknown_ew(other);
-		x[0] = 4.;
-		objgrd_ew(other, 0, x, g, &err);
-		CHECK(!err && near_value(g[1], 9.) && near_value(g[2], 2.));
-		jacval_ew(other, x, j, &err);
-		CHECK(!err && near_value(j[1], 4. + pow(4., 1.852)));
-		ASL_free(&asl);
-		return 0;
-		}
-	if (!strcmp(argv[2], "rootcommon")) {
-		/* A shared sqrt(q^2 + r^2) feeds both functions. */
-		CHECK(n_var == 4 && pf->P.nlhesfun);
-		setfixedmask(mask, 0);
-		CHECK(!check_free(asl, ew, x));
-		setfixedmask(partial, 0);
-		objgrd(0, x, g, &err);
-		CHECK(err);
-		setfixedmask(mask, 0);
-		CHECK(!check_free(asl, ew, x));
-		ASL_free(&asl);
-		return 0;
-		}
 	xknowne(x, &err);
 	CHECK(!err && singular(asl, ew, 0, &y, 0));
 	CHECK(!repeat_mask(asl, ew, x, NULL));
 	CHECK(singular(asl, ew, 0, &y, 0));
-	if (!strcmp(argv[2], "fractional")) {
+	if (!strcmp(name, "fractional")) {
 		/* Both ordinary and signed powers have an active zero base. */
 		objgrd(0, x, g, &err);
 #ifdef WANT_INFNAN
@@ -715,6 +777,59 @@ int main(int argc, char **argv)
 	CHECK(!check_free(asl, ew, x));
 	setfixedmask(NULL, 0);
 	CHECK(singular(asl, ew, 0, &y, 0));
-	ASL_free(&asl);
 	return 0;
+	}
+
+/* usage: fixedmask stub case fg|pfgh
+ * The cases with their own function, and the readers they run with;
+ * groups, common, signed, variable, fractional, rootcommon and reduced
+ * run case_fg with fg and (except the last two) case_pfgh with pfgh. */
+typedef int (*Case)(ASL*, int);
+static const struct { const char *name; Case f; int fg, pfgh; } cases[] = {
+	{ "nested",      case_nested,      0, 1 },
+	{ "negative",    case_powers,      1, 1 },
+	{ "origin",      case_powers,      1, 1 },
+	{ "branchroot",  case_branchroot,  1, 1 },
+	{ "project",     case_project,     0, 1 },
+	{ "project1",    case_project,     0, 1 },
+	{ "first",       case_first,       0, 1 },
+	{ "sqrt",        case_sqrt,        1, 1 },
+	{ "badop",       case_badop,       0, 1 },
+	{ "endpoints",   case_endpoints,   1, 1 },
+	{ "activity",    case_activity,    0, 1 },
+	{ "aliases",     case_aliases,     0, 1 },
+	{ "extrema",     case_extrema,     0, 1 },
+	{ "conditional", case_conditional, 0, 1 },
+	{ "reduced",     case_reduced,     0, 1 },
+	{ "rootcommon",  case_rootcommon,  0, 1 },
+	};
+
+int main(int argc, char **argv)
+{
+	ASL *asl;
+	FILE *nl;
+	int fg, i, k, rc;
+
+	CHECK(argc == 4 && (!strcmp(argv[3], "fg") || !strcmp(argv[3], "pfgh")));
+	fg = !strcmp(argv[3], "fg");
+	asl = ASL_alloc(fg ? ASL_read_fg : ASL_read_pfgh);
+	nl = jac0dim(argv[1], strlen(argv[1]));
+	want_xpi0 = 1;
+	if (!strcmp(argv[2], "project1"))
+		Fortran = 1;
+	CHECK(nl && !(fg ? fg_read(nl, ASL_return_read_err)
+		: pfgh_read(nl, ASL_return_read_err)));
+	k = -1;
+	for(i = 0; i < (int)(sizeof(cases)/sizeof(cases[0])); ++i)
+		if (!strcmp(argv[2], cases[i].name))
+			k = i;
+	if (k >= 0 && (fg ? cases[k].fg : cases[k].pfgh))
+		rc = cases[k].f(asl, fg);
+	else if (fg)	/* endpoints and sqrt have their own fg case */
+		rc = case_fg(asl, argv[2]);
+	else
+		rc = case_pfgh(asl, argv[2]);
+	if (!rc)
+		ASL_free(&asl);
+	return rc;
 	}

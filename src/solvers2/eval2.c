@@ -298,10 +298,14 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 			}
 		o += 4;
 		goto top;
-	/* Save the base offset before advancing o. At a fixed zero base
-	 * and positive exponent, pow and signpow are zero on the free
-	 * variables. Replace only singular partials involving the base,
-	 * including the mixed partial for a variable exponent. */
+	/* Fixed-variable mask (specifications.md, 2.9): the pow and
+	 * signpow cases below save the offset of the base (base_offs) or
+	 * of the exponent (exp_offs) before o advances, for
+	 * inactive_ew_ASL and fixed_exponent_ASL. At a zero base that
+	 * depends on fixed variables only and a positive exponent, the
+	 * function is zero in every free direction: only the singular
+	 * partials involving the base are replaced, including the mixed
+	 * partial for a variable exponent. */
 	  case OP1POW_g:
 		g = (GOps*)(w + o[1]);
 		base_offs = o[2];
@@ -435,7 +439,9 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 				}
 			else if (L != 0. && !(L < 0. && fixed_exponent_ASL(ew, exp_offs, R)))
 				goto badpowder;
-			else	/* 0^x: 0 for x > 0, as in solvers (f_OPCPOW) */
+			else	/* 0^x: 0 for x > 0, as in solvers (f_OPCPOW); */
+				/* a negative base with an inactive integer */
+				/* exponent: the exponent's partials are 0 */
 				g->dL = g->dL2 = 0.;
 			}
 		goto top;
@@ -463,7 +469,9 @@ eval2_ASL(int *o, EvalWorkspace *ew)
 			else if (L != 0. && !(L < 0. && fixed_exponent_ASL(ew, exp_offs, R)))
 				goto badpowder;
 			else {
-				/* 0^R: 0 for R > 0, as in solvers (f_OPCPOW) */
+				/* 0^R: 0 for R > 0, as in solvers (f_OPCPOW); */
+				/* a negative base with an inactive integer */
+				/* exponent: the exponent's partials are 0 */
 				r->dL = r->dL2 = 0.;
 				}
 			}
