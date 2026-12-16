@@ -50,6 +50,7 @@ option(BUILD_MCMODELLARGE "Build the library linked with mcmodel=large flag, use
 option(BUILD_LICCHECK_PRINT "Build libraries with licence check flag" OFF)
 option(BUILD_DYNRT_LIBS "Build the libraries linked against the dynamic runtime (windows only)" OFF)
 option(BUILD_MT_LIBS "Build the multithreaded library" OFF)
+option(USE_OPENMP_MACOS "On macOS, compile the multithreaded libraries with OpenMP (needs libomp, which they then link)" OFF)
 option(BUILD_CPP "Build the cpp interface" OFF)
 option(BUILD_F2C "Build the f2c library" OFF)
 option(BUILD_ASL_LIB "Build ASL" ON)
@@ -437,15 +438,17 @@ if(BUILD_MT_LIBS)
     set(aslnames ${aslnames} asl-mt-lc asl2-mt-lc)
   endif()
 
-  # AppleClang has no built-in OpenMP, so it is not required there (libomp is
-  # located through its include directory only, as before).
-  if(APPLE)
+  # AppleClang has no built-in OpenMP, so by default it is not required there
+  # (libomp is located through its include directory only, as before, and the
+  # libraries compute without helper threads).  USE_OPENMP_MACOS compiles them
+  # with OpenMP and links libomp, which the users of the libraries then need.
+  if(APPLE AND NOT USE_OPENMP_MACOS)
     find_package(OpenMP COMPONENTS C)
   else()
     find_package(OpenMP REQUIRED COMPONENTS C)
   endif()
   foreach(name ${aslnames})
-    if(APPLE)
+    if(APPLE AND NOT USE_OPENMP_MACOS)
       target_include_directories(${name} PUBLIC ${OpenMP_C_INCLUDE_DIRS})
     else()
       target_link_libraries(${name} PUBLIC OpenMP::OpenMP_C)

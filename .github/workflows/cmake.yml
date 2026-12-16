@@ -294,8 +294,9 @@ jobs:
      
       # libomp from Homebrew is keg-only: neither its headers nor its
       # library are on the default search paths, so name both.
+      # USE_OPENMP_MACOS: the mt libraries use helper threads here too.
       - name: Configure CMake
-        run: cmake -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DBUILD_MT_LIBS=ON -DOpenMP_C_INCLUDE_DIR="$(brew --prefix libomp)/include" -DOpenMP_libomp_LIBRARY="$(brew --prefix libomp)/lib/libomp.dylib" -DBUILD_CPP=ON -DBUILD_EXAMPLES=ON -DBUILD_F2C=ON -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
+        run: cmake -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DBUILD_MT_LIBS=ON -DUSE_OPENMP_MACOS=ON -DOpenMP_C_INCLUDE_DIR="$(brew --prefix libomp)/include" -DOpenMP_libomp_LIBRARY="$(brew --prefix libomp)/lib/libomp.dylib" -DBUILD_CPP=ON -DBUILD_EXAMPLES=ON -DBUILD_F2C=ON -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
         
       - name: Build
         run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
