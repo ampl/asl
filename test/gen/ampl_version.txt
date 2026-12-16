@@ -222,6 +222,7 @@ ops/op_signpow_funcv 20261125
 ops/op_signpow_funfloor 20261125
 ops/op_signpow_funsh 20261125
 ops/op_signpow_funvc 20261125
+ops/op_signpow_int 20261204
 ops/op_signpow_neg 20261125
 ops/op_signpow_negbase 20261125
 ops/op_signpow_neggroup 20261125

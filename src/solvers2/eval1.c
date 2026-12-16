@@ -1452,7 +1452,7 @@ eval1(int *o, EvalWorkspace *ew)
 			if (t0 > 0.)
 				w[i+1] = R * (rv.d/L);
 			else if (L != 0.)
-				goto bad;
+				introuble2("signpow'",L,R,2);
 			else {
 				if (R > 1.)
 					w[i+1] = 0.;
@@ -1463,7 +1463,7 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 					w[i+1] = Infinity;
 #else
-					goto bad;
+					introuble2("signpow'",L,R,2);
 #endif
 				}
 			}
@@ -1502,7 +1502,7 @@ eval1(int *o, EvalWorkspace *ew)
 				w[i+1] = t1 * rv.d;
 				}
 			else if (L != 0.)
-				goto bad;
+				introuble2("signpow'",L,R,2);
 			else {
 				if (R > 1.)
 					w[i+1] = 0.;
@@ -1512,7 +1512,7 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 					w[i+1] = negInfinity;
 #else
-					goto bad;
+					introuble2("signpow'",L,R,2);
 #endif
 				}
 			}
@@ -1552,7 +1552,7 @@ eval1(int *o, EvalWorkspace *ew)
 				w[i+2] = t1 * rv.d;
 				}
 			else if (L != 0.)
-				goto bad;
+				introuble2("signpow'",L,R,2);
 			else {
 				if (R > 1.)
 					w[i+1] = w[i+2] = 0.;
@@ -1567,7 +1567,7 @@ eval1(int *o, EvalWorkspace *ew)
 					w[i+2] = negInfinity;
 					}
 #else
-					goto bad;
+					introuble2("signpow'",L,R,2);
 #endif
 				}
 			}
@@ -1614,7 +1614,7 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 					w[i+1] = Infinity;
 #else
-					goto bad;
+					introuble2("signpow'",L,R,2);
 #endif
 				}
 			}
