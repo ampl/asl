@@ -46,11 +46,15 @@ extern "C" {
 /* constraints are split once into m contiguous slices of about equal */
 /* estimated work (hv_cuts), for OpenMP and pthreads alike: no hand-out */
 /* during a product, and for a fixed m the product does not depend on */
-/* the scheduling of the threads. */
+/* the scheduling of the threads.  The slices are recomputed when m */
+/* or the model's sizes change (suf_sos and sos_add remove variables */
+/* and constraints after the first products). */
 /* A ParHvInfo block belongs to one EvalWorkspace (ew->parhvinfo) and */
 /* lives until ASL_free (M1alloc), as do its per-thread arrays (a block */
-/* ParHvThr for each larger m).  It is made on the first product with */
-/* hesvecth > 1, also when the size threshold then keeps it serial. */
+/* ParHvThr for each larger m or n_var).  It is made on the first */
+/* product that could be threaded (hesvecth > 1, two ranges or more, */
+/* all with current stored Hessians), also when the size threshold */
+/* then keeps it serial; the ParHvThr on the first threaded product. */
  typedef struct {
 	ParHvInfo *tp;		/* the shared block */
 	int tno;		/* slice number, 0 = the caller's */
@@ -59,11 +63,16 @@ extern "C" {
  typedef struct {
 	int mmax;		/* number of threads allocated for */
 	int m;			/* number of slices of rcut and ccut */
+	int nvmax;		/* length of the hvt[t] allocated for */
 	int *rcut, *ccut;	/* slice t: ranges rv[rcut[t] .. rcut[t+1]-1], */
 				/* constraints ccut[t] .. ccut[t+1]-1 */
 	real **hvt;		/* hvt[t], 1 <= t < mmax: private results, */
 				/* all zero between products */
-	real **scr;		/* scr[t]: scratch of 2*dmax */
+	real **scr;		/* scr[t]: scratch of 2*dmax; hvt[t] and */
+				/* scr[t] start on cache lines of their own */
+				/* (HV_LINE), so threads do not write into */
+				/* one line: on models of many small ranges */
+				/* that cost 10-25 % with 4 threads */
 	Thparshv1 *tpv1;
 	PTHREADS(pthread_t *T;)
 	} ParHvThr;
@@ -73,8 +82,10 @@ struct ParHvInfo {
 	range **rv;		/* the nr ranges, in ihi order */
 	ParHvThr *th;		/* 0 until a threaded product */
 	real rwork;		/* estimated work of all ranges, */
-	real cwork;		/* of all constraint groups (hv_rwork) */
+	real cwork;		/* of all constraint groups (hv_cwork) */
 	int nr;
+	int nvar, ncon;		/* n_var and n_con when cwork and the */
+				/* slices were computed */
 	int dmax;		/* max over ranges of min(n, nv) */
 	/* this product's arguments, set on every call (#69) */
 	const real *p;
@@ -1989,7 +2000,15 @@ hv_congroups(ASL_pfgh *asl, const real *W, const real *p, const real *y,
 
 #ifdef MULTIPLE_THREADS
 /* Estimated work of range r in a product (hv_range), in multiply-adds: */
-/* the triangle, plus forming and scattering the range's direction. */
+/* d*d for the stored triangle (dtmul: two per entry off the diagonal), */
+/* 2 per coefficient for forming and scattering the range's direction, */
+/* and HV_RANGE_COST for the fixed cost of a range (loop set-up, the */
+/* scratch, cache misses on the range's data).  Without the last term */
+/* the slices of models with many ranges of dimension 1-2 differed by */
+/* 30 % in time. */
+#ifndef HV_RANGE_COST
+#define HV_RANGE_COST 10.
+#endif
  static real
 hv_rwork(range *r)
 {
@@ -2006,10 +2025,11 @@ hv_rwork(range *r)
 		d = r->nv;
 		t = 2*d;
 		}
-	return t + 0.5*d*(d + 1);
+	return t + (real)d*d + HV_RANGE_COST;
 	}
 
-/* Estimated work of the groups of constraint i (hv_congroups). */
+/* Estimated work of the groups of constraint i (hv_congroups), in */
+/* the units of hv_rwork: 2 per variable of a group, 1 per group. */
  static real
 hv_cwork(ASL_pfgh *asl, int i)
 {
@@ -2020,6 +2040,23 @@ hv_cwork(ASL_pfgh *asl, int i)
 	for(g = ps->g; g < ps->ge; ++g)
 		t += 2*g->nov + 1;
 	return t;
+	}
+
+/* Record n_var and n_con in tp and the work of the constraint groups */
+/* for them; slices computed for other sizes are recomputed. */
+ static void
+hv_sizes(ASL_pfgh *asl, ParHvInfo *tp)
+{
+	int i;
+
+	tp->nvar = n_var;
+	tp->ncon = n_con;
+	tp->cwork = 0.;
+	if (asl->P.ncongroups)
+		for(i = 0; i < n_con; ++i)
+			tp->cwork += hv_cwork(asl, i);
+	if (tp->th)
+		tp->th->m = 0;
 	}
 
 /* The per-model part of ew's ParHvInfo: the array of ranges, */
@@ -2044,9 +2081,7 @@ hv_info(ASL_pfgh *asl, EvalWorkspace *ew)
 				tp->dmax = d;
 			}
 	tp->nr = rv - tp->rv;
-	if (asl->P.ncongroups)
-		for(i = 0; i < n_con; ++i)
-			tp->cwork += hv_cwork(asl, i);
+	hv_sizes(asl, tp);
 	return ew->parhvinfo = tp;
 	}
 
@@ -2070,39 +2105,56 @@ hv_cuts(ParHvInfo *tp, ASL_pfgh *asl, int n, real W, int m, int *cut)
 		cut[t++] = n;
 	}
 
+/* Reals per cache line (64 bytes, as on current x86-64 and ARM64 */
+/* processors); a larger line only brings back some false sharing. */
+#ifndef HV_LINE
+#define HV_LINE 8
+#endif
+#define HV_ROUND(n) (((n) + (size_t)HV_LINE - 1) & ~((size_t)HV_LINE - 1))
+
 /* The per-thread arrays for m threads, and the slices for m. */
  static ParHvThr*
 hv_threads(ParHvInfo *tp, int m)
 {
 	ASL_pfgh *asl = tp->asl;
 	ParHvThr *th;
+	char *a;
 	real *s;
-	size_t L;
+	size_t L, Lp, nvs, ds;
 	int t;
 
-	if (!(th = tp->th) || th->mmax < m) {
+	if (!(th = tp->th) || th->mmax < m || th->nvmax < n_var) {
 		/* A smaller block from an earlier call is left to */
-		/* ASL_free: M1alloc recorded it (#70). */
-		L = sizeof(ParHvThr) + ((m-1)*(size_t)n_var + 2*m*tp->dmax)*sizeof(real)
-			+ 2*m*sizeof(real*) + m*sizeof(Thparshv1)
+		/* ASL_free: M1alloc recorded it (#70).  Layout: the */
+		/* header, pointers and ints, then the reals from a */
+		/* cache-line boundary, each hvt[t] and scr[t] rounded */
+		/* up to whole lines (stride nvs and ds). */
+		nvs = HV_ROUND((size_t)n_var);
+		ds = HV_ROUND(2*(size_t)tp->dmax);
+		Lp = sizeof(ParHvThr) + 2*m*sizeof(real*) + m*sizeof(Thparshv1)
 			PTHREADS(+ m*sizeof(pthread_t))
 			+ 2*(m+1)*sizeof(int);
+		L = Lp + ((m-1)*nvs + m*ds + HV_LINE)*sizeof(real);
 		th = (ParHvThr*)M1zapalloc(L);
-		s = (real*)(th + 1);
-		th->hvt = (real**)(s + (m-1)*(size_t)n_var + 2*m*tp->dmax);
+		th->hvt = (real**)(th + 1);
 		th->scr = th->hvt + m;
 		th->tpv1 = (Thparshv1*)(th->scr + m);
 		th->rcut = (int*)(th->tpv1 + m);
 		PTHREADS(th->T = (pthread_t*)th->rcut;)
 		PTHREADS(th->rcut = (int*)(th->T + m);)
 		th->ccut = th->rcut + m + 1;
+		a = (char*)th + Lp;
+		s = (real*)(a + ((HV_LINE*sizeof(real)
+			- (size_t)a % (HV_LINE*sizeof(real)))
+			% (HV_LINE*sizeof(real))));
 		for(t = 0; t < m; ++t) {
-			th->hvt[t] = t ? s + (t-1)*(size_t)n_var : 0;
-			th->scr[t] = s + (m-1)*(size_t)n_var + 2*t*tp->dmax;
+			th->hvt[t] = t ? s + (t-1)*nvs : 0;
+			th->scr[t] = s + (m-1)*nvs + t*ds;
 			th->tpv1[t].tp = tp;
 			th->tpv1[t].tno = t;
 			}
 		th->mmax = m;
+		th->nvmax = n_var;
 		tp->th = th;
 		}
 	if (th->m != m) {
@@ -2267,7 +2319,7 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	nlv = nlvhes_ASL((ASL*)asl);
 	L = La + Le + Lo + Lu + Lx + asl->i.derplen
 		+ asl->i.wlen + asl->i.numlen + Lxc
-		+ (asl->i.ra_max + 2*nv)*sizeof(real) + asl->i.sa_max*sizeof(char*);
+		+ asl->i.ra_max*sizeof(real) + asl->i.sa_max*sizeof(char*);
 	if (L & (sizeof(real) - 1)) {
 		extra = sizeof(real) - (L & (sizeof(real) - 1));
 		L += extra;
@@ -2330,8 +2382,6 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	rv->dv = (Varval*)w + nvx;
 	rv->dv1 = (Varval*)rv->dv + combc + como;
 	s += asl->i.wlen;
-	rv->hvscratch = (real*)s;
-	s += nv*(2*sizeof(real));
 	rv->derps = d = (real*)s;
 	if ((i = asl->i.maxvar - asl->i.defvar0) > 0)
 		memset(d + asl->i.defvar0, 0, i*sizeof(real));
@@ -2401,10 +2451,16 @@ hv_stale(ASL_pfgh *asl, EvalWorkspace *ew)
 	}
 
 /* Estimated work (hv_rwork units) below which a product stays serial, */
-/* besides 2 units per variable for adding up the threads' results: */
-/* starting the threads costs a few microseconds. */
+/* besides 2 units per variable for adding up the threads' results. */
+/* Starting and joining the threads costs 2-5 microseconds when idle */
+/* OpenMP threads spin (the default of the common runtimes), but */
+/* 15-50 with OMP_WAIT_POLICY=PASSIVE, when they sleep; a unit is */
+/* about 0.4-0.7 ns serial.  Measured with 4 threads (i7-1360P): */
+/* threads pay from about 10000 units with spinning threads and from */
+/* about 65000 with sleeping ones; 40000 loses at most about 10 */
+/* microseconds per product near the threshold in either case. */
 #ifndef HV_THREAD_WORK
-#define HV_THREAD_WORK 20000.
+#define HV_THREAD_WORK 40000.
 #endif
 
 /* Number of threads for this product, 0 for a serial one; */
@@ -2425,6 +2481,8 @@ hv_nthreads(ASL_pfgh *asl, EvalWorkspace *ew, const real *y, ParHvInfo **ptp)
 		return 0;
 	if (!(tp = ew->parhvinfo))
 		tp = hv_info(asl, ew);
+	else if (tp->nvar != n_var || tp->ncon != n_con)
+		hv_sizes(asl, tp);	/* e.g. after suf_sos */
 	/* sph_opts & 512: threads also below the threshold (for tests) */
 	work = tp->rwork + (y ? tp->cwork : 0.);
 	if (!(asl->P.sph_opts & 512) && work < HV_THREAD_WORK + 2.*n_var)

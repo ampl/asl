@@ -279,8 +279,10 @@ hvi_ranges(ASL_pfgh *asl, ParHvInit *tp)
 	}
 
 /* The next chunk of ranges for thread tp1, under the mutex or omp */
-/* critical: about 1/(2m) of the ranges left, at least one (guided */
-/* self-scheduling), so that a few dozen hand-outs do, and the last */
+/* critical: about 1/(2m) of the ranges left, at least one (a guided */
+/* self-scheduling with half its chunks, close to factoring: Hummel, */
+/* Schonberg, Flynn, CACM 35(8), 1992), so that a few dozen hand-outs */
+/* do (29-88 on models of 8000-200000 ranges with 4 threads), and the last */
 /* chunks are small enough to balance the threads.  Each range's */
 /* Hessian has its own place, so which thread computes it does not */
 /* change the result. */
@@ -459,9 +461,7 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 		/* So are its helper workspaces: the new block makes new ones. */
 		ew->parhvinit = phvi = (ParHvInit*)M1alloc(sizeof(ParHvInit)
 							+ m*(sizeof(Thparshv2)
-							PTHREADS(+ sizeof(pthread_t*))));
-		if (!ew->hvscratch)
-			ew->hvscratch = (real*)M1alloc(2*n_var*sizeof(real));
+							PTHREADS(+ sizeof(pthread_t))));
 		phvi->asl = asl;
 		phvi->ew = ew;
 		phvi->W = W = ew->w;
@@ -513,19 +513,31 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 			tstart4(tpi);
  }
 #else
+		{
+		/* A thread that cannot be started has already been given a */
+		/* chunk: the caller does it (tstart4 then takes more), and */
+		/* only the threads started, 1, ..., it-1, are joined. */
+		Thparshv2 *tpf = 0;
+
 		pthread_mutex_lock(&phvi->mutex);
 		for(it = 1; it < m; ++it) {
 			tpi = tp1 + it;
 			if (!hvitodo(phvi,tpi))
 				break;
-			if ((j = pthread_create(&T[it], 0, &tstart4, tpi)))
+			if ((j = pthread_create(&T[it], 0, &tstart4, tpi))) {
 				fprintf(Stderr, "hvpinit_nc_ASL:  return %d from pthread_create.\n", j);
+				tpf = tpi;
+				break;
+				}
 			}
 		maxit = it;
 		j = hvitodo(phvi,tp1);
 		pthread_mutex_unlock(&phvi->mutex);
+		if (tpf)
+			tstart4(tpf);
 		if (j)
 			tstart4(tp1);
+		}
 		while(it > 1) {
 			if ((j = pthread_join(T[--it], &rc)))
 				fprintf(Stderr,

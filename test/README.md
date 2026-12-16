@@ -331,18 +331,24 @@ label `mt`. `-DASL_TEST_MT=OFF` leaves them out.
 `hesvecth` to 4 and `ihd_limit` to 100, 12 and 1, and compare
 Hessian-vector products of the helper threads with serial ones, each case
 on a fresh instance, with `sph_opts` 512 so that the small fixtures use
-threads too: one product, also without `sph_opts` 512; a second `hvcomp` with a new direction or
-new weights (a new array or the same array changed); `hvinit` and `hvcomp`
-twice with new weights (`sph_opts` 256); `hvcomp_ew` on an explicit
-workspace that has moved to another point than the default one; a second
-call with more threads, or with fewer, than the first (`ASL_free` must then
-free everything once); a new x without `hvinit`; a serial product after a
-threaded one; threaded `hvinit` at a first and at a new x and on an explicit
-workspace; and the variable values after threaded `hvinit`. With
-`ihd_limit` 1 and 12, ranges above the limit have no stored Hessian, and
-their products are serial. One case calls `hvcomp` from inside a parallel
-region, where OpenMP gives it a single thread for the four slices of the
-work. A case fails if the threads were expected but never used. Fixtures with fewer than two ranges run only the first case;
+threads too: one product, also without `sph_opts` 512, with variable and
+constraint scaling, and with objective weights; a second `hvcomp` with a
+new direction or new weights (a new array or the same array changed);
+`hvinit` and `hvcomp` twice with new weights (`sph_opts` 256); `hvcomp_ew`
+on an explicit workspace that has moved to another point than the default
+one; a second call with more threads, or with fewer, than the first, and
+back to more (`ASL_free` must then free everything once); a new x without
+`hvinit`; a serial product after a threaded one; threaded `hvinit` at a
+first and at a new x and on an explicit workspace; and the variable values
+after threaded `hvinit`; and a product after `suf_sos` has removed the
+variables and constraints of SOS2 sets (`plsos1`). With `ihd_limit` 1 and 12, ranges above the limit
+have no stored Hessian, and their products are serial. One case calls
+`hvcomp` from inside a parallel region with nested parallelism turned off,
+so that OpenMP gives it a single thread for the four slices of the work. A
+case fails if the threads were expected but never used. No fixture is large
+enough for the library to thread a product without `sph_opts` 512, so the
+threshold itself is only checked on the serial side. Fixtures with fewer
+than two ranges run only the first case;
 fixtures without constraints, or with an evaluation error at the start
 point, are skipped (status 4); a mismatch found before an evaluation error
 is a failure.
@@ -458,7 +464,9 @@ reference) need a second run before the list is complete.
 written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `write g<name>;`. The two `lg*.nl` files have no model source;
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
-power written first (AMPL writes `d` first).
+power written first (AMPL writes `d` first). `plsos1.nl` was written with
+`pl_linearize` on (the default), so that it holds the SOS2 sets of its
+piecewise-linear term.
 
 | Fixtures | Subject |
 |---|---|
@@ -472,6 +480,7 @@ power written first (AMPL writes `d` first).
 | `ifcst1` | `if` with a constant branch next to other uses of that constant |
 | `ifvar1` | `if` with a plain-variable branch and a constant branch, times another variable (Hessian) |
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
+| `plsos1` | SOS2 sets of a piecewise-linear term next to ranges and constraint groups: `suf_sos` removes their variables and constraints after Hessian-vector products with helper threads (`hvthreads` case q) |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
 | `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |

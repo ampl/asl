@@ -312,7 +312,9 @@ ps_info {
 	int pshv_g1;	/* whether pshv_prod should multiply by g1 */
 	int hesevalth;	/* number of threads for sphes_ew_ASL */
 	int hessetupth;	/* number of threads for sphes_setup_ew_ASL */
-	int hesvecth;	/* number of threads for Hessian-vector products */
+	int hesvecth;	/* number of threads for Hessian-vector products; */
+			/* products of little estimated work stay */
+			/* serial (pshvprod.c, HV_THREAD_WORK) */
 	int linmultr;	/* linear common terms used in more than one range */
 	int linhesfun;	/* linear common terms in Hessian funnels */
 	int nlmultr;	/* nonlin common terms used in more than one range */
@@ -333,7 +335,7 @@ ps_info {
 	int nuhw;	/* number of ranges with n >= nv */
 	int nuhwmax;	/* max number of ranges with n >= nv that affect any variable */
 			/* computed by sphes if needed */
-	int rnsum;	/* sum of n values for ranges (for parallel Hessian-vector prods) */
+	int rnsum;	/* sum of n values for ranges (no longer used) */
 	int hesmaxth;	/* number of threads for which we have allocated memory */
 	int hvhslen;	/* length of storage for parallel Hessian-vector products */
 			/* (sum of the hsave lengths; no longer used) */

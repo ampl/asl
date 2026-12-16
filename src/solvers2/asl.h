@@ -492,7 +492,7 @@ EvalWorkspace {
 	real	*oyow;		/* xpsg_check key: ow (nlo), then y (nlc) */
 	real	*oyow0;		/* the storage oyow points at */
 	real	*H0;		/* for sphes */
-	real	*hvscratch;	/* for parallel Hessian-vector products */
+	real	*hvscratch;	/* no longer used (kept for the layout) */
 	struct Hesoprod *hop_free, *hop_free0, *hop_free_end;
 	struct uHeswork *uhw_free, *uhw_free0, *uhw_free_end;
 	arglist	*al;

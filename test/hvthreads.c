@@ -23,14 +23,24 @@
  *   g      hesvecth 2, then nthreads (more workers than the first call
  *          had), for hvcomp; G the same for hvinit with sph_opts 256.
  *          ASL_free must then release everything once;
- *   h      nthreads, then 2 (fewer workers);
+ *   h      nthreads, then 2 (fewer workers); u nthreads, 2, then
+ *          nthreads again on the same per-thread arrays (new slices);
  *   x      hvcomp, a new x, hvcomp again (no hvinit);
  *   z      one product with threads, then a serial one at a new x in
  *          the same workspace (scratch the threads must leave clean);
  *   t      one product without sph_opts 512 (serial or threaded as the
  *          library decides from the size of the model);
+ *   s      one product with variable and constraint scaling (varscale,
+ *          conscale; the serial copy is scaled alike);
+ *   v      one product with objective weights ow and nobj -1 (as n
+ *          for models without objectives);
+ *   q      suf_sos after a threaded product, then another one: for
+ *          models whose piecewise-linear terms AMPL wrote as SOS2 sets
+ *          (plsos1), suf_sos removes their variables and constraints,
+ *          so n_var and n_con are lower in the second product (the
+ *          serial copy calls suf_sos before its product); otherwise as n;
  *   o      one product called from inside an OpenMP parallel region:
- *          with nested parallelism off (the default), the product's own
+ *          with nested parallelism off (set by the case), the product's own
  *          region has one thread, which must do every slice of the work;
  *   f, F   sph_opts 256: hvinit and hvcomp at x0 (f), then at x1 (F):
  *          the threads need the Hessians of funnels at this x;
@@ -44,7 +54,8 @@
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
  * Hessian), at least one case must have taken the threaded path (more
- * than one thread used, thusedhv).
+ * than one thread used, thusedhv), and one of the products without
+ * hvinit (cases n, h, u, x, z, s, v) too.
  * Exit status: 3 on a mismatch or when threads were not used; 4 when
  * nothing was compared (no constraints, or an evaluation error before
  * any mismatch).
@@ -59,8 +70,44 @@ static ASL *asl;
 static char *stub;
 static int nth = 4, ihdlim = 100, bad, nv, nc;	/* nv, nc: n_var, n_con */
 static int threaded;	/* some case took the threaded path */
+static int prodthreads;	/* so did a product without hvinit */
 static real *Xa, *Xb, *Pa, *Pb, *Ya, *Yb;
 static Jmp_buf evalerr;	/* derivative errors: nothing to compare */
+static int scaled;	/* case s: open_model scales the model */
+static real *Ow;	/* case v: objective weights (n_obj) */
+static int sosq;	/* case q: 1 declare the SOS suffixes, 2 also */
+			/* call suf_sos after reading */
+static SufDecl suftab[] = {	/* those suf_sos reads */
+	{ "sos", 0, ASL_Sufkind_var },
+	{ "sos", 0, ASL_Sufkind_con },
+	{ "sosno", 0, ASL_Sufkind_var | ASL_Sufkind_real },
+	{ "ref", 0, ASL_Sufkind_var | ASL_Sufkind_real },
+	{ "sosref", 0, ASL_Sufkind_var | ASL_Sufkind_real },
+	{ "priority", 0, ASL_Sufkind_var }
+	};
+
+ static void
+scale_model(void)
+{
+	fint ie = 0;
+	int i;
+
+	for(i = 0; i < n_var; ++i)
+		varscale(i, 1. + 0.5*(i % 3), &ie);
+	for(i = 0; i < n_con; ++i)
+		conscale(i, i & 1 ? -2. : 0.5, &ie);
+	}
+
+ static int
+call_suf_sos(void)
+{
+	char *type;
+	int copri[2], nnz, *pri, *beg, *ind;
+	real *ref;
+
+	copri[0] = copri[1] = 0;
+	return suf_sos(0, &nnz, &type, &pri, copri, &beg, &ind, &ref);
+	}
 
  static ASL*
 open_model(int threads, int opts)
@@ -72,9 +119,15 @@ open_model(int threads, int opts)
 		exit(2);
 	ihd_limit = ihdlim;
 	want_xpi0 = 1;	/* the start point */
+	if (sosq)
+		suf_declare(suftab, sizeof(suftab)/sizeof(SufDecl));
 	if (pfgh_read(nl, ASL_return_read_err))
 		exit(2);
 	err_jmp1 = &evalerr;
+	if (scaled)
+		scale_model();
+	if (sosq == 2)
+		call_suf_sos();
 	((ASL_pfgh*)asl)->P.hesvecth = threads;
 	/* 512: threads also for products of little work */
 	((ASL_pfgh*)asl)->P.sph_opts = threads ? opts | 512 : opts;
@@ -125,7 +178,7 @@ serial(real *x, real *p, real *y, real *hv)
 
 	open_model(0, 0);
 	eval_at(0, x);
-	hvcomp(hv, p, n_obj ? 0 : -1, 0, y);
+	hvcomp(hv, p, Ow ? -1 : n_obj ? 0 : -1, Ow, y);
 	ASL_free(&asl);
 	asl = a;
 	}
@@ -249,36 +302,53 @@ grow(int kase)
 	free(hv);
 	}
 
-/* Cases n, h, x, z, t, o: products without hvinit. */
+/* Cases n, h, u, x, z, t, s, v, o: products without hvinit. */
  static void
 products(int kase)
 {
 	real *hv = vec();
-	int no;
+	int i, no;
 
+	scaled = kase == 's';
 	open_model(nth, 0);
+	if (kase == 'v' && n_obj) {
+		Ow = (real*)Malloc(n_obj*sizeof(real));
+		for(i = 0; i < n_obj; ++i)
+			Ow[i] = i & 1 ? -2. : 0.75;
+		}
 	if (kase == 't')
 		((ASL_pfgh*)asl)->P.sph_opts &= ~512;
-	no = n_obj ? 0 : -1;
+	no = Ow ? -1 : n_obj ? 0 : -1;
 	eval_at(0, Xa);
 #ifdef _OPENMP
 	if (kase == 'o') {
+		/* nesting off whatever OMP_NESTED says: with it on, the */
+		/* product would get its own threads and the case would */
+		/* not test a team smaller than the number of slices */
+		int nested = omp_get_nested();
+
+		omp_set_nested(0);
 #pragma omp parallel num_threads(2)
 		{
 		if (omp_get_thread_num() == 0)
 			hvcomp(hv, Pa, no, 0, Ya);
 		}
+		omp_set_nested(nested);
 		}
 	else
 #endif
-	hvcomp(hv, Pa, no, 0, Ya);
-	if (kase != 't' && kase != 'o')
+	hvcomp(hv, Pa, no, Ow, Ya);
+	if (kase != 't' && kase != 'o') {
 		note_threads();
-	if (kase == 'n' || kase == 't' || kase == 'o') {
+		if (((ASL_pfgh*)asl)->P.thusedhv > 1)
+			prodthreads = 1;
+		}
+	if (kase == 'n' || kase == 't' || kase == 'o' || kase == 's'
+	 || kase == 'v') {
 		compare(kase, Xa, Pa, Ya, hv);
 		goto done;
 		}
-	if (kase == 'h')
+	if (kase == 'h' || kase == 'u')
 		((ASL_pfgh*)asl)->P.hesvecth = 2;
 	else {
 		if (kase == 'z')
@@ -286,8 +356,55 @@ products(int kase)
 		eval_at(0, Xb);
 		}
 	hvcomp(hv, Pb, no, 0, Ya);
-	compare(kase, kase == 'h' ? Xa : Xb, Pb, Ya, hv);
+	if (kase == 'u') {
+		((ASL_pfgh*)asl)->P.hesvecth = nth;
+		hvcomp(hv, Pb, no, 0, Ya);
+		note_threads();
+		}
+	compare(kase, kase == 'h' || kase == 'u' ? Xa : Xb, Pb, Ya, hv);
  done:
+	ASL_free(&asl);
+	free(hv);
+	if (Ow) {
+		free(Ow);
+		Ow = 0;
+		}
+	scaled = 0;
+	}
+
+/* Case q. */
+ static void
+sos_later(void)
+{
+	real *hv = vec();
+	int no, sets;
+
+	sosq = 1;
+	open_model(nth, 0);
+	no = n_obj ? 0 : -1;
+	eval_at(0, Xa);
+	hvcomp(hv, Pa, no, 0, Ya);
+	note_threads();
+	if ((sets = call_suf_sos())) {
+		/* arrays of the new lengths: ASan then reports reads or */
+		/* writes beyond them (sizes kept from the first product) */
+		real *h = (real*)Malloc(n_var*sizeof(real));
+		real *p = (real*)Malloc(n_var*sizeof(real));
+		real *y = (real*)Malloc(n_con*sizeof(real));
+
+		memcpy(p, Pa, n_var*sizeof(real));
+		memcpy(y, Ya, n_con*sizeof(real));
+		eval_at(0, Xa);
+		hvcomp(h, p, no, 0, y);
+		note_threads();
+		memcpy(hv, h, n_var*sizeof(real));
+		free(h); free(p); free(y);
+		sosq = 2;
+		}
+	else
+		sosq = 0;
+	compare('q', Xa, Pa, Ya, hv);
+	sosq = 0;
 	ASL_free(&asl);
 	free(hv);
 	}
@@ -404,7 +521,7 @@ setup(void)
  int
 main(int argc, char **argv)
 {
-	static char all[] = "npPyYiegGhxztofFkw";
+	static char all[] = "npPyYiegGhuxztsvqofFkw";
 	char *cases = all, *s;
 	int expect;
 
@@ -450,11 +567,17 @@ main(int argc, char **argv)
 			inits(*s);
 		else if (*s == 'w')
 			values();
+		else if (*s == 'q')
+			sos_later();
 		else
 			products(*s);
 		}
 	if (expect && !threaded) {
 		printf("threads were not used\n");
+		bad = 1;
+		}
+	else if (expect && !prodthreads && strchr(cases, 'n')) {
+		printf("threads were used by hvinit only, not by a product\n");
 		bad = 1;
 		}
 	printf("hvthreads: %d threads, ihd_limit %d, %s\n", nth, ihdlim,
