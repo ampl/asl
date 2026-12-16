@@ -36,7 +36,8 @@
  * array and change its contents, which a check on pointers misses);
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
- * Hessian), at least one case must have taken the threaded path.
+ * Hessian, and a library built with OpenMP), at least one case must
+ * have taken the threaded path.
  * Exit status: 3 on a mismatch or when threads were not used; 4 when
  * nothing was compared (no constraints, or an evaluation error before
  * any mismatch).
@@ -401,8 +402,12 @@ main(int argc, char **argv)
 		}
 	if (((ASL_pfgh*)asl)->P.nran < 2)
 		cases = "n";
-	/* threads are expected when they can take two ranges or more */
-	expect = nth > 1 && ((ASL_pfgh*)asl)->P.nran >= 2 && all_stored();
+	/* threads are expected when they can take two ranges or more and */
+	/* the library has helper threads: ASL_helper_threads is 0 when */
+	/* ALLOW_OPENMP is set but the compiler has no OpenMP (AppleClang */
+	/* without -fopenmp), and this test is compiled the same way */
+	expect = ASL_helper_threads(nth) > 1 && ((ASL_pfgh*)asl)->P.nran >= 2
+		&& all_stored();
 	nv = n_var;
 	nc = n_con;
 	setup();
