@@ -2200,8 +2200,7 @@ tstart3(void *arg)
 /* they raced with worker 0, which works in ew itself meanwhile. */
 /* The copy is needed on every call, not only at a new x (a helper's */
 /* nxval is never updated): hvinit with new weights at the same x */
-/* changes the stored range Hessians, and the direction p changes the */
-/* dO values of the linear arguments. */
+/* changes the stored range Hessians. */
  static void
 hv_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv1 *tp1, int m)
 {
@@ -2324,7 +2323,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		ew->parhvinfo = phvi = (ParHvInfo*)M1alloc(sizeof(ParHvInfo)
 							+ asl->P.hvhslen*sizeof(real)
 							+ m*(sizeof(Thparshv1)
-							PTHREADS(+ sizeof(pthread_t*))));
+							PTHREADS(+ sizeof(pthread_t))));
 		if (!ew->hvscratch)
 			ew->hvscratch = (real*)M1alloc(2*n_var*sizeof(real));
 		phvi->asl = asl;
@@ -2343,7 +2342,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 			}
 		tp1 = phvi->tpv1;
 		tp1->W = W;
-		PTHREADS(phvi->T = (pthread_t*)tp1;)
+		/* the thread handles follow the m blocks of tpv1 */
+		PTHREADS(phvi->T = (pthread_t*)(phvi->tpv1 + m);)
 		tp1->ew = ew;
  have_phvi:
 		/* this call's arguments, also when the block is reused */

@@ -438,7 +438,7 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 		/* So are its helper workspaces: the new block makes new ones. */
 		ew->parhvinit = phvi = (ParHvInit*)M1alloc(sizeof(ParHvInit)
 							+ m*(sizeof(Thparshv2)
-							PTHREADS(+ sizeof(pthread_t*))));
+							PTHREADS(+ sizeof(pthread_t))));
 		if (!ew->hvscratch)
 			ew->hvscratch = (real*)M1alloc(2*n_var*sizeof(real));
 		phvi->asl = asl;
