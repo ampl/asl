@@ -1393,6 +1393,12 @@ eval1(int *o, EvalWorkspace *ew)
 		o += 3;
 		goto top;
 
+	/* signpow(L,R) = sign(L)*|L|^R, variants as chosen in fg_read.c: */
+	/* 0 no derivatives; 1 w.r.t. L in w[i+1]; 2 w.r.t. R in w[i+1]; */
+	/* 3 both, w[i+1] w.r.t. L and w[i+2] w.r.t. R; 4 w.r.t. L with R */
+	/* a constant integer.  A zero base jumps past pow() to spzN and */
+	/* on to the derivative code: it must not return, which made this */
+	/* value that of the whole expression and skipped the rest (#68). */
 	  case nOPsignpow0:
 		R = w[o[3]];
 		i = o[1];

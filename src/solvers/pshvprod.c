@@ -51,6 +51,8 @@ hv_fwd(expr *e)
 
 		case Hv_vararg:
 		case Hv_if:
+			/* as in com2eval.c: the chosen operand's chain, or its */
+			/* dO (0 for a node without derivatives, #33) */
 			if ((e1 = ((expr_va *)e)->valf)) {
 				hv_fwd(e1);
 				e->dO.r = ((expr_va *)e)->vale->dO.r;

@@ -32,6 +32,9 @@
  *   w      sph_opts 256: the variable values in the workspace after
  *          hvinit with threads equal those after a serial hvinit.
  * x0 is the start point, x1 a point near it within the bounds.
+ * Issues of ampl/asl: p, P, y, Y and i guard #69 (P and Y keep the
+ * array and change its contents, which a check on pointers misses);
+ * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
  * Hessian), at least one case must have taken the threaded path.
  * Exit status: 3 on a mismatch or when threads were not used; 4 when

@@ -2034,6 +2034,8 @@ alignarg(more_func1:)
 		o += 3;
 		goto top;
 
+	/* signpow without derivatives, as nOPsignpow0 in eval1.c: a zero */
+	/* base jumps past pow() to spz6 and must not return (#68). */
 	  case n_OPsignpow0:
 		R = w[o[3]];
 		i = o[1];

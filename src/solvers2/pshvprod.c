@@ -37,29 +37,41 @@ extern "C" {
 #endif
 
 #ifdef MULTIPLE_THREADS
+/* Threaded Hessian-vector products (hesvecth > 0).  A ParHvInfo block */
+/* belongs to one EvalWorkspace (ew->parhvinfo); M1alloc records it, so */
+/* it lives until ASL_free.  Its tpv1[0] is worker 0, the caller's */
+/* thread, which works in the caller's ew itself; tpv1[j], j >= 1, are */
+/* helper threads working in copies of ew (hv_helpers). */
  typedef struct {
-	ParHvInfo *tp;
-	int tno;
-	EvalWorkspace *ew;
-	range *r;
-	real *W;
+	ParHvInfo *tp;		/* the shared block */
+	int tno;		/* thread number, 0 = the caller */
+	EvalWorkspace *ew;	/* where this thread evaluates */
+	range *r;		/* range being done, from hvtodo */
+	real *W;		/* ew->w (tstart3 does not read it) */
 	real *hsave;		/* temporary results */
+				/* (hs0 + r->hsave, set by hvtodo) */
 	} Thparshv1;
 
 struct ParHvInfo {
 	ASL_pfgh *asl;
-	EvalWorkspace *ew;
+	EvalWorkspace *ew;	/* the caller's, = tpv1[0].ew */
 	Ihinfo *ihi;		/* current */
+				/* (ihi and r: the next range to hand */
+				/* out, under the mutex or omp critical) */
 	Thparshv1 *tpv1;
 	PTHREADS(pthread_mutex_t mutex;)
 	PTHREADS(pthread_t* T;)
 	int thpv1max;		/* number of tpv1 structures */
+	/* p, ow, y, nobj: this call's arguments, set on every call (#69) */
 	const real *p;
 	const real *ow;
 	const real *y;
 	int nobj;
-	real *W;
+	real *W;		/* ew->w (tstart3 does not read it) */
 	real *hs0;		/* hsave base */
+				/* (results of range r at hs0 + r->hsave, */
+				/* disjoint; the caller adds them into hv */
+				/* after the threads are done) */
 	range *r;		/* current */
 	real align;		/* make sure (ParHvInfo*)+1 is properly aligned */
 	};
@@ -2299,6 +2311,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 	/* at most one thread per range; none without ranges */
 	if ((m = ASL_helper_threads(asl->P.hesvecth)) > asl->P.nran)
 		m = asl->P.nran;
+	/* Serial also with sph_opts & 128 (no threaded Hessian-vector */
+	/* products) and when hv_stale says the helpers cannot do it. */
 	if (m <= 0 || (asl->P.sph_opts & 128) || hv_stale(asl, ew))
 		m = 0;
 	else {
@@ -2306,6 +2320,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 			goto have_phvi;
 		/* A smaller block from an earlier call is left to ASL_free: */
 		/* M1alloc recorded it, so free() here would free it twice. */
+		/* So are its helper workspaces: the new block makes new ones. */
 		ew->parhvinfo = phvi = (ParHvInfo*)M1alloc(sizeof(ParHvInfo)
 							+ asl->P.hvhslen*sizeof(real)
 							+ m*(sizeof(Thparshv1)
@@ -2342,6 +2357,11 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		tp1 = phvi->tpv1;
 		hv_helpers(asl, ew, tp1, m);
 		phvi->r = 0;
+		/* Ranges are handed out one at a time by hvtodo, under omp */
+		/* critical or the mutex.  OpenMP: each thread takes one and */
+		/* goes on in tstart3; maxit = 1 + the highest thread number */
+		/* that got work.  pthreads: helpers are started only while */
+		/* ranges remain; then the caller works as thread 0 and joins. */
 #ifdef ALLOW_OPENMP
 #pragma omp parallel num_threads(m)
  {
@@ -2380,6 +2400,9 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 			}
 #endif
 		asl->P.thusedhv = maxit;
+		/* After the join, serially: add each range's results */
+		/* (hs0 + r->hsave) into hv in ihi order, so hv does not */
+		/* depend on which thread did which range. */
 		for(ihi = asl->P.ihi1; ihi && (r = ihi->r); ihi = ihi->next) {
 			if (r->hest)
 			    for(; r; r = r->rlist.prev) {

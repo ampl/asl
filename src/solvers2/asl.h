@@ -483,6 +483,9 @@ EvalWorkspace {
 	real *orscratch;	/* scratch (if needed) */
 	int	ihdcur;		/* Current max internal Hessian dimension, */
 				/* set by hvpinit. */
+				/* Ranges with ihd <= ihdcur have current */
+				/* Hessians at w + hest; a new x or new */
+				/* weights reset ihdcur to 0. */
 	int	ndhmax;		/* set by hvpinit. */
 	int	nhvprod;	/* # of Hessian-vector products at this Hessian */
 	int	npsgcomp;	/* Has psgcomp been called?  For sphes_setup. */

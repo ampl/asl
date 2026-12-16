@@ -113,6 +113,10 @@ hv_fwd(expr *e)
 
 		case Hv_vararg:
 		case Hv_if:
+			/* The chosen operand (see expr2_if in nlp2.h): with a */
+			/* chain, run it; else take val's dO: a variable's, or */
+			/* 0 set by the reader for a node without derivatives */
+			/* (#33); a number (expr_n) has no dO field. */
 			if ((e1 = ((expr_va *)e)->valf)) {
 				hv_fwd(e1);
 				e->dO.r = ((expr_va *)e)->vale->dO.r;
