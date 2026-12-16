@@ -62,7 +62,7 @@
  * array and change its contents, which a check on pointers misses);
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
- * Hessian), every case but t, o and w must have taken the threaded path
+ * Hessian, and a library built with OpenMP), every case but t, o and w must have taken the threaded path
  * (more than one thread used, thusedhv): cases p, P, h and u in the
  * product they compare, the others in their first product or hvinit.
  * At least one of the products without hvinit (cases n, h, u, x, z, s,
@@ -601,8 +601,12 @@ main(int argc, char **argv)
 	/* one thread per range) */
 	if (nth < 2)
 		cases = "nf";
-	/* threads are expected when they can take two ranges or more */
-	expect = nth > 1 && ihdlim > 0 && ((ASL_pfgh*)asl)->P.nran >= 2
+	/* threads are expected when they can take two ranges or more and */
+	/* the library has helper threads: ASL_helper_threads is 0 when */
+	/* ALLOW_OPENMP is set but the compiler has no OpenMP (AppleClang */
+	/* without -fopenmp), and this test is compiled the same way */
+	expect = ASL_helper_threads(nth) > 1 && ihdlim > 0
+		&& ((ASL_pfgh*)asl)->P.nran >= 2
 		&& all_stored();	/* ihd_limit 0: no stored Hessians */
 	nv = n_var;
 	nc = n_con;
