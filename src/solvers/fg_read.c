@@ -1012,9 +1012,11 @@ cexp_read(EdRead *R, int k, int nlin)
 	nderps += nderp;
 	nderp = 0;
 	e = ce->e = eread(R, want_derivs);
-	if (la0 == lasta) {
+	/* A nonlinear part without derivatives (e->a == nv1, e.g. an if */
+	/* of numbers) gets no adjoint, but the linear part needs one. */
+	if (la0 == lasta || (e->op != f_OPNUM && e->a == nv1)) {
 		a = lasta++;
-		if (e->op != f_OPNUM)
+		if (e->op != f_OPNUM && e->a != nv1)
 			new_derp(S, e->a, a, &edagread_one);
 		}
 	else
@@ -1117,9 +1119,11 @@ cexp1_read(EdRead *R, int j, int k, int nlin)
 		}
 	la0 = lasta;
 	e = ce->e = eread(R, want_derivs);
-	if (la0 == lasta) {
+	/* A nonlinear part without derivatives (e->a == nv1, e.g. an if */
+	/* of numbers) gets no adjoint, but the linear part needs one. */
+	if (la0 == lasta || (e->op != f_OPNUM && e->a == nv1)) {
 		j = lasta++;
-		if (e->op != f_OPNUM)
+		if (e->op != f_OPNUM && e->a != nv1)
 			new_derp(S, e->a, j, &edagread_one);
 		}
 	else
