@@ -332,26 +332,32 @@ label `mt`. `-DASL_TEST_MT=OFF` leaves them out.
 Hessian-vector products of the helper threads with serial ones, each case
 on a fresh instance, with `sph_opts` 512 so that the small fixtures use
 threads too: one product, also without `sph_opts` 512, with variable and
-constraint scaling, and with objective weights; a second `hvcomp` with a
-new direction or new weights (a new array or the same array changed);
-`hvinit` and `hvcomp` twice with new weights (`sph_opts` 256); `hvcomp_ew`
-on an explicit workspace that has moved to another point than the default
-one; a second call with more threads, or with fewer, than the first, and
-back to more (`ASL_free` must then free everything once); a new x without
-`hvinit`; a serial product after a threaded one; threaded `hvinit` at a
-first and at a new x and on an explicit workspace; and the variable values
-after threaded `hvinit`; and a product after `suf_sos` has removed the
-variables and constraints of SOS2 sets (`plsos1`). With `ihd_limit` 1 and 12, ranges above the limit
-have no stored Hessian, and their products are serial. One case calls
-`hvcomp` from inside a parallel region with nested parallelism turned off,
-so that OpenMP gives it a single thread for the four slices of the work. A
-case fails if the threads were expected but never used. No fixture is large
-enough for the library to thread a product without `sph_opts` 512, so the
-threshold itself is only checked on the serial side. Fixtures with fewer
-than two ranges run only the first case;
+constraint scaling, and with objective weights (also after threaded
+`hvinit` with them); a second `hvcomp` with a new direction or new weights
+(a new array or the same array changed); `hvinit` and `hvcomp` twice with
+new weights (`sph_opts` 256); `hvcomp_ew` on an explicit workspace that has
+moved to another point than the default one; a second call with more
+threads, or with fewer, than the first, and back to more (`ASL_free` must
+then free everything once); a new x without `hvinit`; a serial product
+after a threaded one; threaded `hvinit` at a first and at a new x and on an
+explicit workspace; the variable values after threaded `hvinit`; and a
+product after `suf_sos` has removed the variables and constraints of SOS2
+sets (`plsos1`; only ASan sees products that keep the old sizes). With
+`ihd_limit` 1 and 12, ranges above the limit have no stored Hessian, and
+their products are serial. One case calls `hvcomp` from inside a parallel
+region with nested parallelism turned off, so that OpenMP gives it a
+single thread for the four slices of the work. Result vectors start as
+NaN, so an element a product leaves unwritten is a mismatch. A case fails
+if the threads were expected but never used, or used only by `hvinit`. No
+fixture is large enough for the library to thread a product without
+`sph_opts` 512, so the threshold itself is only checked on the serial
+side. Fixtures with fewer than two ranges run only the first case;
 fixtures without constraints, or with an evaluation error at the start
 point, are skipped (status 4); a mismatch found before an evaluation error
-is a failure.
+is a failure. `hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0` reads
+`feat_compl` with `ASL_cc_simplify`, whose slack variables come after
+`c_vars` and `o_vars`, at `ihd_limit` 0 (products without stored range
+Hessians).
 
 ### Tolerances
 

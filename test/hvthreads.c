@@ -1,10 +1,12 @@
 /* Hessian-vector products of solvers2 with helper threads (hesvecth),
  * compared with serial products.
  *
- * usage: hvthreads stub [nthreads [ihd_limit]]
+ * usage: hvthreads stub [nthreads [ihd_limit [c]]]
  * Each case reads the model afresh (pfgh_read with ihd_limit, default
  * 100: every range then has a stored Hessian; with 12, the library
- * default, or 1, larger ranges have none), sets hesvecth to nthreads
+ * default, or 1, larger ranges have none; with 0 products go through
+ * hvp0comp; c: read with ASL_cc_simplify, so that mpec_adjust adds
+ * variables after c_vars and o_vars), sets hesvecth to nthreads
  * (default 4) and makes a short sequence of calls; the result of the
  * last call is compared with hvcomp on a separate copy with hesvecth 0
  * at the same point, direction and weights.  With threads, sph_opts 512
@@ -33,12 +35,16 @@
  *   s      one product with variable and constraint scaling (varscale,
  *          conscale; the serial copy is scaled alike);
  *   v      one product with objective weights ow and nobj -1 (as n
- *          for models without objectives);
+ *          for models without objectives); W the same after threaded
+ *          hvinit with those weights (sph_opts 256);
  *   q      suf_sos after a threaded product, then another one: for
  *          models whose piecewise-linear terms AMPL wrote as SOS2 sets
  *          (plsos1), suf_sos removes their variables and constraints,
  *          so n_var and n_con are lower in the second product (the
- *          serial copy calls suf_sos before its product); otherwise as n;
+ *          serial copy calls suf_sos before its product); otherwise as n.
+ *          Its removed constraints have no groups, so slices of the old
+ *          sizes only read past the arrays: ASan finds that, not the
+ *          comparison;
  *   o      one product called from inside an OpenMP parallel region:
  *          with nested parallelism off (set by the case), the product's own
  *          region has one thread, which must do every slice of the work;
@@ -48,7 +54,9 @@
  *          the default one is at x0;
  *   w      sph_opts 256: the variable values in the workspace after
  *          hvinit with threads equal those after a serial hvinit.
- * x0 is the start point, x1 a point near it within the bounds.
+ * x0 is the start point, x1 a point near it within the bounds.  The
+ * result vectors start as NaN: an element a product leaves unwritten is
+ * a mismatch.
  * Issues of ampl/asl: p, P, y, Y and i guard #69 (P and Y keep the
  * array and change its contents, which a check on pointers misses);
  * e, E and k #67; g, G and h #70.
@@ -69,10 +77,12 @@
 static ASL *asl;
 static char *stub;
 static int nth = 4, ihdlim = 100, bad, nv, nc;	/* nv, nc: n_var, n_con */
+static int rflags;	/* pfgh_read flags (argument c: ASL_cc_simplify) */
 static int threaded;	/* some case took the threaded path */
 static int prodthreads;	/* so did a product without hvinit */
 static real *Xa, *Xb, *Pa, *Pb, *Ya, *Yb;
 static Jmp_buf evalerr;	/* derivative errors: nothing to compare */
+#define HVT_NAN strtod("nan", (char**)0)
 static int scaled;	/* case s: open_model scales the model */
 static real *Ow;	/* case v: objective weights (n_obj) */
 static int sosq;	/* case q: 1 declare the SOS suffixes, 2 also */
@@ -121,7 +131,7 @@ open_model(int threads, int opts)
 	want_xpi0 = 1;	/* the start point */
 	if (sosq)
 		suf_declare(suftab, sizeof(suftab)/sizeof(SufDecl));
-	if (pfgh_read(nl, ASL_return_read_err))
+	if (pfgh_read(nl, ASL_return_read_err | rflags))
 		exit(2);
 	err_jmp1 = &evalerr;
 	if (scaled)
@@ -167,7 +177,12 @@ note_threads(void)
  static real*
 vec(void)
 {
-	return (real*)Malloc(nv*sizeof(real));
+	real *v = (real*)Malloc(nv*sizeof(real));
+	int i;
+
+	for(i = 0; i < nv; ++i)
+		v[i] = HVT_NAN;
+	return v;
 	}
 
 /* Serial product at x on a separate copy of the model. */
@@ -302,7 +317,7 @@ grow(int kase)
 	free(hv);
 	}
 
-/* Cases n, h, u, x, z, t, s, v, o: products without hvinit. */
+/* Cases n, h, u, x, z, t, s, v, o: products without hvinit; W with. */
  static void
 products(int kase)
 {
@@ -310,8 +325,8 @@ products(int kase)
 	int i, no;
 
 	scaled = kase == 's';
-	open_model(nth, 0);
-	if (kase == 'v' && n_obj) {
+	open_model(nth, kase == 'W' ? 256 : 0);
+	if ((kase == 'v' || kase == 'W') && n_obj) {
 		Ow = (real*)Malloc(n_obj*sizeof(real));
 		for(i = 0; i < n_obj; ++i)
 			Ow[i] = i & 1 ? -2. : 0.75;
@@ -320,6 +335,8 @@ products(int kase)
 		((ASL_pfgh*)asl)->P.sph_opts &= ~512;
 	no = Ow ? -1 : n_obj ? 0 : -1;
 	eval_at(0, Xa);
+	if (kase == 'W')
+		hvinit(no, Ow, Ya);
 #ifdef _OPENMP
 	if (kase == 'o') {
 		/* nesting off whatever OMP_NESTED says: with it on, the */
@@ -344,7 +361,7 @@ products(int kase)
 			prodthreads = 1;
 		}
 	if (kase == 'n' || kase == 't' || kase == 'o' || kase == 's'
-	 || kase == 'v') {
+	 || kase == 'v' || kase == 'W') {
 		compare(kase, Xa, Pa, Ya, hv);
 		goto done;
 		}
@@ -521,12 +538,12 @@ setup(void)
  int
 main(int argc, char **argv)
 {
-	static char all[] = "npPyYiegGhuxztsvqofFkw";
+	static char all[] = "npPyYiegGhuxztsvWqofFkw";
 	char *cases = all, *s;
 	int expect;
 
-	if (argc < 2 || argc > 4) {
-		fprintf(stderr, "usage: hvthreads stub [nthreads [ihd_limit]]\n");
+	if (argc < 2 || argc > 5) {
+		fprintf(stderr, "usage: hvthreads stub [nthreads [ihd_limit [c]]]\n");
 		return 2;
 		}
 	stub = argv[1];
@@ -534,6 +551,8 @@ main(int argc, char **argv)
 		nth = atoi(argv[2]);
 	if (argc > 3)
 		ihdlim = atoi(argv[3]);
+	if (argc > 4 && *argv[4] == 'c')
+		rflags = ASL_cc_simplify;
 	open_model(0, 0);
 	if (!n_con) {
 		printf("nothing to check: no constraints\n");
@@ -542,7 +561,8 @@ main(int argc, char **argv)
 	if (((ASL_pfgh*)asl)->P.nran < 2)
 		cases = "n";
 	/* threads are expected when they can take two ranges or more */
-	expect = nth > 1 && ((ASL_pfgh*)asl)->P.nran >= 2 && all_stored();
+	expect = nth > 1 && ihdlim > 0 && ((ASL_pfgh*)asl)->P.nran >= 2
+		&& all_stored();	/* ihd_limit 0: no stored Hessians */
 	nv = n_var;
 	nc = n_con;
 	setup();
@@ -576,7 +596,7 @@ main(int argc, char **argv)
 		printf("threads were not used\n");
 		bad = 1;
 		}
-	else if (expect && !prodthreads && strchr(cases, 'n')) {
+	else if (expect && !prodthreads) {
 		printf("threads were used by hvinit only, not by a product\n");
 		bad = 1;
 		}

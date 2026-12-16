@@ -37,7 +37,7 @@ extern "C" {
 #endif
 
 #ifdef MULTIPLE_THREADS
-/* Threaded Hessian-vector products (hesvecth > 0).  They are threaded */
+/* Threaded Hessian-vector products (hesvecth > 1).  They are threaded */
 /* only when every range has a Hessian stored by hvinit and current */
 /* (hv_stale), so a product only reads the caller's workspace: all */
 /* threads share it, each with a small private scratch and, except */
@@ -47,8 +47,10 @@ extern "C" {
 /* estimated work (hv_cuts), for OpenMP and pthreads alike: no hand-out */
 /* during a product, and for a fixed m the product does not depend on */
 /* the scheduling of the threads.  The slices are recomputed when m */
-/* or the model's sizes change (suf_sos and sos_add remove variables */
-/* and constraints after the first products). */
+/* or the model's sizes change (suf_sos removes variables and */
+/* constraints, also after the first products; the per-thread arrays */
+/* are made again if n_var grows, which no known caller does after a */
+/* product). */
 /* A ParHvInfo block belongs to one EvalWorkspace (ew->parhvinfo) and */
 /* lives until ASL_free (M1alloc), as do its per-thread arrays (a block */
 /* ParHvThr for each larger m or n_var).  It is made on the first */
@@ -1894,6 +1896,10 @@ hvp0comp(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, c
 	x = x0;
 	while(x < xe)
 		*hv++ = (x++)->aO;
+	/* variables mpec_adjust (ASL_cc_simplify) added after c_vars */
+	/* and o_vars are linear slacks: their components are 0 */
+	if (n < n_var)
+		memset(hv, 0, (n_var - n)*sizeof(real));
 	if (dvm)
 		del_mblk(dvm);
 	}
@@ -2105,10 +2111,12 @@ hv_cuts(ParHvInfo *tp, ASL_pfgh *asl, int n, real W, int m, int *cut)
 		cut[t++] = n;
 	}
 
-/* Reals per cache line (64 bytes, as on current x86-64 and ARM64 */
-/* processors); a larger line only brings back some false sharing. */
+/* Reals per padding unit, a power of two: 128 bytes, two lines of */
+/* 64 bytes, since x86-64 processors prefetch lines in pairs and some */
+/* ARM64 processors have 128-byte lines (as crossbeam's CachePadded). */
+/* It costs at most 15 reals per vector. */
 #ifndef HV_LINE
-#define HV_LINE 8
+#define HV_LINE 16
 #endif
 #define HV_ROUND(n) (((n) + (size_t)HV_LINE - 1) & ~((size_t)HV_LINE - 1))
 
@@ -2453,12 +2461,15 @@ hv_stale(ASL_pfgh *asl, EvalWorkspace *ew)
 /* Estimated work (hv_rwork units) below which a product stays serial, */
 /* besides 2 units per variable for adding up the threads' results. */
 /* Starting and joining the threads costs 2-5 microseconds when idle */
-/* OpenMP threads spin (the default of the common runtimes), but */
-/* 15-50 with OMP_WAIT_POLICY=PASSIVE, when they sleep; a unit is */
-/* about 0.4-0.7 ns serial.  Measured with 4 threads (i7-1360P): */
-/* threads pay from about 10000 units with spinning threads and from */
-/* about 65000 with sleeping ones; 40000 loses at most about 10 */
-/* microseconds per product near the threshold in either case. */
+/* OpenMP threads still spin (they do for a while by default), but */
+/* 15-50 with OMP_WAIT_POLICY=PASSIVE, when they sleep; a unit takes */
+/* 0.4-2 ns serial, depending on the model.  Measured with 4 threads */
+/* (i7-1360P): threads pay from about 10000 units with spinning */
+/* threads, and with sleeping ones from 54000-72000 on models of small */
+/* ranges and above 93000 on models of large ones.  At 40000 either */
+/* policy loses at most about 15-17 microseconds per product near the */
+/* threshold (spinning: serial up to 3.3 times slower; sleeping: */
+/* threads up to 1.9 times slower). */
 #ifndef HV_THREAD_WORK
 #define HV_THREAD_WORK 40000.
 #endif
@@ -3124,6 +3135,10 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 	cg0 = 0;
 	og0 = 0;
 	n = c_vars >= o_vars ? c_vars : o_vars;
+	/* p0 (vscale) is indexed by variable numbers < n_var, which */
+	/* mpec_adjust (ASL_cc_simplify) raises above c_vars and o_vars */
+	if (n < n_var)
+		n = n_var;
 	t2 = 1.;
 	memset(hv, 0, n_var*sizeof(real));
 	for(la = asl->P.lalist; la; la = la->lnext) {
@@ -3403,6 +3418,10 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	cg0 = 0;
 	og0 = 0;
 	n = c_vars >= o_vars ? c_vars : o_vars;
+	/* p0 (vscale) is indexed by variable numbers < n_var, which */
+	/* mpec_adjust (ASL_cc_simplify) raises above c_vars and o_vars */
+	if (n < n_var)
+		n = n_var;
 	t2 = 1.;
 	memset(hv, 0, n_var*sizeof(real));
 	for(la = asl->P.lalist; la; la = la->lnext) {

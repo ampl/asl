@@ -44,7 +44,7 @@ extern "C" {
 #endif
 
 #ifdef MULTIPLE_THREADS
-/* Threaded hvinit (hesvecth > 0 and sph_opts & 256).  A ParHvInit block */
+/* Threaded hvinit (hesvecth > 1 and sph_opts & 256).  A ParHvInit block */
 /* belongs to one EvalWorkspace (ew->parhvinit) and lives until ASL_free */
 /* (M1alloc).  tpv1[0] is the caller's thread, evaluating in ew itself; */
 /* tpv1[j], j >= 1, evaluate in copies of ew (hvi_helpers).  All write */
@@ -282,7 +282,7 @@ hvi_ranges(ASL_pfgh *asl, ParHvInit *tp)
 /* critical: about 1/(2m) of the ranges left, at least one (a guided */
 /* self-scheduling with half its chunks, close to factoring: Hummel, */
 /* Schonberg, Flynn, CACM 35(8), 1992), so that a few dozen hand-outs */
-/* do (29-88 on models of 8000-200000 ranges with 4 threads), and the last */
+/* do (64-88 on models of 8000-200000 ranges with 4 threads), and the last */
 /* chunks are small enough to balance the threads.  Each range's */
 /* Hessian has its own place, so which thread computes it does not */
 /* change the result. */
