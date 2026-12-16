@@ -95,7 +95,7 @@ cmake --build build-spec --config Release
 
 Current CMake uses `BUILD_ASL_EXAMPLES`; the README and some CI commands use the historical name `BUILD_EXAMPLES`. Use the current option to request examples. Examples enable f2c support and additional targets. To build only the default libraries, omit the examples option.
 
-Optional configurations include `BUILD_CPP`, `BUILD_SHARED_LIBS`, `BUILD_MT_LIBS`, and, on Windows, `BUILD_DYNRT_LIBS`. Choose only variants compatible with the consumer's API/runtime. A selected configuration may require additional compiler/runtime support. For installation into a local staging directory:
+Optional configurations include `BUILD_CPP`, `BUILD_SHARED_LIBS`, `BUILD_MT_LIBS`, on Windows `BUILD_DYNRT_LIBS`, and on macOS `USE_OPENMP_MACOS` (OpenMP helper threads in the multithread variants, with a runtime dependency on libomp; off by default). Choose only variants compatible with the consumer's API/runtime. A selected configuration may require additional compiler/runtime support. For installation into a local staging directory:
 
 ```console
 cmake --install build-spec --config Release --prefix build-spec/install
