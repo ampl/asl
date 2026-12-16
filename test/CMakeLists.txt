@@ -441,6 +441,14 @@ function(aslReadTest fixture lib reader expectation)
     PASS_REGULAR_EXPRESSION "${expectation}")
 endfunction()
 
+# hesvecth -1: products and hvinit with sph_opts 256 stay serial.
+if(TARGET hvthreads-asl2-mt)
+  add_test(NAME hvthreads.plsos1.asl2-mt-pfgh-neg
+    COMMAND hvthreads-asl2-mt ${ASL_TEST_NL_DIR}/plsos1 -1)
+  set_tests_properties(hvthreads.plsos1.asl2-mt-pfgh-neg PROPERTIES
+    LABELS mt)
+endif()
+
 file(GLOB ASL_TEST_FIXTURES RELATIVE ${ASL_TEST_NL_DIR} ${ASL_TEST_NL_DIR}/*.nl)
 foreach(file ${ASL_TEST_FIXTURES})
   string(REGEX REPLACE "\\.nl$" "" fixture ${file})

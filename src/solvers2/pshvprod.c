@@ -2112,7 +2112,7 @@ hv_cuts(ParHvInfo *tp, ASL_pfgh *asl, int n, real W, int m, int *cut)
 	}
 
 /* Reals per padding unit, a power of two: 128 bytes, two lines of */
-/* 64 bytes, since x86-64 processors prefetch lines in pairs and some */
+/* 64 bytes, since Intel processors prefetch lines in pairs and some */
 /* ARM64 processors have 128-byte lines (as crossbeam's CachePadded). */
 /* It costs at most 15 reals per vector. */
 #ifndef HV_LINE
@@ -2484,8 +2484,11 @@ hv_nthreads(ASL_pfgh *asl, EvalWorkspace *ew, const real *y, ParHvInfo **ptp)
 	int m;
 
 	/* at most one thread per range; none for fewer than two ranges */
-	if ((m = ASL_helper_threads(asl->P.hesvecth)) > asl->P.nran)
-		m = asl->P.nran;
+	/* or hesvecth < 2 (nran is a size_t: compare only m > 1, or a */
+	/* negative hesvecth would become one thread per range) */
+	if ((m = ASL_helper_threads(asl->P.hesvecth)) > 1
+	 && (size_t)m > asl->P.nran)
+		m = (int)asl->P.nran;
 	/* Serial also with sph_opts & 128 (no threaded Hessian-vector */
 	/* products) and when hv_stale says the threads cannot do it. */
 	if (m < 2 || (asl->P.sph_opts & 128) || hv_stale(asl, ew))
@@ -2515,7 +2518,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 	Varval *V, *v;
 	const real *owi;
 	int j, kp, kw, n, no, noe, nov, ns, nv, *ov, *ove;
-	linarg *la, **lap, **lape;
+	linarg *la, *lal, **lap, **lape;
 	ps_func *ps;
 	psg_elem *g, *ge;
 	range *r;
@@ -2558,7 +2561,24 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		}
 	ew->nhvprod++;
 	memset(hv, 0, nv*sizeof(real));
-	for(la = asl->P.lalist; la; la = la->lnext) {
+	/* The two passes over the linear arguments (lal) serve pshv_prod */
+	/* in the serial loop: directions of the linear arguments here, */
+	/* their adjoints into hv after the groups.  The threads form each */
+	/* range's directions from p (hv_range), and the objective and */
+	/* constraint groups read only W and p: threaded, neither pass is */
+	/* made.  They go together: the second would otherwise add the */
+	/* aO that an earlier serial product left. */
+	lal = asl->P.lalist;
+#ifdef MULTIPLE_THREADS
+	if ((m = hv_nthreads(asl, ew, y, &tp))) {
+		/* the constraint groups in the same threads as the ranges */
+		cgdone = y && asl->P.ncongroups;
+		maxit = hv_par(tp, m, hv, p, cgdone ? y : 0, W);
+		lal = 0;
+		goto pdone;
+		}
+#endif
+	for(la = lal; la; la = la->lnext) {
 		ov = la->ov;
 		ove = ov + la->nnz;
 		oc = la->oc;
@@ -2569,14 +2589,6 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		v->dO = t;
 		v->aO = v->adO = 0;
 		}
-#ifdef MULTIPLE_THREADS
-	if ((m = hv_nthreads(asl, ew, y, &tp))) {
-		/* the constraint groups in the same threads as the ranges */
-		cgdone = y && asl->P.ncongroups;
-		maxit = hv_par(tp, m, hv, p, cgdone ? y : 0, W);
-		goto pdone;
-		}
-#endif
 	s = &W[asl->P.dOscratch];
 	kw = kp + 1;
 	w = (real*)new_mblk(kw);
@@ -2659,7 +2671,7 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 	    }
 	if (asl->P.ncongroups && y && !cgdone)
 		hv_congroups(asl, W, p, y, a->i.lscale, 0, n_con, hv);
-	for(la = asl->P.lalist; la; la = la->lnext)
+	for(la = lal; la; la = la->lnext)
 		if ((t = V[la->u.v].aO)) {
 			ov = la->ov;
 			ove = ov + la->nnz;

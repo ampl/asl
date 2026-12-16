@@ -357,7 +357,9 @@ point, are skipped (status 4); a mismatch found before an evaluation error
 is a failure. `hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0` reads
 `feat_compl` with `ASL_cc_simplify`, whose slack variables come after
 `c_vars` and `o_vars`, at `ihd_limit` 0 (products without stored range
-Hessians).
+Hessians). `hvthreads.plsos1.asl2-mt-pfgh-neg` sets
+`hesvecth` to -1: products and `hvinit` with `sph_opts` 256 must stay
+serial.
 
 ### Tolerances
 

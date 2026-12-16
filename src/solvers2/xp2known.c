@@ -301,8 +301,8 @@ hvitodo(ParHvInit *tp, Thparshv2 *tp1)
 	}
 
 /* Workspaces of helper threads 1, ..., m-1: copies of the caller's (ew), */
-/* made here before the threads start.  Made by the threads themselves, */
-/* they raced with worker 0, which works in ew itself meanwhile. */
+/* made here before the threads start: made by the threads themselves, */
+/* they would race with worker 0, which works in ew itself meanwhile. */
  static void
 hvi_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv2 *tp1, int m)
 {
@@ -445,13 +445,15 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 	w = ew->w;
 	V = (Varval*)w;
 #ifdef MULTIPLE_THREADS
-	/* at most one thread per range; none without ranges */
-	if ((m = ASL_helper_threads(asl->P.hesvecth)) > asl->P.nran)
-		m = asl->P.nran;
+	/* at most one thread per range; serial for hesvecth < 2 (also */
+	/* negative: nran is a size_t, so compare only m > 1) */
+	if ((m = ASL_helper_threads(asl->P.hesvecth)) > 1
+	 && (size_t)m > asl->P.nran)
+		m = (int)asl->P.nran;
 	/* Threaded only with sph_opts & 256: by default the internal */
 	/* Hessians are computed serially, which was faster on a large */
 	/* example. */
-	if (m <= 0 || !(asl->P.sph_opts & 256))
+	if (m < 2 || !(asl->P.sph_opts & 256))
 		m = 0;
 	else {
 		if ((phvi = ew->parhvinit) && m <= phvi->thpv1max)
@@ -492,7 +494,7 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 		tp1 = phvi->tpv1;
 		hvi_helpers(asl, ew, tp1, m);
 		/* Ranges are handed out in chunks by hvitodo, under omp */
-		/* critical or the mutex: each thread takes one and asks for */
+		/* critical or the mutex: each thread takes a chunk and asks for */
 		/* the next when it is done (tstart4); maxit = 1 + the highest */
 		/* thread number that got work.  pthreads: helpers are started */
 		/* only while ranges remain; the caller works as thread 0. */

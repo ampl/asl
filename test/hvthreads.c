@@ -64,7 +64,8 @@
  * Hessian), at least one case must have taken the threaded path (more
  * than one thread used, thusedhv), and one of the products without
  * hvinit (cases n, h, u, x, z, s, v) too.
- * Exit status: 3 on a mismatch or when threads were not used; 4 when
+ * Exit status: 3 on a mismatch, when threads were not used, or when they
+ * were used with nthreads < 2 (cases n and f only); 4 when
  * nothing was compared (no constraints, or an evaluation error before
  * any mismatch).
  */
@@ -560,6 +561,11 @@ main(int argc, char **argv)
 		}
 	if (((ASL_pfgh*)asl)->P.nran < 2)
 		cases = "n";
+	/* nthreads < 2, also negative: products and threaded-hvinit */
+	/* requests must stay serial (a negative hesvecth once became */
+	/* one thread per range) */
+	if (nth < 2)
+		cases = "nf";
 	/* threads are expected when they can take two ranges or more */
 	expect = nth > 1 && ihdlim > 0 && ((ASL_pfgh*)asl)->P.nran >= 2
 		&& all_stored();	/* ihd_limit 0: no stored Hessians */
@@ -594,6 +600,10 @@ main(int argc, char **argv)
 		}
 	if (expect && !threaded) {
 		printf("threads were not used\n");
+		bad = 1;
+		}
+	else if (nth < 2 && threaded) {
+		printf("threads were used with hesvecth %d\n", nth);
 		bad = 1;
 		}
 	else if (expect && !prodthreads) {
