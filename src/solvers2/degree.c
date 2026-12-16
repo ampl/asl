@@ -584,8 +584,11 @@ degree_ASL(ASL *asl, int co, void **pv)
 				for(b = g->pi.b; b && b < g->pi.be; ++b) {
 					/* With derivative ops, b is an
 					 * expression: its kind from kind2.
-					 * Without, it is one cell (OPRET,
-					 * perhaps after a jump): w[o[1]]. */
+					 * Without, it is one cell: OPRET
+					 * (new_opblock starts an element at
+					 * its first real op, so a jump is
+					 * not expected; one is followed to
+					 * its target) and w[o[1]]. */
 					if (b->o.f) {
 						/* case 1 falls through */
 						switch(kind2(b->o.e, w, 0)) {
@@ -601,13 +604,15 @@ degree_ASL(ASL *asl, int co, void **pv)
 							break;
 						case OP_GOTO:
 						case OPGOTO2:
-							if (**(int**)(o+1) != OPRET)
+							o = *(int**)(o+1);
+							if (*o != OPRET)
 								goto ret3;
 							break;
 #ifdef X64_bit_pointers
 						case OP_GOTOalign:
 						case OPGOTO2align:
-							if (**(int**)(o+2) != OPRET)
+							o = *(int**)(o+2);
+							if (*o != OPRET)
 								goto ret3;
 							break;
 #endif

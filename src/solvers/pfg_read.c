@@ -3021,7 +3021,9 @@ ewalk(Static *S, expr *e, int deriv)
 				op = Intcast arg->op;
 				ewalk(S, arg, deriv);
 				arg->op = (efunc *)(size_t)op;
-				if (arg->a != noa)
+				/* a number (e.g. an argument that afree made */
+				/* constant) has no a: its field holds the value */
+				if (op != f_OPNUM && arg->a != noa)
 					i += deriv;
 				}
 			rvf->a = i ? lasta++ : noa;
