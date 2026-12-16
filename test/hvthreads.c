@@ -583,6 +583,12 @@ main(int argc, char **argv)
 		ihdlim = atoi(argv[3]);
 	if (argc > 4 && *argv[4] == 'c')
 		rflags = ASL_cc_simplify;
+#ifdef _OPENMP
+	/* With OMP_DYNAMIC true, a runtime (libgomp) may give a parallel */
+	/* region fewer threads than asked for; the checks that the */
+	/* threads ran would then fail although the products are right. */
+	omp_set_dynamic(0);
+#endif
 	open_model(0, 0);
 	if (!n_con) {
 		printf("nothing to check: no constraints\n");
