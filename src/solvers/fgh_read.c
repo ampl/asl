@@ -240,8 +240,10 @@ new_expr(int opcode, expr *L, expr *R, int deriv)
 #include "op_type.hd"
 	};
 
+ static expr *eread(EdRead *R, int deriv);
+
  static expr *
-eread(EdRead *R, int deriv)
+eread1(EdRead *R, int deriv)
 {
 	arglist *al;
 	argpair *ap, *da, *sap;
@@ -655,9 +657,6 @@ eread(EdRead *R, int deriv)
 				rvif->a = nv1;
 				rvif->D = 0;
 				last_e = rvif->bak;
-				/* Outside the hv_fwd chain, but an enclosing if */
-				/* that chooses it reads its dO (as of a number). */
-				rvif->dO.r = 0;
 				}
 			return (expr *)rvif;
 
@@ -706,6 +705,22 @@ eread(EdRead *R, int deriv)
 			}
 	badline(R);
 	return 0;
+	}
+
+/* eread1, and then: a node without derivatives (a == nv1) stays out */
+/* of the hv_fwd chain, so nothing sets its dO; but an enclosing if or */
+/* min/max that chooses it reads that dO (Hv_if, Hv_vararg), and so do */
+/* sums over it: it is 0, as for a number.  Numbers, strings and */
+/* variables have no such dO. */
+ static expr *
+eread(EdRead *R, int deriv)
+{
+	expr *e = eread1(R, deriv);
+
+	if (e->a == nv1 && e->op != f_OPNUM && e->op != (efunc*)f_OPHOL
+	 && e->op != f_OPVARVAL)
+		e->dO.r = 0;
+	return e;
 	}
 
  static list *

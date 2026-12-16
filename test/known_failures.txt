@@ -593,6 +593,10 @@ scale.op_if_ifcst.asl-fg.conival
 scale.op_if_ifcst.asl-fgh.conival
 scale.op_if_ifcst.asl-pfgh.conival
 scale.op_if_ifcst.asl2-pfgh.conival
+scale.op_if_ifcst2.asl-fg.conival
+scale.op_if_ifcst2.asl-fgh.conival
+scale.op_if_ifcst2.asl-pfgh.conival
+scale.op_if_ifcst2.asl2-pfgh.conival
 scale.op_intdiv.asl-fg.conival
 scale.op_intdiv.asl-fgh.conival
 scale.op_intdiv.asl-pfgh.conival
@@ -1541,6 +1545,10 @@ rtrip.ind_linarg.asl2-fg.g
 rtrip.ind_linarg.asl2-fg.gk
 rtrip.ind_linarg.asl2-fg.text
 rtrip.ind_linarg.asl2-pfgh.g
+rtrip.op_if_ifcst2.asl2-fg.b
+rtrip.op_if_ifcst2.asl2-fg.g
+rtrip.op_if_ifcst2.asl2-fg.gk
+rtrip.op_if_ifcst2.asl2-pfgh.g
 rtrip.op_max2.asl2-fg.b
 rtrip.op_max2.asl2-fg.g
 rtrip.op_max2.asl2-fg.gk

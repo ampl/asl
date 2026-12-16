@@ -116,6 +116,7 @@ ops/op_if_funcstthen 20261204
 ops/op_if_funthen 20261204
 ops/op_if_funvar 20261125
 ops/op_if_ifcst 20261204
+ops/op_if_ifcst2 20261204
 ops/op_intdiv 20261125
 ops/op_intdiv_con 20261125
 ops/op_intdiv_cv 20261125
