@@ -275,7 +275,7 @@ hvi_ranges(ASL_pfgh *asl, ParHvInit *tp)
 	for(ihi = asl->P.ihi1; ihi && (r = ihi->r) && r->hest; ihi = ihi->next)
 		for(; r; r = r->rlist.prev)
 			*rv++ = r;
-	tp->nr = rv - tp->rv;
+	tp->nr = (int)(rv - tp->rv);
 	}
 
 /* The next chunk of ranges for thread tp1, under the mutex or omp */

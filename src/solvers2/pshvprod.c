@@ -2073,7 +2073,7 @@ hv_info(ASL_pfgh *asl, EvalWorkspace *ew)
 	Ihinfo *ihi;
 	ParHvInfo *tp;
 	range *r, **rv;
-	int d, i;
+	int d;
 
 	tp = (ParHvInfo*)M1zapalloc(sizeof(ParHvInfo)
 			+ asl->P.nran*sizeof(range*));
@@ -2086,7 +2086,7 @@ hv_info(ASL_pfgh *asl, EvalWorkspace *ew)
 			if ((d = r->n < r->nv ? r->n : r->nv) > tp->dmax)
 				tp->dmax = d;
 			}
-	tp->nr = rv - tp->rv;
+	tp->nr = (int)(rv - tp->rv);
 	hv_sizes(asl, tp);
 	return ew->parhvinfo = tp;
 	}
@@ -2237,6 +2237,7 @@ hv_par(ParHvInfo *tp, int m, real *hv, const real *p, const real *y, real *W)
 	tp->y = y;
 	tp->W = W;
 #ifdef ALLOW_OPENMP
+	(void)th;	/* the slices find their arrays through tp->th */
 	nused = m;
 #pragma omp parallel num_threads(m)
  {
@@ -2561,13 +2562,15 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 		}
 	ew->nhvprod++;
 	memset(hv, 0, nv*sizeof(real));
-	/* The two passes over the linear arguments (lal) serve pshv_prod */
-	/* in the serial loop: directions of the linear arguments here, */
-	/* their adjoints into hv after the groups.  The threads form each */
-	/* range's directions from p (hv_range), and the objective and */
-	/* constraint groups read only W and p: threaded, neither pass is */
-	/* made.  They go together: the second would otherwise add the */
-	/* aO that an earlier serial product left. */
+	/* Two passes over the linear arguments (lal) belong to the serial */
+	/* loop: their directions dO here, and after the groups their */
+	/* adjoints aO added into the variables' aO cells of the workspace */
+	/* (not into hv: the loop adds each range's terms to hv itself). */
+	/* The threads form each range's directions from p (hv_range), and */
+	/* the objective and constraint groups read only W and p, so a */
+	/* threaded product makes neither pass.  Both are skipped together: */
+	/* the second alone would add aO values left by an earlier serial */
+	/* product. */
 	lal = asl->P.lalist;
 #ifdef MULTIPLE_THREADS
 	if ((m = hv_nthreads(asl, ew, y, &tp))) {

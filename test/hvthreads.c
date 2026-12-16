@@ -13,7 +13,8 @@
  * is set, so that the small fixtures are threaded too (the library keeps
  * products of little work serial), except in case t.
  *   n      one product, also for models with fewer than two ranges or
- *          none (the only case run for them);
+ *          none (the only case run for them; with nthreads < 2 only n
+ *          and f run, and no call may use threads);
  *   p, P   a second hvcomp with a new direction array, or the same array
  *          changed in place;
  *   y, Y   likewise with the constraint weights;
@@ -449,6 +450,7 @@ inits(int kase)
 		eval_at(0, Xb);
 		}
 	hvinit_ew(e ? e : asl->i.Ew0, no, 0, Ya);
+	note_threads();	/* hvinit's threads: hvcomp resets thusedhv */
 	hvcomp_ew(e ? e : asl->i.Ew0, hv, Pa, no, 0, Ya);
 	note_threads();
 	compare(kase, kase == 'f' ? Xa : Xb, Pa, Ya, hv);
