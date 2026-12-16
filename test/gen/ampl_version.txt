@@ -180,6 +180,8 @@ ops/op_mod_ve 20261125
 ops/op_mod_vv 20261125
 ops/op_plterm 20261125
 ops/op_plterm_dv 20261204
+ops/op_plterm_dvconst 20261204
+ops/op_plterm_dvzero 20261204
 ops/op_plterm_s1 20261125
 ops/op_plterm_s2 20261125
 ops/op_pow 20261125

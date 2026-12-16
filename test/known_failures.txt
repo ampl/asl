@@ -749,6 +749,14 @@ scale.op_plterm_dv.asl-fg.conival
 scale.op_plterm_dv.asl-fgh.conival
 scale.op_plterm_dv.asl-pfgh.conival
 scale.op_plterm_dv.asl2-pfgh.conival
+scale.op_plterm_dvconst.asl-fg.conival
+scale.op_plterm_dvconst.asl-fgh.conival
+scale.op_plterm_dvconst.asl-pfgh.conival
+scale.op_plterm_dvconst.asl2-pfgh.conival
+scale.op_plterm_dvzero.asl-fg.conival
+scale.op_plterm_dvzero.asl-fgh.conival
+scale.op_plterm_dvzero.asl-pfgh.conival
+scale.op_plterm_dvzero.asl2-pfgh.conival
 scale.op_plterm_s1.asl-fg.conival
 scale.op_plterm_s1.asl-fgh.conival
 scale.op_plterm_s1.asl-pfgh.conival
@@ -1335,6 +1343,12 @@ scale.op_plterm.asl2-pfgh.lag2
 scale.op_plterm_dv.asl-fgh.lag2
 scale.op_plterm_dv.asl-pfgh.lag2
 scale.op_plterm_dv.asl2-pfgh.lag2
+scale.op_plterm_dvconst.asl-fgh.lag2
+scale.op_plterm_dvconst.asl-pfgh.lag2
+scale.op_plterm_dvconst.asl2-pfgh.lag2
+scale.op_plterm_dvzero.asl-fgh.lag2
+scale.op_plterm_dvzero.asl-pfgh.lag2
+scale.op_plterm_dvzero.asl2-pfgh.lag2
 scale.op_plterm_s1.asl-fgh.lag2
 scale.op_plterm_s1.asl-pfgh.lag2
 scale.op_plterm_s1.asl2-pfgh.lag2

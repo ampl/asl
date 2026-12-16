@@ -2865,8 +2865,15 @@ ewalk(Static *S, expr *e, int deriv)
 			break;
 
 		case 4: /* piece-wise linear */
-			ewalk(S, e->R.e, deriv);	/* should be a no-op */
-			if (deriv) {
+			/* The argument is a variable, or what la_replace */
+			/* left for a linear defined variable: s*v + c as */
+			/* OPMULT/OPPLUS/OPUMINUS nodes, which need their */
+			/* derivative slots, or a number when the form */
+			/* vanished (afree), which has neither slot nor */
+			/* derivative. */
+			ewalk(S, e->R.e, deriv);
+			e->a = noa;
+			if (deriv && e->R.e->op != OPNUM) {	/* (ewalk converted op) */
 				new_derp(S, e->R.e->a, e->a = lasta++, &e->dL);
 #ifdef PSHVREAD
 				e->bak = last_e;
