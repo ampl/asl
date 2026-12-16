@@ -384,6 +384,13 @@ hv_fwd1(ASL_fgh *asl, cde *d)
 		while(++c < ce);
 	}
 
+/* Backward pass of the Hessian-vector product over the defined
+ * variables i .. i+n-1, last first, so that a defined variable has
+ * received the contributions of every later one that uses it before
+ * it passes them on.  adO is the adjoint (the weight of the node in
+ * the weighted sum), aO its derivative along p (for a variable, its
+ * element of H p).  hv2comp and hv_fwd0 zero them first: every use
+ * adds to them. */
  static void
 hv_back0(ASL_fgh *asl, int i, int n)
 {
@@ -402,6 +409,10 @@ hv_back0(ASL_fgh *asl, int i, int n)
 		if ((t = v->aO) && (L = c->L))
 			for(Le = L + c->nlin; L < Le; L++)
 				((expr_v*)L->v.vp)->aO += t * L->fac;
+		/* c->ee: the last operation of this defined variable's own
+		 * expression, used by nothing else: its adjoints are set.
+		 * c->ee == 0: the expression has no operation, and c->e is a
+		 * constant, a variable or a defined variable. */
 		if ((e = c->ee)) {
 			e->aO = t;
 			e->adO = v->adO;
@@ -437,6 +448,10 @@ hv_back1(ASL_fgh *asl, cde *d)
 		if ((t = v->aO) && (L = c->L))
 			for(Le = L + c->nlin; L < Le; L++)
 				((expr_v*)L->v.vp)->aO += t * L->fac;
+		/* c->ee: the last operation of this defined variable's own
+		 * expression, used by nothing else: its adjoints are set.
+		 * c->ee == 0: the expression has no operation, and c->e is a
+		 * constant, a variable or a defined variable. */
 		if ((e = c->ee)) {
 			e->aO = t;
 			e->adO = v->adO;

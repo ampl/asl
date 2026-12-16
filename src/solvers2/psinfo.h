@@ -173,7 +173,8 @@ Psbinfo {
 psg_elem {		/* group element details of partially-separable func */
 	real	g0;	/* constant term */
 	real	scale;
-	Psbinfo pi;
+	Psbinfo pi;	/* nonlinear elements of the sum inside g: */
+			/* pi.b through pi.be (none: both 0) */
 	int	gm;	/* w[gm] = esum = result of summing g0, E and L */
 			/* w[gm+1] = g1 = first derivative of g */
 			/* w[gm+2] = g2 = 2nd derivative of g */

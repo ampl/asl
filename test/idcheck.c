@@ -344,9 +344,10 @@ dut_check(real *H, real *ow, real *y)
  * new point (xknown, no evaluation there before: a solver that asks for
  * the Hessian of one objective at a time) with the same OW and Y: each
  * must give what the same call gives as the first one at that point,
- * and not reuse the state of the call for the objective before.  (How
- * OW[k] weights objective k differs between the readers: the
- * comparison is with the same call.)  Ends at x again. */
+ * and not reuse the state of the call for the objective before.  (With
+ * nobj = k, fgh ignores OW and uses weight 1, pfgh uses OW[k]: so each
+ * call is compared with the same call, not with OW = e_k.)  Ends at x
+ * again. */
  static void
 nobj_ow_check(real *x, real *ow, real *y)
 {

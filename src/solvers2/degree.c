@@ -395,6 +395,12 @@ degree_ASL(ASL *asl, int co, void **pv)
 		wd = w + sf*nd;
 	else {
 		w = (char*)Malloc(L);
+		/* w[k]: the kind (0 constant, 1 linear, 2 quadratic,
+		 * 3 other) of the value at offset k of the evaluation
+		 * workspace; variable or defined variable j is at w[sf*j]
+		 * (pfgh offsets count 4 per variable).  Variables are
+		 * linear; 15 at the start of a block of defined variables
+		 * (comb, comc, como): its kinds are not computed yet. */
 		memset(w, 1, sf*nv);
 		wd = w + sf*nd;
 		if (nb > 0)
@@ -576,7 +582,12 @@ degree_ASL(ASL *asl, int co, void **pv)
 				/* constant) for the group to be quadratic, as */
 				/* nqpcheck and mqpcheckv require. */
 				for(b = g->pi.b; b && b < g->pi.be; ++b) {
+					/* With derivative ops, b is an
+					 * expression: its kind from kind2.
+					 * Without, it is one cell (OPRET,
+					 * perhaps after a jump): w[o[1]]. */
 					if (b->o.f) {
+						/* case 1 falls through */
 						switch(kind2(b->o.e, w, 0)) {
 						  case 1: rv = 2;
 						  case 0: continue;
@@ -603,6 +614,7 @@ degree_ASL(ASL *asl, int co, void **pv)
 						default:
 							goto ret3;
 						}
+					/* case 1 falls through */
 					switch(w[o[1]]) {
 					  case 1: rv = 2;
 					  case 0: break;

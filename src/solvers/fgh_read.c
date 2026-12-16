@@ -49,6 +49,11 @@ extern void con2grd_nomap_ASL(ASL*, int, const real *, real*, fint*);
  static int amax1, imap_len, k_seen, lasta, lasta0, lasta00, lastj,
 	max_var, nocopy, nv0, nv01, nv0b, nv0c, nv1, nzc, nzclim;
  static int co_first = 1;
+/* zc[k] != 0: variable or shared defined variable k (k < nv01) is used
+ * by the expression being read; zci[0 .. nzc-1] lists those k.  For
+ * the defined variables among them, comsubs and crefs copy their
+ * derivative ops into the entity; a use not recorded here leaves
+ * imap unset for its adjoints. */
  static int *imap, *zc, *zci;
 
  static expr *(*holread) ANSI((EdRead*));
@@ -584,8 +589,9 @@ eread(EdRead *R, int deriv)
 			rv->R.e = (expr *)(var_e + k);
 			rv->a = nv1;	/* no derivative unless deriv */
 			if (deriv) {
-				/* the adjoint of variable k: a defined variable's is
-				 * var_e[k].a (cexp_read), not k */
+				/* var_e[k].a: k for a variable; cexp_read and
+				 * cexp1_read set it to the adjoint slot of a
+				 * defined variable */
 				new_derp(var_e[k].a, rv->a = lasta++, &rv->dL);
 				rv->bak = last_e;
 				last_e = rv;

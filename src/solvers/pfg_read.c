@@ -1237,6 +1237,13 @@ compress(Static *S, ograd *og, real *cp, int *comvar)
 	return og;
 	}
 
+/* og is the linear form of *ep (awalk), or 0 when *ep is not linear.
+ * Substitutes linear defined variables (compress), scales the form so
+ * its largest coefficient is 1 (lt_scale) and finds or makes its
+ * linarg.  When ep is given and the form has several variables or
+ * used a defined variable, *ep is recorded for la_replace; when the
+ * form vanishes, *ep becomes its constant.  Returns the linarg when
+ * the form has several variables, else 0. */
  static linarg *
 afree(Static *S, ograd *og, expr **ep)
 {
@@ -1729,6 +1736,12 @@ zc_upgrade(Static *S)
 	zc_lim = n;
 	}
 
+/* Replaces each expression recorded in la->refs (by afree) by the
+ * linear form it stands for: r->scale * v + r->c, where v is the
+ * variable of la (a new one, max_var + nndv, when la has several
+ * nonzeros, else that variable).  The result is built of OPUMINUS,
+ * OPMULT and OPPLUS nodes around v, so an operator whose operand was
+ * a variable must evaluate the operand (see f_OPPLTERM in rops2.c). */
  static void
 la_replace(Static *S, linarg *la)
 {

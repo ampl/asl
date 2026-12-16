@@ -55,9 +55,9 @@ of or in connection with the use or performance of this software.
  struct
 la_ref {
 	la_ref *next;
-	expr **ep;
-	real c;
-	real scale;
+	expr **ep;	/* where the linear form is used (afree) */
+	real c;	/* its constant */
+	real scale;	/* *ep = scale * (linarg variable) + c */
 	};
 
  struct
@@ -275,10 +275,10 @@ ps_info {
 	int sph_opts;	/* options affecting threaded sphes and sphes_setup */
 	int thused;	/* number of threads most recenly used for Hessian computations */
 	int *zlsave;	/* for S->_zl */
-	real *oyow;	/* for xpsg_check */
-	int onobj;	/* for xpsg_check */
-	int onxval;	/* for xpsg_check */
-	int nynz;	/* for xpsg_check */
+	real *oyow;	/* xpsg_check key: ow (nlo), then y (nlc) */
+	int onobj;	/* xpsg_check key: tno (see xpsg_check) */
+	int onxval;	/* xpsg_check key: nxval of the point */
+	int nynz;	/* xpsg_check: nonzeros of the saved y */
 	int ndhmax;	/* set by hvpinit_ASL */
 #endif /* PSHVREAD */
 	split_ce *Split_ce;	/* for sphes_setup */

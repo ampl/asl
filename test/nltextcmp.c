@@ -211,6 +211,10 @@ read_nl(const char *path, Nl *nl)
 		strip(line, &payload);
 		if (!*line && !continuation)
 			continue;
+		/* Not inside a string continued from or to another line.
+		 * A string that ends on this line can have number tokens
+		 * rewritten too: harmless, as both files are treated
+		 * alike and the h<n>: length prefix is kept. */
 		if (!continuation && !payload)
 			norm_numbers(line, sizeof(line));
 		if (++k <= HeaderLines) {

@@ -35,6 +35,10 @@ dyad {
 	ograd *Lq, *Rq;
 	} dyad;
 
+/* A polynomial of degree at most 2: L, the constant (varno -1) and
+ * linear part, Q, the products.  The walks (ewalk1, ewalk2, tval2) and
+ * cterms[] return 0 for anything else, so a function or defined
+ * variable that is identically 0 must still get a term. */
  typedef struct
 term {
 	dyad	*Q, *Qe;
@@ -336,7 +340,7 @@ comterm2(Static *S, int i)
 			}
 		}
 	if (!T)	/* identically zero, e.g. d1 = d0 - x with d0 = x: */
-		/* the constant 0, not "non-quadratic" */
+		/* the term 0; a null T means "not quadratic" */
 		T = new_term(S, new_og(S, 0, -1, 0.));
 	return T;
 	}
@@ -1130,6 +1134,10 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 				for(lce = lc + lp->n; lc < lce; ++lc)
 					og = new_og(S, og, lc->varno, lc->coef);;
 				}
+			/* og: the sum inside the square, linear; count merges
+			 * repeated variables and drops zeros.  Nothing left:
+			 * the group is identically 0.  T1 is then reused as
+			 * the term scale*og*og, one dyad of og and scale*og. */
 			count(S, &og);
 			if (!og)
 				continue;
@@ -1169,7 +1177,8 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 			}
 		if (zerodiv)
 			goto done;
-		if (!T)	/* every group cancelled, e.g. (x - d)^2 with d = x */
+		if (!T)	/* nothing left: every group vanished (e.g. */
+			/* (x - d)^2 with d = x) and no element: Q is empty */
 			T = new_term(S, 0);
 		}
 	else if (!(T = ewalk1(S, e)) || zerodiv) {
