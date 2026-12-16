@@ -2644,8 +2644,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
  pdone:
 #endif
 	/* Objective groups stay serial, also after threads, and are not */
-	/* in the work estimate: there are few of them (one per objective */
-	/* term of the form sum of squares or the like). */
+	/* in the work estimate.  Usually there are few, but a least- */
+	/* squares objective has one per residual. */
 	if (asl->P.nobjgroups) {
 	    if (nobj >= 0 && nobj < n_obj) {
 		owi = ow ? ow + nobj : &edag_one_ASL;

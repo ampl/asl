@@ -78,7 +78,7 @@ struct ParHvInit {
 	real *ow;
 	real *y;
 	int nobj;
-	real *W;		/* ew->w (tstart4 uses tp->ew->w) */
+	real *W;		/* ew->w (hvi_range uses tp->ew->w) */
 	real align;		/* make sure (ParHvInit*)+1 is properly aligned */
 	};
 extern void wk_init_ASL(real*, int*, real);

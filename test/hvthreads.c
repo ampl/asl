@@ -234,6 +234,11 @@ two_products(int kase)
 	eval_at(0, Xa);
 	hvcomp(hv, p, no, 0, y);
 	note_threads();
+	/* p, P: the stored Hessians are still current, so the compared */
+	/* product must use threads too.  y, Y: new weights make them */
+	/* stale, and the compared product is serial (hv_stale). */
+	if (kase == 'p' || kase == 'P')
+		casethr = 0;
 	if (kase == 'p')
 		hvcomp(hv, Pb, no, 0, y);
 	else if (kase == 'P') {
@@ -246,6 +251,8 @@ two_products(int kase)
 		memcpy(y, Yb, nc*sizeof(real));
 		hvcomp(hv, p, no, 0, y);
 		}
+	if (kase == 'p' || kase == 'P')
+		note_threads();
 	compare(kase, Xa, kase == 'p' || kase == 'P' ? Pb : Pa,
 		kase == 'p' || kase == 'P' ? Ya : Yb, hv);
 	ASL_free(&asl);
@@ -370,15 +377,23 @@ products(int kase)
 		compare(kase, Xa, Pa, Ya, hv);
 		goto done;
 		}
-	if (kase == 'h' || kase == 'u')
+	/* h, u: the compared products must use threads too; x, z: a */
+	/* new x makes the stored Hessians stale, so the second product */
+	/* is serial (hv_stale) */
+	if (kase == 'h' || kase == 'u') {
 		((ASL_pfgh*)asl)->P.hesvecth = 2;
+		casethr = 0;
+		}
 	else {
 		if (kase == 'z')
 			((ASL_pfgh*)asl)->P.hesvecth = 0;
 		eval_at(0, Xb);
 		}
 	hvcomp(hv, Pb, no, 0, Ya);
+	if (kase == 'h' || kase == 'u')
+		note_threads();
 	if (kase == 'u') {
+		casethr = 0;
 		((ASL_pfgh*)asl)->P.hesvecth = nth;
 		hvcomp(hv, Pb, no, 0, Ya);
 		note_threads();

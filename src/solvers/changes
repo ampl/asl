@@ -3431,6 +3431,9 @@ Current sph_opts bits:
 			used in Hessian-vector products.  The default is not
 			to do this in parallel because it slows evaluations
 			on a large example.
+	512 = 0x200 = no lower limit on the estimated work of a
+			parallel Hessian-vector product (added 20261217;
+			for tests: by default, small products stay serial).
 
 Note that parallel Hessian evaluations are not available in solvers.tgz.
 
@@ -3939,3 +3942,24 @@ on the variable (an if, a comparison) could choose the wrong branch,
 while the derivatives and the other uses of the variable were right
 (github issue #63); a constant expression such as 2*0.75 was counted
 twice.  The value now comes from the affine form.
+
+20261217
+  solvers2/pshvprod.c, xp2known.c:  threaded Hessian-vector products
+(hesvecth > 1) were 3 to 17 times slower than serial ones:  every call
+copied the whole workspace for each helper thread and handed out the
+ranges one at a time under a lock.  Now the threads share the caller's
+workspace and do contiguous slices of the ranges and constraint groups
+of about equal estimated work, each into its own result vector; the
+threads then add these up together.  For a fixed number of threads the
+result is the same on every run; it differs from the serial one by
+rounding.  Products of little estimated work stay serial; the new
+sph_opts bit 512 lifts this limit (for tests).  Threaded hvinit
+(sph_opts 256) hands out the ranges in chunks.  A hesvecth below 2,
+also a negative one, now means serial products and hvinit (a negative
+value gave one thread per range).
+  solvers2/pshvprod.c:  hvp0comp (products without stored range
+Hessians, e.g. with ihd_limit 0 or 1) after suf_sos had removed
+variables:  it read p and wrote hv beyond n_var.  With ASL_cc_simplify
+(mpec_adjust), it left the elements of hv for the added slack
+variables unset; they are now 0.  hvpcompd and hvpcomps with variable
+scaling now allocate their scaled copy of p for all n_var variables.

@@ -372,6 +372,8 @@ function(aslHvSeqTests fixture)
   # changed arguments, an explicit workspace, more or fewer threads in a
   # later call, hvinit with threads; ihd_limit 100 (every range has a
   # stored Hessian), 12 (the default) and 1 (most ranges have none).
+  # Two more: hvthreads.plsos1.asl2-mt-pfgh-neg below and
+  # hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0 in feat/CMakeLists.txt.
   if(TARGET hvthreads-asl2-mt)
     foreach(ihd 100 12 1)
       if(ihd EQUAL 100)
