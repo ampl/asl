@@ -7,7 +7,9 @@
  * default, or 1, larger ranges have none), sets hesvecth to nthreads
  * (default 4) and makes a short sequence of calls; the result of the
  * last call is compared with hvcomp on a separate copy with hesvecth 0
- * at the same point, direction and weights.
+ * at the same point, direction and weights.  With threads, sph_opts 512
+ * is set, so that the small fixtures are threaded too (the library keeps
+ * products of little work serial), except in case t.
  *   n      one product, also for models with fewer than two ranges or
  *          none (the only case run for them);
  *   p, P   a second hvcomp with a new direction array, or the same array
@@ -25,6 +27,11 @@
  *   x      hvcomp, a new x, hvcomp again (no hvinit);
  *   z      one product with threads, then a serial one at a new x in
  *          the same workspace (scratch the threads must leave clean);
+ *   t      one product without sph_opts 512 (serial or threaded as the
+ *          library decides from the size of the model);
+ *   o      one product called from inside an OpenMP parallel region:
+ *          with nested parallelism off (the default), the product's own
+ *          region has one thread, which must do every slice of the work;
  *   f, F   sph_opts 256: hvinit and hvcomp at x0 (f), then at x1 (F):
  *          the threads need the Hessians of funnels at this x;
  *   k      sph_opts 256: hvinit on an explicit workspace at x1 while
@@ -36,13 +43,17 @@
  * array and change its contents, which a check on pointers misses);
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
- * Hessian), at least one case must have taken the threaded path.
+ * Hessian), at least one case must have taken the threaded path (more
+ * than one thread used, thusedhv).
  * Exit status: 3 on a mismatch or when threads were not used; 4 when
  * nothing was compared (no constraints, or an evaluation error before
  * any mismatch).
  */
 #include <string.h>
 #include "asl_pfgh.h"
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 static ASL *asl;
 static char *stub;
@@ -65,7 +76,8 @@ open_model(int threads, int opts)
 		exit(2);
 	err_jmp1 = &evalerr;
 	((ASL_pfgh*)asl)->P.hesvecth = threads;
-	((ASL_pfgh*)asl)->P.sph_opts = opts;
+	/* 512: threads also for products of little work */
+	((ASL_pfgh*)asl)->P.sph_opts = threads ? opts | 512 : opts;
 	return asl;
 	}
 
@@ -90,14 +102,12 @@ eval_at(EvalWorkspace *ew, real *x)
 		}
 	}
 
-/* After the threaded calls of a case: whether they took the */
-/* threaded path (it allocates the block of thread information). */
+/* After the threaded calls of a case: whether the last product (or */
+/* hvinit) used more than one thread. */
  static void
-note_threads(EvalWorkspace *ew)
+note_threads(void)
 {
-	if (!ew)
-		ew = asl->i.Ew0;
-	if (ew->parhvinfo || ew->parhvinit)
+	if (((ASL_pfgh*)asl)->P.thusedhv > 1)
 		threaded = 1;
 	}
 
@@ -152,7 +162,7 @@ two_products(int kase)
 	memcpy(y, Ya, nc*sizeof(real));
 	eval_at(0, Xa);
 	hvcomp(hv, p, no, 0, y);
-	note_threads(0);
+	note_threads();
 	if (kase == 'p')
 		hvcomp(hv, Pb, no, 0, y);
 	else if (kase == 'P') {
@@ -185,7 +195,7 @@ init_twice(void)
 	hvcomp(hv, Pa, no, 0, Ya);
 	hvinit(no, 0, Yb);
 	hvcomp(hv, Pa, no, 0, Yb);
-	note_threads(0);
+	note_threads();
 	compare('i', Xa, Pa, Yb, hv);
 	ASL_free(&asl);
 	free(hv);
@@ -233,25 +243,38 @@ grow(int kase)
 	if (kase == 'G')
 		hvinit(no, 0, Ya);
 	hvcomp(hv, Pa, no, 0, Ya);
-	note_threads(0);
+	note_threads();
 	compare(kase, Xa, Pa, Ya, hv);
 	ASL_free(&asl);	/* a double free aborts here */
 	free(hv);
 	}
 
-/* Cases n, h, x, z: products without hvinit. */
+/* Cases n, h, x, z, t, o: products without hvinit. */
  static void
 products(int kase)
 {
 	real *hv = vec();
 	int no;
 
-	open_model(kase == 'z' ? 1 : nth, 0);
+	open_model(nth, 0);
+	if (kase == 't')
+		((ASL_pfgh*)asl)->P.sph_opts &= ~512;
 	no = n_obj ? 0 : -1;
 	eval_at(0, Xa);
+#ifdef _OPENMP
+	if (kase == 'o') {
+#pragma omp parallel num_threads(2)
+		{
+		if (omp_get_thread_num() == 0)
+			hvcomp(hv, Pa, no, 0, Ya);
+		}
+		}
+	else
+#endif
 	hvcomp(hv, Pa, no, 0, Ya);
-	note_threads(0);
-	if (kase == 'n') {
+	if (kase != 't' && kase != 'o')
+		note_threads();
+	if (kase == 'n' || kase == 't' || kase == 'o') {
 		compare(kase, Xa, Pa, Ya, hv);
 		goto done;
 		}
@@ -292,7 +315,7 @@ inits(int kase)
 		}
 	hvinit_ew(e ? e : asl->i.Ew0, no, 0, Ya);
 	hvcomp_ew(e ? e : asl->i.Ew0, hv, Pa, no, 0, Ya);
-	note_threads(e);
+	note_threads();
 	compare(kase, kase == 'f' ? Xa : Xb, Pa, Ya, hv);
 	ASL_free(&asl);
 	free(hv);
@@ -311,7 +334,7 @@ values_after_hvinit(int threads, int *nvals)
 	eval_at(0, Xa);
 	hvinit(no, 0, Ya);
 	if (threads)
-		note_threads(0);
+		note_threads();
 	/* only the first nlv cells hold variable values (xknown copies */
 	/* the nonlinear variables alone) */
 	n = nlvc > nlvo ? nlvc : nlvo;
@@ -381,7 +404,7 @@ setup(void)
  int
 main(int argc, char **argv)
 {
-	static char all[] = "npPyYiegGhxzfFkw";
+	static char all[] = "npPyYiegGhxztofFkw";
 	char *cases = all, *s;
 	int expect;
 
