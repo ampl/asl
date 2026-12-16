@@ -45,8 +45,10 @@ no_dialogs(void)
 	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX
 		| SEM_NOOPENFILEERRORBOX);
 #ifdef _MSC_VER
-	/* abort(): no message box and no report to Microsoft */
-	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+	/* abort(): no report to Microsoft.  Its message stays: a console */
+	/* program writes it to stderr, and in Debug builds the report hook */
+	/* below takes the place of its message box. */
+	_set_abort_behavior(0, _CALL_REPORTFAULT);
 #endif
 #if defined(_MSC_VER) && defined(_DEBUG)
 	/* Debug runtime: reports to stderr instead of an Abort/Retry/Ignore */

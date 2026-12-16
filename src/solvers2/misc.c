@@ -882,6 +882,10 @@ ASL_alloc(int k)
 #ifdef ALLOW_OPENMP
 	omp_init_lock(&a->i.MemLock);
 	omp_init_lock(&a->i.Mem1Lock);
+#elif defined(MULTIPLE_THREADS)
+	/* a zeroed pthread mutex is not a valid one everywhere */
+	pthread_mutex_init(&a->i.MemLock, 0);
+	pthread_mutex_init(&a->i.Mem1Lock, 0);
 #endif
 	return cur_ASL = a;
 	}

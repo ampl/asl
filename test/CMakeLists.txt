@@ -62,13 +62,23 @@ if(ASL_TEST_MT AND TARGET asl2-mt AND BUILD_ASL2_LIB)
   aslTestChecker(hvthreads-asl2-mt asl2-mt hvthreads.c)
   list(APPEND ASL_TEST_MT_CONFIGS asl2-mt:fg asl2-mt:pfgh)
 endif()
-# On macOS the -mt libraries get only OpenMP's include directory; a
-# program linked with them needs the OpenMP runtime itself.
-if(ASL_TEST_MT_CONFIGS AND APPLE AND TARGET OpenMP::OpenMP_C)
+# On macOS without USE_OPENMP_MACOS the -mt libraries get only OpenMP's
+# include directory and are compiled without OpenMP; a program linked
+# with them needs the OpenMP runtime library itself, but not OpenMP's
+# compile flags: compiled with them, hvthreads would expect helper
+# threads that the library does not have.  With USE_OPENMP_MACOS the
+# libraries pass OpenMP on to the programs, as on other systems.
+if(ASL_TEST_MT_CONFIGS AND APPLE AND NOT USE_OPENMP_MACOS
+    AND (OpenMP_C_LIBRARIES OR OpenMP_libomp_LIBRARY))
+  if(OpenMP_C_LIBRARIES)
+    set(ASL_TEST_OMP_RUNTIME ${OpenMP_C_LIBRARIES})
+  else()
+    set(ASL_TEST_OMP_RUNTIME ${OpenMP_libomp_LIBRARY})
+  endif()
   foreach(t derivcheck-asl-mt hvseq-asl-mt derivcheck-asl2-mt hvseq-asl2-mt
       hvthreads-asl2-mt)
     if(TARGET ${t})
-      target_link_libraries(${t} PRIVATE OpenMP::OpenMP_C)
+      target_link_libraries(${t} PRIVATE ${ASL_TEST_OMP_RUNTIME})
     endif()
   endforeach()
 endif()
