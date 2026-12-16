@@ -8,8 +8,11 @@ file(MAKE_DIRECTORY ${ASL_TEST_OUT_DIR})
 
 # Checker executables and the readers each library provides.
 set(ASL_TEST_CONFIGS)
+# nodialog.c: on Windows, a crash or abort ends the program without a
+# dialog box waiting for a click (see the file).
+set(ASL_TEST_NODIALOG ${CMAKE_CURRENT_SOURCE_DIR}/nodialog.c)
 function(aslTestChecker name lib source)
-  add_executable(${name} ${source})
+  add_executable(${name} ${source} ${ASL_TEST_NODIALOG})
   target_link_libraries(${name} PRIVATE ${lib})
   target_compile_definitions(${name} PRIVATE ${ARGN})
   if(UNIX)
@@ -72,7 +75,7 @@ endif()
 
 # Text comparison with a tolerance for numbers, used by the tests that
 # compare a program's output with an expected file.
-add_executable(cmpnum cmpnum.c)
+add_executable(cmpnum cmpnum.c nodialog.c)
 if(UNIX)
   target_link_libraries(cmpnum PRIVATE m)
 endif()
@@ -80,7 +83,7 @@ addToASLFolder(tests cmpnum)
 
 # Text comparison of a .nl file with its copy written by fg_write, up to
 # the order of the segments (the rtrip tests).
-add_executable(nltextcmp nltextcmp.c)
+add_executable(nltextcmp nltextcmp.c nodialog.c)
 addToASLFolder(tests nltextcmp)
 
 # Tests of known library defects get the label known-failure, so that
