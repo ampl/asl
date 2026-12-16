@@ -3949,11 +3949,16 @@ twice.  The value now comes from the affine form.
 copied the whole workspace for each helper thread and handed out the
 ranges one at a time under a lock.  Now the threads share the caller's
 workspace and do contiguous slices of the ranges and constraint groups
-of about equal estimated work, each into its own result vector; the
-threads then add these up together.  For a fixed number of threads the
-result is the same on every run; it differs from the serial one by
-rounding.  Products of little estimated work stay serial; the new
-sph_opts bit 512 lifts this limit (for tests).  Threaded hvinit
+of about equal estimated work, the first into hv and the others each
+into a result vector of its own, which are then added into hv (by all
+threads with OpenMP, by the caller with pthreads).  For a fixed
+hesvecth the result is the same on every run, also when OpenMP gives
+fewer threads; it differs from the serial one by rounding.  Memory:
+instead of a copy of the workspace per helper thread and call, each
+workspace keeps (hesvecth-1)*n_var reals and small scratch areas until
+ASL_free.  Products of little estimated work stay serial; the new
+sph_opts bit 512 lifts this limit (for tests).  With sph_opts 64 the
+printed number is now that of the threads actually used (it was 1).  Threaded hvinit
 (sph_opts 256) hands out the ranges in chunks.  A hesvecth below 2,
 also a negative one, now means serial products and hvinit (a negative
 value gave one thread per range).

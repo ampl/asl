@@ -63,8 +63,10 @@
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
  * Hessian), every case but t, o and w must have taken the threaded path
- * (more than one thread used, thusedhv), and so must one of the products
- * without hvinit (cases n, h, u, x, z, s, v).
+ * (more than one thread used, thusedhv): cases p, P, h and u in the
+ * product they compare, the others in their first product or hvinit.
+ * At least one of the products without hvinit (cases n, h, u, x, z, s,
+ * v) must have used threads.
  * Exit status: 3 on a mismatch, when threads were not used, or when they
  * were used with nthreads < 2 (cases n and f only); 4 when
  * nothing was compared (no constraints, or an evaluation error before
@@ -236,7 +238,9 @@ two_products(int kase)
 	note_threads();
 	/* p, P: the stored Hessians are still current, so the compared */
 	/* product must use threads too.  y, Y: new weights make them */
-	/* stale, and the compared product is serial (hv_stale). */
+	/* stale; the compared product stores them again when it may */
+	/* (nhvprod >= ihdmin) and is then threaded, else serial, so its */
+	/* threads are not required. */
 	if (kase == 'p' || kase == 'P')
 		casethr = 0;
 	if (kase == 'p')
@@ -377,9 +381,10 @@ products(int kase)
 		compare(kase, Xa, Pa, Ya, hv);
 		goto done;
 		}
-	/* h, u: the compared products must use threads too; x, z: a */
-	/* new x makes the stored Hessians stale, so the second product */
-	/* is serial (hv_stale) */
+	/* h, u: the compared products must use threads too.  x: a new x */
+	/* makes the stored Hessians stale; the second product stores */
+	/* them again when it may (nhvprod >= ihdmin), so its threads are */
+	/* not required.  z: hesvecth 0, serial. */
 	if (kase == 'h' || kase == 'u') {
 		((ASL_pfgh*)asl)->P.hesvecth = 2;
 		casethr = 0;

@@ -348,14 +348,16 @@ their products are serial. One case calls `hvcomp` from inside a parallel
 region with nested parallelism turned off, so that OpenMP gives it a
 single thread for all slices of the work (up to four). Result vectors
 start as NaN, so an element a product leaves unwritten is a mismatch. A
-case fails if the threads were expected but it did not use them, in the
-product it compares when that product can be threaded (not after new
-weights or a new x, which make the stored Hessians stale); exempt are
-the case of the default threshold, the one in a parallel region and the
-one of variable values after `hvinit`, whose threads may find no work
-left. The run fails if only `hvinit` used threads. No fixture is large
-enough for the library to thread a product without `sph_opts` 512, so
-the threshold itself is only checked on the serial side. Fixtures with fewer than two ranges run only the first case;
+case fails if the threads were expected but it did not use them: in the
+product it compares when the stored Hessians are still current (a
+second direction, fewer or more threads), otherwise in its first
+product or `hvinit` (after new weights or a new x the library may or may
+not store them again first). Exempt are the case of the default
+threshold, the one in a parallel region and the one of variable values
+after `hvinit`, whose threads may find no work left. The run fails if no
+product without `hvinit` used threads. No fixture is large enough for
+the library to thread a product without `sph_opts` 512, so the
+threshold itself is only checked on the serial side. Fixtures with fewer than two ranges run only the first case;
 fixtures without constraints, or with an evaluation error at the start
 point, are skipped (status 4); a mismatch found before an evaluation error
 is a failure. `hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0` reads
