@@ -255,17 +255,20 @@ hvitodo(ParHvInit *tp, Thparshv2 *tp1)
 	Ihinfo *ihi;
 	range *r;
 
+	/* Ranges group by group along the ihi list, up to the last group, */
+	/* whose ranges (dimension above ihd_limit) have no stored Hessian */
+	/* (hest == 0): tstart4 would write theirs at w + 0, over x. */
 	if (!(ihi = tp->ihi))
 		return 0;
 	if (!(r = tp->r)) {
 		/* starting */
-		if (!(r = ihi->r))
+		if (!(r = ihi->r) || !r->hest)
 			return 0;
 		goto have_r;
 		}
 	if ((r = r->rlist.prev))
 		goto have_r;
-	if (!(ihi = tp->ihi = ihi->next) || !(r = ihi->r))
+	if (!(ihi = tp->ihi = ihi->next) || !(r = ihi->r) || !r->hest)
 		return 0;
 	tp->ihi = ihi;
  have_r:
@@ -281,11 +284,15 @@ hvi_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv2 *tp1, int m)
 {
 	int j;
 
+	/* The funnels of this x first: helpers compute range Hessians */
+	/* from their copy and never compute funnels themselves. */
+	if (ew->x0kind & ASL_need_funnel)
+		funnelhes_ew_ASL(ew);
 	for(j = 1; j < m; ++j) {
 		if (!tp1[j].ew) {
 			tp1[j].ew = ewalloc4_ASL(asl, ew);
 			}
-		else if (tp1[j].ew->nxval != ew->nxval)
+		else	/* on every call: see hv_helpers in pshvprod.c */
 			memcpy(tp1[j].ew->w, ew->w, asl->i.wlen);
 		}
 	}
@@ -381,7 +388,7 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 #ifdef MULTIPLE_THREADS
 	ParHvInit *phvi;
 	Thparshv2 *tp1, *tp1e;
-	int j, m, maxit = 1, nrng;
+	int j, m, maxit = 1;
 	PTHREADS(pthread_t *T;)
 	real *W;
 #ifndef ALLOW_OPENMP
@@ -405,12 +412,12 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 	w = ew->w;
 	V = (Varval*)w;
 #ifdef MULTIPLE_THREADS
-	if ((m = ASL_helper_threads(asl->P.hesvecth)) <= 0 || !(asl->P.sph_opts & 256))
+	/* at most one thread per range; none without ranges */
+	if ((m = ASL_helper_threads(asl->P.hesvecth)) > asl->P.nran)
+		m = asl->P.nran;
+	if (m <= 0 || !(asl->P.sph_opts & 256))
 		m = 0;
 	else {
-		nrng = asl->P.nran;
-		if (m > nrng)
-			m = nrng;
 		if ((phvi = ew->parhvinit) && m <= phvi->thpv1max)
 			goto have_phvi;
 		/* A smaller block from an earlier call is left to ASL_free: */
@@ -493,10 +500,11 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 				tp1->u = 0;
 				}
 			}
-		/* hvitodo gave the helpers every range of the ihi list: */
-		/* their Hessians are current up to the last ihd (ihc = 0 */
-		/* would leave them all out of date for hvcomp). */
-		for(; ihi && ihi->r; ihi = ihi->next)
+		/* hvitodo gave the threads every range with a stored */
+		/* Hessian (more than ndhmax may ask for): they are current */
+		/* up to the last such group (ihc = 0 would leave them all */
+		/* out of date for hvcomp). */
+		for(; ihi && ihi->r && ihi->r->hest; ihi = ihi->next)
 			ihc = ihi->ihd;
 		goto done;
 		}

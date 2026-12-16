@@ -366,12 +366,21 @@ function(aslHvSeqTests fixture)
     endif()
   endforeach()
   # solvers2 products with helper threads against serial ones (hvthreads.c):
-  # changed arguments, an explicit workspace, more threads in a later call.
+  # changed arguments, an explicit workspace, more or fewer threads in a
+  # later call, hvinit with threads; ihd_limit 100 (every range has a
+  # stored Hessian), 12 (the default) and 1 (most ranges have none).
   if(TARGET hvthreads-asl2-mt)
-    add_test(NAME hvthreads.${fixture}.asl2-mt-pfgh COMMAND hvthreads-asl2-mt
-      ${ASL_TEST_NL_DIR}/${fixture} 4)
-    set_tests_properties(hvthreads.${fixture}.asl2-mt-pfgh PROPERTIES
-      LABELS mt SKIP_RETURN_CODE 4)
+    foreach(ihd 100 12 1)
+      if(ihd EQUAL 100)
+        set(sfx "")
+      else()
+        set(sfx "-ihd${ihd}")
+      endif()
+      add_test(NAME hvthreads.${fixture}.asl2-mt-pfgh${sfx}
+        COMMAND hvthreads-asl2-mt ${ASL_TEST_NL_DIR}/${fixture} 4 ${ihd})
+      set_tests_properties(hvthreads.${fixture}.asl2-mt-pfgh${sfx} PROPERTIES
+        LABELS mt SKIP_RETURN_CODE 4 PROCESSORS 4)
+    endforeach()
   endif()
 endfunction()
 

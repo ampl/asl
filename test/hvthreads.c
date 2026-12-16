@@ -1,11 +1,15 @@
 /* Hessian-vector products of solvers2 with helper threads (hesvecth),
  * compared with serial products.
  *
- * usage: hvthreads stub [nthreads]
- * Each case reads the model afresh (pfgh_read, ihd_limit 100), sets
- * hesvecth to nthreads (default 4) and makes a short sequence of calls;
- * the result of the last call is compared with hvcomp on a separate copy
- * with hesvecth 0 at the same point, direction and weights.
+ * usage: hvthreads stub [nthreads [ihd_limit]]
+ * Each case reads the model afresh (pfgh_read with ihd_limit, default
+ * 100: every range then has a stored Hessian; with 12, the library
+ * default, or 1, larger ranges have none), sets hesvecth to nthreads
+ * (default 4) and makes a short sequence of calls; the result of the
+ * last call is compared with hvcomp on a separate copy with hesvecth 0
+ * at the same point, direction and weights.
+ *   n      one product, also for models with fewer than two ranges or
+ *          none (the only case run for them);
  *   p, P   a second hvcomp with a new direction array, or the same array
  *          changed in place;
  *   y, Y   likewise with the constraint weights;
@@ -16,17 +20,31 @@
  *          afterwards);
  *   g      hesvecth 2, then nthreads (more workers than the first call
  *          had), for hvcomp; G the same for hvinit with sph_opts 256.
- *          ASL_free must then release everything once.
+ *          ASL_free must then release everything once;
+ *   h      nthreads, then 2 (fewer workers);
+ *   x      hvcomp, a new x, hvcomp again (no hvinit);
+ *   z      one product with threads, then a serial one at a new x in
+ *          the same workspace (scratch the threads must leave clean);
+ *   f, F   sph_opts 256: hvinit and hvcomp at x0 (f), then at x1 (F):
+ *          the threads need the Hessians of funnels at this x;
+ *   k      sph_opts 256: hvinit on an explicit workspace at x1 while
+ *          the default one is at x0;
+ *   w      sph_opts 256: the variable values in the workspace after
+ *          hvinit with threads equal those after a serial hvinit.
  * x0 is the start point, x1 a point near it within the bounds.
- * Exit status: 3 on a mismatch, 4 when the model has no ranges or
- * constraints, or an evaluation error (nothing to check).
+ * When threads can be used (two ranges or more, each with a stored
+ * Hessian), at least one case must have taken the threaded path.
+ * Exit status: 3 on a mismatch or when threads were not used; 4 when
+ * nothing was compared (no constraints, or an evaluation error before
+ * any mismatch).
  */
 #include <string.h>
 #include "asl_pfgh.h"
 
 static ASL *asl;
 static char *stub;
-static int nth = 4, bad, nv, nc;	/* nv, nc: n_var, n_con */
+static int nth = 4, ihdlim = 100, bad, nv, nc;	/* nv, nc: n_var, n_con */
+static int threaded;	/* some case took the threaded path */
 static real *Xa, *Xb, *Pa, *Pb, *Ya, *Yb;
 static Jmp_buf evalerr;	/* derivative errors: nothing to compare */
 
@@ -38,7 +56,7 @@ open_model(int threads, int opts)
 	asl = ASL_alloc(ASL_read_pfgh);
 	if (!(nl = jac0dim(stub, (fint)strlen(stub))))
 		exit(2);
-	ihd_limit = 100;
+	ihd_limit = ihdlim;
 	want_xpi0 = 1;	/* the start point */
 	if (pfgh_read(nl, ASL_return_read_err))
 		exit(2);
@@ -63,9 +81,21 @@ eval_at(EvalWorkspace *ew, real *x)
 	conval_ew(ew, x, c, &ne);
 	free(c);
 	if (ne) {
-		printf("evaluation error: nothing compared\n");
-		exit(4);
+		printf("evaluation error: %s\n",
+			bad ? "after a mismatch" : "nothing compared");
+		exit(bad ? 3 : 4);
 		}
+	}
+
+/* After the threaded calls of a case: whether they took the */
+/* threaded path (it allocates the block of thread information). */
+ static void
+note_threads(EvalWorkspace *ew)
+{
+	if (!ew)
+		ew = asl->i.Ew0;
+	if (ew->parhvinfo || ew->parhvinit)
+		threaded = 1;
 	}
 
  static real*
@@ -119,6 +149,7 @@ two_products(int kase)
 	memcpy(y, Ya, nc*sizeof(real));
 	eval_at(0, Xa);
 	hvcomp(hv, p, no, 0, y);
+	note_threads(0);
 	if (kase == 'p')
 		hvcomp(hv, Pb, no, 0, y);
 	else if (kase == 'P') {
@@ -151,6 +182,7 @@ init_twice(void)
 	hvcomp(hv, Pa, no, 0, Ya);
 	hvinit(no, 0, Yb);
 	hvcomp(hv, Pa, no, 0, Yb);
+	note_threads(0);
 	compare('i', Xa, Pa, Yb, hv);
 	ASL_free(&asl);
 	free(hv);
@@ -198,9 +230,123 @@ grow(int kase)
 	if (kase == 'G')
 		hvinit(no, 0, Ya);
 	hvcomp(hv, Pa, no, 0, Ya);
+	note_threads(0);
 	compare(kase, Xa, Pa, Ya, hv);
 	ASL_free(&asl);	/* a double free aborts here */
 	free(hv);
+	}
+
+/* Cases n, h, x, z: products without hvinit. */
+ static void
+products(int kase)
+{
+	real *hv = vec();
+	int no;
+
+	open_model(kase == 'z' ? 1 : nth, 0);
+	no = n_obj ? 0 : -1;
+	eval_at(0, Xa);
+	hvcomp(hv, Pa, no, 0, Ya);
+	note_threads(0);
+	if (kase == 'n') {
+		compare(kase, Xa, Pa, Ya, hv);
+		goto done;
+		}
+	if (kase == 'h')
+		((ASL_pfgh*)asl)->P.hesvecth = 2;
+	else {
+		if (kase == 'z')
+			((ASL_pfgh*)asl)->P.hesvecth = 0;
+		eval_at(0, Xb);
+		}
+	hvcomp(hv, Pb, no, 0, Ya);
+	compare(kase, kase == 'h' ? Xa : Xb, Pb, Ya, hv);
+ done:
+	ASL_free(&asl);
+	free(hv);
+	}
+
+/* Cases f, F, k: hvinit with threads (sph_opts 256). */
+ static void
+inits(int kase)
+{
+	EvalWorkspace *e = 0;
+	real *hv = vec();
+	int no;
+
+	open_model(nth, 256);
+	no = n_obj ? 0 : -1;
+	eval_at(0, Xa);
+	if (kase == 'k') {
+		hvinit_ew(asl->i.Ew0, no, 0, Ya);
+		e = ewalloc();
+		eval_at(e, Xb);
+		}
+	else if (kase == 'F') {
+		hvinit(no, 0, Ya);
+		hvcomp(hv, Pa, no, 0, Ya);
+		eval_at(0, Xb);
+		}
+	hvinit_ew(e ? e : asl->i.Ew0, no, 0, Ya);
+	hvcomp_ew(e ? e : asl->i.Ew0, hv, Pa, no, 0, Ya);
+	note_threads(e);
+	compare(kase, kase == 'f' ? Xa : Xb, Pa, Ya, hv);
+	ASL_free(&asl);
+	free(hv);
+	}
+
+/* The variable values of the default workspace after hvinit at x0. */
+ static real*
+values_after_hvinit(int threads, int *nvals)
+{
+	Varval *V;
+	int i, n, no;
+	real *r = vec();
+
+	open_model(threads, 256);
+	no = n_obj ? 0 : -1;
+	eval_at(0, Xa);
+	hvinit(no, 0, Ya);
+	if (threads)
+		note_threads(0);
+	/* only the first nlv cells hold variable values (xknown copies */
+	/* the nonlinear variables alone) */
+	n = nlvc > nlvo ? nlvc : nlvo;
+	V = (Varval*)asl->i.Ew0->w;
+	for(i = 0; i < n; ++i)
+		r[i] = V[i].O;
+	*nvals = n;
+	ASL_free(&asl);
+	return r;
+	}
+
+/* Case w. */
+ static void
+values(void)
+{
+	int i, n;
+	real *a = values_after_hvinit(0, &n), *b = values_after_hvinit(nth, &n);
+
+	for(i = 0; i < n; ++i)
+		if (a[i] != b[i]) {
+			printf("case w: value %d = %.17g, serial %.17g\n",
+				i, b[i], a[i]);
+			bad = 1;
+			}
+	free(a);
+	free(b);
+	}
+
+/* Whether every group of ranges has a stored Hessian. */
+ static int
+all_stored(void)
+{
+	Ihinfo *ihi;
+
+	for(ihi = ((ASL_pfgh*)asl)->P.ihi1; ihi && ihi->r; ihi = ihi->next)
+		if (!ihi->r->hest)
+			return 0;
+	return 1;
 	}
 
 /* Points from the model's start point (x0, and x1 near it), */
@@ -232,30 +378,37 @@ setup(void)
  int
 main(int argc, char **argv)
 {
-	static char cases[] = "pPyYiegG";
-	char *s;
+	static char all[] = "npPyYiegGhxzfFkw";
+	char *cases = all, *s;
+	int expect;
 
-	if (argc < 2 || argc > 3) {
-		fprintf(stderr, "usage: hvthreads stub [nthreads]\n");
+	if (argc < 2 || argc > 4) {
+		fprintf(stderr, "usage: hvthreads stub [nthreads [ihd_limit]]\n");
 		return 2;
 		}
 	stub = argv[1];
 	if (argc > 2)
 		nth = atoi(argv[2]);
+	if (argc > 3)
+		ihdlim = atoi(argv[3]);
 	open_model(0, 0);
-	if (!n_con || ((ASL_pfgh*)asl)->P.nran < 2) {
-		printf("nothing to check: %d constraints, %d ranges\n",
-			n_con, ((ASL_pfgh*)asl)->P.nran);
+	if (!n_con) {
+		printf("nothing to check: no constraints\n");
 		return 4;
 		}
+	if (((ASL_pfgh*)asl)->P.nran < 2)
+		cases = "n";
+	/* threads are expected when they can take two ranges or more */
+	expect = nth > 1 && ((ASL_pfgh*)asl)->P.nran >= 2 && all_stored();
 	nv = n_var;
 	nc = n_con;
 	setup();
 	ASL_free(&asl);
 	setvbuf(stdout, 0, _IONBF, 0);
 	if (setjmp(evalerr.jb)) {
-		printf("evaluation error: nothing compared\n");
-		return 4;
+		printf("evaluation error: %s\n",
+			bad ? "after a mismatch" : "nothing compared");
+		return bad ? 3 : 4;
 		}
 	for(s = cases; *s; ++s) {
 		fprintf(stderr, "case %c\n", *s);
@@ -265,9 +418,20 @@ main(int argc, char **argv)
 			init_twice();
 		else if (*s == 'e')
 			workspace();
-		else
+		else if (*s == 'g' || *s == 'G')
 			grow(*s);
+		else if (*s == 'f' || *s == 'F' || *s == 'k')
+			inits(*s);
+		else if (*s == 'w')
+			values();
+		else
+			products(*s);
 		}
-	printf("hvthreads: %d threads, %s\n", nth, bad ? "MISMATCH" : "ok");
+	if (expect && !threaded) {
+		printf("threads were not used\n");
+		bad = 1;
+		}
+	printf("hvthreads: %d threads, ihd_limit %d, %s\n", nth, ihdlim,
+		bad ? "MISMATCH" : "ok");
 	return bad ? 3 : 0;
 	}

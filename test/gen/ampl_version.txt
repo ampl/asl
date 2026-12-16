@@ -103,6 +103,7 @@ ops/op_cosh 20261125
 ops/op_div 20261125
 ops/op_exp 20261125
 ops/op_floor 20261125
+ops/op_hv_noranges 20261204
 ops/op_if_cst 20261125
 ops/op_if_cst_s1 20261125
 ops/op_if_cst_s2 20261125

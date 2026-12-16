@@ -541,6 +541,10 @@ scale.op_floor.asl-fg.conival
 scale.op_floor.asl-fgh.conival
 scale.op_floor.asl-pfgh.conival
 scale.op_floor.asl2-pfgh.conival
+scale.op_hv_noranges.asl-fg.conival
+scale.op_hv_noranges.asl-fgh.conival
+scale.op_hv_noranges.asl-pfgh.conival
+scale.op_hv_noranges.asl2-pfgh.conival
 scale.op_if_cst.asl-fg.conival
 scale.op_if_cst.asl-fgh.conival
 scale.op_if_cst.asl-pfgh.conival
