@@ -1747,6 +1747,11 @@ hvp0comp(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real *ow, c
 	x0 = (Varval*)W;
 	vp = x0 + asl->i.defvar0;
 	n = c_vars >= o_vars ? c_vars : o_vars;
+	/* suf_sos lowers n_var, not c_vars and o_vars (n_var when read): */
+	/* p and hv have n_var elements.  The variables it removes are */
+	/* linear and come after the nonlinear ones. */
+	if (n > n_var)
+		n = n_var;
 	for(la = asl->P.lalist; la; la = la->lnext) {
 		ov = la->ov;
 		ove = ov + la->nnz;
