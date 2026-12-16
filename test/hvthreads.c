@@ -62,9 +62,9 @@
  * array and change its contents, which a check on pointers misses);
  * e, E and k #67; g, G and h #70.
  * When threads can be used (two ranges or more, each with a stored
- * Hessian), at least one case must have taken the threaded path (more
- * than one thread used, thusedhv), and one of the products without
- * hvinit (cases n, h, u, x, z, s, v) too.
+ * Hessian), every case but t, o and w must have taken the threaded path
+ * (more than one thread used, thusedhv), and so must one of the products
+ * without hvinit (cases n, h, u, x, z, s, v).
  * Exit status: 3 on a mismatch, when threads were not used, or when they
  * were used with nthreads < 2 (cases n and f only); 4 when
  * nothing was compared (no constraints, or an evaluation error before
@@ -81,6 +81,7 @@ static char *stub;
 static int nth = 4, ihdlim = 100, bad, nv, nc;	/* nv, nc: n_var, n_con */
 static int rflags;	/* pfgh_read flags (argument c: ASL_cc_simplify) */
 static int threaded;	/* some case took the threaded path */
+static int casethr;	/* so did the current case */
 static int prodthreads;	/* so did a product without hvinit */
 static real *Xa, *Xb, *Pa, *Pb, *Ya, *Yb;
 static Jmp_buf evalerr;	/* derivative errors: nothing to compare */
@@ -173,7 +174,7 @@ eval_at(EvalWorkspace *ew, real *x)
 note_threads(void)
 {
 	if (((ASL_pfgh*)asl)->P.thusedhv > 1)
-		threaded = 1;
+		threaded = casethr = 1;
 	}
 
  static real*
@@ -287,6 +288,7 @@ workspace(void)
 	eval_at(e, Xa);
 	eval_at(e, Xb);
 	hvcomp_ew(e, hv, Pa, no, 0, Ya);
+	note_threads();
 	compare('e', Xb, Pa, Ya, hv);
 	/* e must still hold x1: a serial product there gives that of x1 */
 	((ASL_pfgh*)asl)->P.hesvecth = 0;
@@ -359,7 +361,8 @@ products(int kase)
 	hvcomp(hv, Pa, no, Ow, Ya);
 	if (kase != 't' && kase != 'o') {
 		note_threads();
-		if (((ASL_pfgh*)asl)->P.thusedhv > 1)
+		/* W ran hvinit first: not a product without hvinit */
+		if (kase != 'W' && ((ASL_pfgh*)asl)->P.thusedhv > 1)
 			prodthreads = 1;
 		}
 	if (kase == 'n' || kase == 't' || kase == 'o' || kase == 's'
@@ -410,6 +413,10 @@ sos_later(void)
 		real *h = (real*)Malloc(n_var*sizeof(real));
 		real *p = (real*)Malloc(n_var*sizeof(real));
 		real *y = (real*)Malloc(n_con*sizeof(real));
+		int i;
+
+		for(i = 0; i < n_var; ++i)
+			h[i] = HVT_NAN;
 
 		memcpy(p, Pa, n_var*sizeof(real));
 		memcpy(y, Ya, n_con*sizeof(real));
@@ -583,6 +590,7 @@ main(int argc, char **argv)
 		}
 	for(s = cases; *s; ++s) {
 		fprintf(stderr, "case %c\n", *s);
+		casethr = 0;
 		if (*s == 'p' || *s == 'P' || *s == 'y' || *s == 'Y')
 			two_products(*s);
 		else if (*s == 'i')
@@ -599,6 +607,14 @@ main(int argc, char **argv)
 			sos_later();
 		else
 			products(*s);
+		/* every case but t (the library decides), o (one thread) */
+		/* and w (only hvinit, whose chunks are handed out as threads */
+		/* ask: under load thread 0 may take them all) must have */
+		/* used threads when they are expected */
+		if (expect && !casethr && !strchr("tow", *s)) {
+			printf("case %c: threads were not used\n", *s);
+			bad = 1;
+			}
 		}
 	if (expect && !threaded) {
 		printf("threads were not used\n");

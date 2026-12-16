@@ -348,7 +348,10 @@ their products are serial. One case calls `hvcomp` from inside a parallel
 region with nested parallelism turned off, so that OpenMP gives it a
 single thread for the four slices of the work. Result vectors start as
 NaN, so an element a product leaves unwritten is a mismatch. A case fails
-if the threads were expected but never used, or used only by `hvinit`. No
+if the threads were expected but it did not use them (except the case of
+the default threshold, the one in a parallel region and the one of
+variable values after `hvinit`, whose threads may find no work left), or if only
+`hvinit` used them. No
 fixture is large enough for the library to thread a product without
 `sph_opts` 512, so the threshold itself is only checked on the serial
 side. Fixtures with fewer than two ranges run only the first case;

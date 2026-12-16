@@ -91,8 +91,8 @@ struct ParHvInfo {
 	int dmax;		/* max over ranges of min(n, nv) */
 	/* this product's arguments, set on every call (#69) */
 	const real *p;
-	const real *y;		/* 0 when the constraint groups are */
-				/* left to the serial code */
+	const real *y;		/* 0 when there are no constraint */
+				/* groups to do (y or ncongroups 0) */
 	real *W;		/* ew->w, read only during the product */
 	real *hv;
 	};
@@ -2643,6 +2643,9 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 #ifdef MULTIPLE_THREADS
  pdone:
 #endif
+	/* Objective groups stay serial, also after threads, and are not */
+	/* in the work estimate: there are few of them (one per objective */
+	/* term of the form sum of squares or the like). */
 	if (asl->P.nobjgroups) {
 	    if (nobj >= 0 && nobj < n_obj) {
 		owi = ow ? ow + nobj : &edag_one_ASL;
