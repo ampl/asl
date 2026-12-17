@@ -95,6 +95,18 @@
  *       must equal the first calls at that point.  The value call may
  *       overwrite partials of rows 0..m-1 before the error ends it, so
  *       the derivative calls must not rely on the first conval.
+ *   mode "reuse" ko kc kr (solvers2, fg): values with want_deriv = 0,
+ *       then derivatives at the same x, each sequence on a new copy:
+ *       objval and objgrd of each objective, conival and congrd of each
+ *       row, conval and congrd of each row, conval and jacval.  The
+ *       derivatives must equal the plain ones, and the derivative
+ *       routine must evaluate the function again exactly when its
+ *       letter in ko (objectives) or kc (rows) is 'e' (an evaluation
+ *       that skipped partial derivatives), not when it is 'r' (reused);
+ *       jacval runs conval again if any row is 'e'.  kr gives the same
+ *       for the ranges of shared defined variables (all functions, the
+ *       constraints only, the objectives only) after all value calls:
+ *       'e' if they are left marked for computing again.
  * The comparisons are exact up to 1e-13 (1 + |value|): the same code
  * computes both sides.
  * Exit status: 0 = agreement, 3 = a difference or an evaluation error,
@@ -1196,13 +1208,186 @@ mode_conjac(void)
 		}
 }
 
+#ifdef DERIVCHECK_ASL2
+/* Mode "reuse" (solvers2, fg_read): the evaluation counts of the
+ * derivative routines after values with want_deriv = 0 (EvalStats of
+ * the problem's workspace).  Expected outcomes, one letter per function
+ * ('r': reused, 'e': evaluated again, '-' for none): ko for the
+ * objectives, kc for the constraints, kr for the ranges of shared
+ * defined variables (those of all functions, of the constraints only,
+ * of the objectives only: 'e' if the value calls left the range marked
+ * for computing again). */
+
+#define Stats (asl->i.Ew0->stats)
+
+/* An outcome against the expected letter (extra: evaluations that the
+ * derivative routine added). */
+ static void
+count_check(const char *what, int i, int extra, int expected)
+{
+	if (extra == (expected == 'e'))
+		return;
+	nbad++;
+	printf("MISMATCH %s %d: %d more evaluations, expected %s\n", what, i,
+		extra, expected == 'e' ? "1" : "none");
+}
+
+/* objgrd of each objective after objval with want_deriv = 0, each on a
+ * new copy, against the plain copy's gradients g at x. */
+ static void
+reuse_objectives(ASL *plain, const char *ko, real *g)
+{
+	ASL *asl = plain;
+	fint ne = 0;
+	int i, j, k;
+	real *G, *x;
+
+	G = (real*)Malloc((n_var + 1)*sizeof(real));
+	for (i = 0; i < n_obj; i++) {
+		asl = open_problem(0, &x);
+		want_deriv = 0;
+		objval(i, x, &ne);
+		want_deriv = 1;
+		k = Stats.objval;
+		objgrd(i, x, G, &ne);
+		count_check("objgrd after objval, objective", i,
+			Stats.objval - k, ko[i]);
+		for (j = 0; j < n_var; j++)
+			differ("objgrd after objval", i, j, G[j],
+				g[(size_t)i*n_var + j]);
+		}
+	failed("objectives", ne);
+	free(G);
+}
+
+/* congrd of row i (or of each row, i < 0) after conival of row i (or
+ * conval, i < 0) with want_deriv = 0 on a new copy, against the plain
+ * copy's Jacobian J at x. */
+ static void
+reuse_rows(ASL *plain, int i, const char *kc, real *J)
+{
+	ASL *asl = plain;
+	cgrad *cg;
+	fint ne = 0;
+	int i1, k;
+	real *c, *G, *x;
+
+	asl = open_problem(0, &x);
+	c = (real*)Malloc((n_con + n_var)*sizeof(real));
+	G = c + n_con;
+	want_deriv = 0;
+	if (i >= 0)
+		conival(i, x, &ne);
+	else
+		conval(x, c, &ne);
+	want_deriv = 1;
+	for (i1 = i < 0 ? 0 : i; i1 < (i < 0 ? n_con : i + 1); i1++) {
+		k = Stats.conival;
+		congrd(i1, x, G, &ne);
+		count_check(i < 0 ? "congrd after conval, row"
+			: "congrd after conival, row", i1, Stats.conival - k,
+			kc[i1]);
+		for (cg = Cgrad[i1]; cg; cg = cg->next)
+			differ("congrd", i1, cg->varno, G[cg->varno],
+				J[cg->goff]);
+		}
+	failed("rows", ne);
+	free(c);
+}
+
+/* jacval after conval with want_deriv = 0: conval runs again for all
+ * rows if one of them is 'e' in kc. */
+ static void
+reuse_jacobian(ASL *plain, const char *kc, real *Jp)
+{
+	ASL *asl = plain;
+	fint ne = 0;
+	int i, k;
+	real *c, *J, *x;
+
+	asl = open_problem(0, &x);
+	c = (real*)Malloc((n_con + nzc + 1)*sizeof(real));
+	J = c + n_con;
+	want_deriv = 0;
+	conval(x, c, &ne);
+	want_deriv = 1;
+	k = Stats.conval;
+	jacval(x, J, &ne);
+	count_check("jacval after conval, rows", n_con, Stats.conval - k,
+		strchr(kc, 'e') ? 'e' : 'r');
+	for (i = 0; i < nzc; i++)
+		differ("jacval after conval", -3, i, J[i], Jp[i]);
+	failed("jacval", ne);
+	free(c);
+}
+
+/* The ranges of shared defined variables that all value calls with
+ * want_deriv = 0 at x leave marked for computing again. */
+ static void
+reuse_ranges(ASL *plain, const char *kr)
+{
+	static int bit[3] = { ASL_noderiv_x, ASL_noderiv_c, ASL_noderiv_o };
+	ASL *asl = plain;
+	fint ne = 0;
+	int i;
+	real *c, *x;
+
+	asl = open_problem(0, &x);
+	c = (real*)Malloc((n_con + 1)*sizeof(real));
+	want_deriv = 0;
+	for (i = 0; i < n_obj; i++)
+		objval(i, x, &ne);
+	if (n_con)
+		conval(x, c, &ne);
+	want_deriv = 1;
+	for (i = 0; i < 3; i++)
+		if (((asl->i.Ew0->x0kind & bit[i]) != 0) != (kr[i] == 'e')) {
+			nbad++;
+			printf("MISMATCH range %d of shared defined variables: "
+				"%smarked for computing again\n", i,
+				kr[i] == 'e' ? "not " : "");
+			}
+	failed("ranges", ne);
+	free(c);
+}
+
+ static void
+mode_reuse(const char *ko, const char *kc, const char *kr)
+{
+	ASL *asl, *plain;
+	int i;
+	real *r, *x;
+
+	asl = plain = open_problem(0, &x);
+	if (strcmp(reader, "fg") || (int)strlen(ko) != (n_obj ? n_obj : 1)
+	 || (int)strlen(kc) != (n_con ? n_con : 1) || strlen(kr) != 3) {
+		nbad++;
+		printf("MISMATCH reuse needs fg and one letter per function\n");
+		return;
+		}
+	r = (real*)Malloc(record_size(plain)*sizeof(real));
+	evaluate(plain, x, r, 0);
+	reuse_objectives(plain, ko, r + n_obj + n_con);
+	if (n_con) {
+		for (i = 0; i < n_con; i++)
+			reuse_rows(plain, i, kc, r + n_obj + n_con
+				+ (size_t)n_obj*n_var);
+		reuse_rows(plain, -1, kc, r + n_obj + n_con
+			+ (size_t)n_obj*n_var);
+		reuse_jacobian(plain, kc, r + n_obj + n_con
+			+ (size_t)n_obj*n_var);
+		}
+	reuse_ranges(plain, kr);
+}
+#endif /* DERIVCHECK_ASL2 */
+
  int
 main(int argc, char **argv)
 {
 	if (argc < 4) {
 		fprintf(stderr, "usage: drvseq stub reader "
 			"xknown|xknown_ignore|xknownerr [E]|twice|avals|wantderiv|"
-			"conjac\n");
+			"conjac|reuse ko kc kr\n");
 		return 2;
 		}
 	stub = argv[1];
@@ -1227,6 +1412,10 @@ main(int argc, char **argv)
 		mode_wantderiv();
 	else if (!strcmp(argv[3], "conjac"))
 		mode_conjac();
+#ifdef DERIVCHECK_ASL2
+	else if (!strcmp(argv[3], "reuse") && argc > 6)
+		mode_reuse(argv[4], argv[5], argv[6]);
+#endif
 	else
 		return 2;
 	printf("drvseq %s: %d mismatches\n", argv[3], nbad);
