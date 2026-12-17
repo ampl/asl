@@ -2173,6 +2173,8 @@ sphes_ew_ASL(EvalWorkspace *ew, SputInfo **pspi, real *H, int nobj, const real *
 	i = j = 0;
 	if (y)
 		j = 1;
+	/* nobj and ow as given, for xpsg_check and deriv2_errchkw */
+	/* after the setup: nobj becomes -1 below when out of range. */
 	nobj1 = nobj;
 	ow1 = ow;
 	if (nobj >= 0 && nobj < n_obj) {

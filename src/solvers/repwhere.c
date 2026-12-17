@@ -313,7 +313,7 @@ deriv2_errchkw_ASL(ASL *asl, int jv, int nobj, const real *ow, const real *y)
 		 && derr_used(asl, k, nobj, ow, y)) {
 			jmp_check(err_jmp, R->jv);
 			if ((coi = k) >= nlc)
-				coi = nlc - k - 1;
+				coi = nlc - k - 1;	/* objective k - nlc: -(k - nlc) - 1 */
 			co_index = coi;
 			cv_index = R->dv;
 			repwhere_ASL(asl, R->jv);

@@ -1089,6 +1089,9 @@ hvd_cecompar(const void *a0, const void *b0, void *v)
 
 	ncom = asl->P.ncom;
 	zl = asl->P.zlsave;
+	/* k >= ncom: a segment of a split defined variable (ce_split);
+	 * zl[k] - nv0 is that variable.  Segments sort by their variable,
+	 * then by index, and just before the variable, which sums them. */
 	if ((a = *(int*)a0) >= ncom) {
 		a = zl[a];
 		if ((b = *(int*)b0) >= ncom) {
