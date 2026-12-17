@@ -2543,7 +2543,8 @@ hvpcomp_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int nobj, const real 
 	/* (sphsetup clears the errors recorded before) */
 	deriv2_errchkw_ASL(ew, 3, nobj, ow, y);
 	/* with a fixed-variable mask, zero the direction's fixed components */
-	p = fixed_direction_ASL(ew, p);
+	if (fixed_on(ew))
+		p = fixed_direction_ASL(ew, p);
 	nv = n_var;
 	kp = htcl(nv*sizeof(real));
 	p0 = 0;
@@ -3155,7 +3156,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 	ew->x0kind |= ASL_x_known;
 	hvd_eval(ew, co);
 	/* with a fixed-variable mask, zero the direction's fixed components */
-	p = fixed_direction_ASL(ew, p);
+	if (fixed_on(ew))
+		p = fixed_direction_ASL(ew, p);
 
 	p0 = 0;
 	cg0 = 0;
@@ -3442,7 +3444,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	ew->x0kind |= ASL_x_known;
 	hvd_eval(ew, co);
 	/* with a fixed-variable mask, zero the direction's fixed components */
-	p = fixed_direction_ASL(ew, p);
+	if (fixed_on(ew))
+		p = fixed_direction_ASL(ew, p);
 
 	p0 = 0;
 	cg0 = 0;

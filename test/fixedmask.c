@@ -656,6 +656,44 @@ static int case_conditional(ASL *asl, int fg)
 	return 0;
 	}
 
+static int pzero(real a)
+{
+	real z = 0.;
+
+	return !memcmp(&a, &z, sizeof(real));
+	}
+
+/* f = x*signpow(q,1) + x*signpow(q,r) + x^2 at (q,x,r) = (0,2,1): a
+ * zero base that depends on fixed variables only, but with R = 1,
+ * where the partials are finite (the constant integer and the free
+ * exponent forms of fg).  fg takes its shortcut for a fixed zero base
+ * only for 0 < R < 1, so the mask changes no gradient entry.  With
+ * flags 0 section 2.9 leaves the entry of q unspecified; checking it
+ * keeps fg in line with pfgh there.  With ASL_fixed_zero it is +0. */
+static int case_unitpower(ASL *asl, int fg)
+{
+	unsigned char m[3] = {1, 0, 0};
+	real x[3] = {0., 2., 1.}, g[3], g0[3];
+	fint err = 0;
+	int i;
+
+	(void)fg;
+	CHECK(n_var == 3 && n_con == 0 && n_obj == 1);
+	objgrd(0, x, g0, &err);
+	CHECK(!err && near_value(g0[0], 4.) && near_value(g0[1], 4.));
+	setfixedmask(m, 0);
+	objgrd(0, x, g, &err);
+	CHECK(!err);
+	for(i = 0; i < 3; ++i)
+		CHECK(!memcmp(&g[i], &g0[i], sizeof(real)));
+	setfixedmask(m, ASL_fixed_zero);
+	objgrd(0, x, g, &err);
+	CHECK(!err && pzero(g[0]));
+	for(i = 1; i < 3; ++i)
+		CHECK(!memcmp(&g[i], &g0[i], sizeof(real)));
+	return 0;
+	}
+
 /* f = q^1.852 + x*sqrt(q) + x^2 + x*y,
  * c = x*q*abs(q)^0.852 + x^2 + y^2. */
 static int case_reduced(ASL *asl, int fg)
@@ -802,6 +840,7 @@ static const struct { const char *name; Case f; int fg, pfgh; } cases[] = {
 	{ "conditional", case_conditional, 0, 1 },
 	{ "reduced",     case_reduced,     0, 1 },
 	{ "rootcommon",  case_rootcommon,  0, 1 },
+	{ "unitpower",   case_unitpower,   1, 1 },
 	};
 
 int main(int argc, char **argv)

@@ -152,6 +152,8 @@ identical coordinates. This cancels `xknown` but retains the last point
 for a direct Hessian or product call.
 The next evaluation refreshes the required data, as at a new point:
 values, partials and, with `pfgh`, the stored second-derivative data.
+The first Hessian or product call after a change of fixed set therefore
+costs as much as the first call at a new point.
 Call `xknown` again to mark the point known. Changing just the flags
 preserves numerical state. A workspace compiles its dependency program
 at its first nonempty mask; each change of fixed set replays it once.

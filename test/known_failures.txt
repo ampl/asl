@@ -1788,11 +1788,17 @@ func.func_ind_thermo.asl2-pfgh
 func.func_strexpr.asl2-pfgh
 # func_ind_thermo: pfgh_read itself stops (heswork).
 fixedcmp.func_basic.asl2-pfgh
+fixedcmp.func_basic.asl2-pfgh.binary
 fixedcmp.func_basic_s1.asl2-pfgh
+fixedcmp.func_basic_s1.asl2-pfgh.binary
 fixedcmp.func_basic_s2.asl2-pfgh
+fixedcmp.func_basic_s2.asl2-pfgh.binary
 fixedcmp.func_ind_thermo.asl2-pfgh
+fixedcmp.func_ind_thermo.asl2-pfgh.binary
 fixedcmp.func_ind_thermo.asl2-pfgh.d
+fixedcmp.func_ind_thermo.asl2-pfgh.binary.d
 fixedcmp.func_strexpr.asl2-pfgh
+fixedcmp.func_strexpr.asl2-pfgh.binary
 
 # fullhes after ASL_obj_replace_*: writes past n_var*n_var (c_vars and
 # o_vars not updated); the Hessian is wrong.

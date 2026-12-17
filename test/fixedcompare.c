@@ -45,7 +45,8 @@
  * masked the free values, gradient, Jacobian and (pfgh) Hessian of stub
  * must agree with those of reference to 1e-11 (1 + |reference|).
  *
- * The imported functions of feat/func are linked (svc/funcs.h).
+ * The imported functions of feat/func are linked (svc/funcs.h), and
+ * logical constraints are accepted (ASL_allow_CLP).
  * Exit status: 0 = agreement; 3 = a difference; 4 = nothing compared:
  * the reader rejected the file, there are no variables, or every call
  * had an error (ctest SKIP_RETURN_CODE); 2 = usage error.
@@ -378,8 +379,13 @@ compare(const Record *R, const Record *M, const unsigned char *fixed,
 			  || (er->j >= 0 && fixed[er->j]);
 			if (fx) {
 				if (zero && !same_bits(b, 0.)) {
-					printf("%s: %s entry (%d,%d) = %.17g, not +0\n",
-						where, cr->name, er->i, er->j, b);
+					/* ASL's printf shows -0 as 0 */
+					if (b == 0.)
+						printf("%s: %s entry (%d,%d) = -0, not +0\n",
+							where, cr->name, er->i, er->j);
+					else
+						printf("%s: %s entry (%d,%d) = %.17g, not +0\n",
+							where, cr->name, er->i, er->j, b);
 					nbad++;
 					}
 				continue;
@@ -480,7 +486,9 @@ run(const char *stub)
 	want_xpi0 = 1;
 	if (strchr(modes, 'z'))
 		ihd_limit = 0;
-	flags = ASL_return_read_err;
+	/* logical constraints have no derivatives: accept them, as
+	 * derivcheck does */
+	flags = ASL_return_read_err | ASL_allow_CLP;
 	if (strchr(modes, 'r'))
 		flags |= ASL_obj_replace_ineq;
 	if (strchr(modes, 'w'))

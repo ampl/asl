@@ -157,7 +157,9 @@ The `endpoints` case evaluates six functions with singular first derivatives
 in ordinary expressions and nonlinear groups. It checks both endpoints
 of inverse sine and cosine and releases one variable at the same point.
 The `fractional` case uses a free exponent between zero and one for both
-power functions. The `rootcommon` case shares a singular square root
+power functions. The `unitpower` case has a fixed zero base of `signpow`
+with exponent 1, constant and free, where the partials are finite: the
+mask must change no gradient entry, not even the fixed one with flags 0. The `rootcommon` case shares a singular square root
 through a Hessian funnel. The `reduced` case combines `q^1.852`,
 `x*sqrt(q)` and `x*q*abs(q)^0.852`. It checks the mixed second derivative
 for a direction along a single free variable and changes the fixed value
@@ -183,9 +185,10 @@ dense matrices, and sparse product values. The `negative` and
 a conditional or minimum. In `nested`, a free `x` at zero must retain
 the singularity of `(x^1.2)^1.2` even though the inner slope is zero.
 
-`fixedcompare-asl2` (`fixedcmp.<fixture>.asl2-<reader>[.<modes>]`) needs
-no expected values: on every fixture of the suite, with both readers, it
-compares each derivative routine with a mask against the same routine
+`fixedcompare-asl2` (`fixedcmp.<fixture>.asl2-<reader>[.binary][.<modes>]`)
+needs no expected values: on every fixture of the suite that the readers
+accept, text and binary, with both readers (logical constraints allowed),
+it compares each derivative routine with a mask against the same routine
 without one, at the start point and a perturbed point, for the empty
 and full masks and 16 deterministic pseudorandom masks, each with and
 without `ASL_fixed_zero`. Free entries must agree bit for bit; fixed
@@ -196,10 +199,14 @@ mode 2) must keep their value. A Hessian-vector product with a direction
 that is nonzero on fixed variables is compared with the unmasked product
 whose direction has zeros there. A call that fails without the mask is
 not compared, and one that succeeds without it must succeed with it; a
-fixture with nothing to compare is skipped (exit status 4). The modes
-add variable scaling, `ihd_limit 0`, helper threads (`asl2-mt`, label
-`mt`), objective replacement, row-wise Jacobians, `ASL_cc_simplify`, and
-first derivatives alone (see `fixed/CMakeLists.txt`).
+fixture with nothing to compare is skipped (exit status 4). The damaged
+files of `read/bad` and the fixtures that the readers reject by design
+(`dvmiss1`, `dvmiss2`, `linvar_range`, `owner_*`, `func_missing`) are
+left out.
+The modes add variable scaling, `ihd_limit 0`, helper threads
+(`asl2-mt`, label `mt`), objective replacement, row-wise Jacobians,
+`ASL_cc_simplify`, and first derivatives alone (see
+`fixed/CMakeLists.txt`).
 `fixedcmp.whole.asl2-<reader>.reduce` compares `whole.nl` with `q`
 masked at zero against `eliminated.nl`, written by AMPL after
 `fix q := 0;`. To regenerate this pair, run `ampl compare.mod` in
