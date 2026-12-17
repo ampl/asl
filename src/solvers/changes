@@ -3802,12 +3802,17 @@ objectives by the first derivative call for a constraint or for an
 objective, so that a derivative error in them is reported only for
 functions that use them.  An objective or constraint whose value was
 computed with want_deriv = 0 is evaluated again by its derivative
-routine.  When all values at x are computed
-with want_deriv = 0 before the derivatives, this costs one more
-evaluation of the shared defined variables, the price of correct
-derivatives; alternating conival with want_deriv = 0 and congrd row
-by row evaluates each row twice.  Call sequences that do not set
-want_deriv = 0 cost the same as before.
+routine.  Only evaluations that skipped some partial derivative (of
+pow, signpow, an elementary or imported function) are repeated: those
+of products, sums, quotients, abs, piecewise-linear terms and the
+like hold their partials anyway and are reused, so that, e.g., a
+quadratic objective costs no second evaluation.  When all values at
+x are computed with want_deriv = 0 before the derivatives, this
+costs at most one more evaluation of the shared defined variables
+and of the functions, the price of correct derivatives; alternating
+conival with want_deriv = 0 and congrd row by row evaluates such a
+row twice.  Call sequences that do not set want_deriv = 0 cost the
+same as before.
   sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
 (solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
 hvcompse and hvinite of pfgh_read, and their variants for objective

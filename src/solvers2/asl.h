@@ -988,7 +988,8 @@ enum { /* bits for x0kind */
 	ASL_noderiv_x	= 4096,	/* fg: shared defined variables at Lastx lack partials: */
 				/* those used by all functions (comb), */
 	ASL_noderiv_c	= 8192,	/* those used only by the constraints, */
-	ASL_noderiv_o	= 16384	/* those used only by the objectives */
+	ASL_noderiv_o	= 16384,	/* those used only by the objectives */
+	ASL_partials_skipped = 32768	/* fg: the evaluation at hand skipped partials */
 	};
 
 enum ASL_reader_flag_bits {	/* bits in flags arg */
