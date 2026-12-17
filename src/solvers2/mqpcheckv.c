@@ -1224,6 +1224,8 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 		}
 	else if (!(T = ewalk1(S, e)) || zerodiv) {
  done:
+		/* -2 only for a division by zero: T may hold the terms */
+		/* of earlier elements when a later one is not quadratic */
 		return T && zerodiv ? -2L : -1L;
 		}
 

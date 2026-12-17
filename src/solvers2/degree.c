@@ -303,6 +303,8 @@ kind2(int *o, char *w, int lin)
 	  /* them into the code they would skip, which computes the value */
 	  /* (e.g. a min or max whose operands have no derivatives). */
 	  /* Following them left its result slot unwritten in w. */
+	  /* OPGOTOF is followed by one pointer, OPGOTOF2 by two; the */
+	  /* aligned forms have one int more before the pointers. */
 	  case OPGOTOF:
 		o = (int*)&((int**)(o+1))[1];
 		goto top;
