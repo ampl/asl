@@ -99,7 +99,7 @@ when too little was compared, `run_compare.cmake` when output is missing.
 | `feat/` | kinds of rows and bounds, integer variables, several objectives, networks, complementarity, linear and quadratic programs, objective replacement; `feat/func/`: imported functions |
 | `svc/` | options, names, suffixes, `.sol` files, SOS, priorities, number formatting; `xknown`, error control, objective replacement, workspaces, imported functions |
 | `read/` | accepted variants of AMPL-written files (`nl/`), damaged files (`bad/`), expected reader dumps (`dump/`), reader flags (`flags.txt`) |
-| `fixed/` | the fixed-variable mask of solvers2: models reducing to known functions, an AMPL reduction, masked against unmasked evaluation of every fixture |
+| `fixed/` | the fixed-variable mask of solvers2: models reducing to known functions, an AMPL reduction, masked against unmasked evaluation on a few fixtures, masks set on every operator model |
 | `examples/` | the programs of `src/examples` with expected outputs |
 | `gen/` | generators (Python standard library only) and the AMPL version |
 
