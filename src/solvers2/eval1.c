@@ -1896,7 +1896,10 @@ x0_check1(EvalWorkspace *ew, const real *X)
  * evaluation with want_deriv = 0 skipped partials are not recorded as
  * evaluated (noxval, ncxval, ASL_have_conval), so the derivative
  * routines evaluate them again; the others are, as with want_deriv
- * nonzero, since w then holds all their partials. */
+ * nonzero, since w then holds all their partials.  ASL_have_conval
+ * covers all rows of a conval call: if one row skipped partials,
+ * jac1val evaluates every row of n_conjac again, while con1grd
+ * evaluates only a row that skipped some (ncxval). */
  static void
 derivs_again(EvalWorkspace *ew, int obj)
 {
@@ -2176,6 +2179,8 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			ew->x0kind &= ~ASL_have_conval;
 			skipped = 1;
 			}
+		else	/* as by con1ival: con1grd may reuse the row */
+			ew->ncxval[i] = ew->nxval;
 		if (!F)
 			continue;
 		gr = gr0[i];

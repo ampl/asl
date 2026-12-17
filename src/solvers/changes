@@ -3806,7 +3806,10 @@ routine.  Only evaluations that skipped some partial derivative (of
 pow, signpow, an elementary or imported function) are repeated: those
 of products, sums, quotients, abs, piecewise-linear terms and the
 like hold their partials anyway and are reused, so that, e.g., a
-quadratic objective costs no second evaluation.  When all values at
+quadratic objective costs no second evaluation.  For jacval this
+holds for the conval call as a whole:  if one of its rows skipped
+partials, jacval evaluates all rows of n_conjac again; congrd
+evaluates only the rows that skipped some.  When all values at
 x are computed with want_deriv = 0 before the derivatives, this
 costs at most one more evaluation of the shared defined variables
 and of the functions, the price of correct derivatives; alternating
