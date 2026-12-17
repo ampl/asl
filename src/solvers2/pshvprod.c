@@ -2639,7 +2639,7 @@ range_weighted(ASL_pfgh *asl, Dvsel *d, range *r, int nobj, const real *ow, cons
 	all = 1;
 	for(b = r->refs; b; b = b->next) {
 		if ((i = b->conno) < 0) {
-			i = -2 - i;
+			i = -2 - i;	/* conno = -2 - i for objective i */
 			if (i == nobj || (ow && ow[i]))
 				d->anyo = 1;
 			else
