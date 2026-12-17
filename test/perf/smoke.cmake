@@ -6,11 +6,21 @@
 # - each requested op printed its OP line (o, g without an objective and
 #   c, j without constraints print none), in the order of OPS;
 # - nerror is 0 on every OP line.
+# With -DREJECT=1 the driver must refuse the reader or ops instead: exit
+# status 2, a "not supported" message and no DONE line.
 # cmake -DEXE=<aslperf-lib> -DSTUB=<fixture> -DREADER=<reader>
-#       -DOPS=<letters> -DTHREADS=<n> -P smoke.cmake
+#       -DOPS=<letters> -DTHREADS=<n> [-DREJECT=1] -P smoke.cmake
 
 execute_process(COMMAND ${EXE} ${STUB} ${READER} ${OPS} 1 0 ${THREADS}
   RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(REJECT)
+  if(NOT rc EQUAL 2 OR NOT err MATCHES "not supported" OR
+     out MATCHES "DONE")
+    message(FATAL_ERROR "not rejected: status ${rc}\n${out}${err}")
+  endif()
+  message(STATUS "aslperf rejected ${READER} ${OPS}: ${err}")
+  return()
+endif()
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "exit status ${rc}\n${out}${err}")
 endif()
@@ -21,7 +31,7 @@ string(CONCAT re_perf "^PERF platform=[a-z]+ lib=asl2? reader=${READER}"
   " threads=${THREADS}$")
 string(CONCAT re_mem "^MEM phase=([a-z]+) peak_rss_mb=${num}"
   " peak_commit_mb=${num} private_mb=${num} heap_live_mb=${num}"
-  " asl_m1_mb=${num}$")
+  " asl_m1_bytes=-?[0-9]+$")
 string(CONCAT re_op "^OP op=([a-z]+) reps=[0-9]+ batches=[0-9]+"
   " min_us=${num} med_us=${num} max_us=${num} cpu_per_wall=${num}"
   " nerror=([-0-9]+) checksum=[-+0-9.eE]+$")
@@ -79,8 +89,10 @@ foreach(i RANGE ${n})
     list(APPEND want conval)
   elseif(c STREQUAL "j" AND ncon GREATER 0)
     list(APPEND want jacval)
-  elseif(c STREQUAL "h")
+  elseif(c STREQUAL "h" AND READER STREQUAL "pfgh")
     list(APPEND want hvinit hvcomp)
+  elseif(c STREQUAL "h")
+    list(APPEND want hvcomp)
   elseif(c STREQUAL "s")
     list(APPEND want sphes)
   endif()

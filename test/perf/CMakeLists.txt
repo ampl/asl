@@ -8,7 +8,11 @@
 #     cmake -S test/perf -B <dir> -DASL_SRC=<asl source tree>
 #           -DASL_BUILD=<its build tree> [-DASL_CONFIG=Release]
 #   The headers come from ASL_SRC/src/solvers[2] and ASL_BUILD/include
-#   (arith.h), the libraries from ASL_BUILD/lib[/<ASL_CONFIG>].
+#   (arith.h), the libraries from ASL_BUILD/lib[/<ASL_CONFIG>].  The
+#   drivers get the compile settings the ASL tree gives its own targets
+#   (C17, interprocedural optimization with USE_LTO, ON by default), so
+#   that a driver built here and one built inside the suite differ only
+#   in the library they link.
 #
 # Both register the smoke tests (label perf): every op on small fixtures
 # with one batch of one call; smoke.cmake checks that every output line
@@ -45,10 +49,23 @@ if(ASLPERF_STANDALONE)
     set(ASLPERF_NODIALOG ${CMAKE_CURRENT_SOURCE_DIR}/../nodialog.c)
   endif()
   find_package(OpenMP COMPONENTS C)
+  # as the top-level CMakeLists.txt of ASL
+  if(NOT DEFINED CMAKE_C_STANDARD)
+    set(CMAKE_C_STANDARD 17)
+  endif()
+  option(USE_LTO "Use link time optimization" ON)
+  if(USE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT ASLPERF_IPO)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ${ASLPERF_IPO})
+  endif()
 
   # aslperf-<lib> against ASL_BUILD's library <lib>, if it was built;
   # further arguments are compile definitions.
   function(aslPerfDriver lib srcdir)
+    # searched again at every configuration, so that a changed ASL_BUILD
+    # takes effect in an existing build directory
+    unset(ASLPERF_LIB_${lib} CACHE)
     find_library(ASLPERF_LIB_${lib} NAMES ${lib} NO_DEFAULT_PATH
       PATHS ${ASL_BUILD}/lib/${ASL_CONFIG} ${ASL_BUILD}/lib)
     if(NOT ASLPERF_LIB_${lib})
@@ -149,6 +166,26 @@ foreach(t IN LISTS ASLPERF_TARGETS)
       set_tests_properties(${name} PROPERTIES LABELS perf RUN_SERIAL TRUE
         TIMEOUT 60)
     endforeach()
+  endforeach()
+endforeach()
+
+# The driver refuses what a library or reader does not implement:
+# perf.reject.<lib>-<reader>-<ops>.
+set(ASLPERF_REJECT_asl fg:h fgh:s pfg:o)
+set(ASLPERF_REJECT_asl2 fgh:o fg:s)
+foreach(t IN LISTS ASLPERF_TARGETS)
+  string(REGEX REPLACE "^aslperf-" "" lib ${t})
+  foreach(run IN LISTS ASLPERF_REJECT_${lib})
+    string(REPLACE ":" ";" run ${run})
+    list(GET run 0 reader)
+    list(GET run 1 ops)
+    set(name perf.reject.${lib}-${reader}-${ops})
+    add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+      -DEXE=$<TARGET_FILE:${t}>
+      -DSTUB=${ASLPERF_FIXTURE_DIR}/ind_chain -DREADER=${reader}
+      -DOPS=${ops} -DTHREADS=0 -DREJECT=1
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake)
+    set_tests_properties(${name} PROPERTIES LABELS perf TIMEOUT 60)
   endforeach()
 endforeach()
 

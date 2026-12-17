@@ -1,31 +1,35 @@
 /* aslperf: time repeated ASL evaluations and report memory.
  *
  * usage: aslperf stub reader ops [batches [min_ms [threads]]]
- *   reader  fg, fgh, pfg or pfgh (solvers2 implements fg and pfgh)
+ *   reader  fg, fgh or pfgh (solvers2: fg and pfgh)
  *   ops     letters, each timed separately:
  *     r  read: ASL_alloc, jac0dim, reader, ASL_free (3 times; min)
  *     o  objval at a new point each call (two points alternate)
  *     g  objgrd at a new point each call (includes the value)
  *     c  conval at a new point each call
  *     j  jacval at a new point each call (includes the values)
- *     h  hvinit at a point, then hvcomp with alternating directions
- *        (hvinit timed once per batch, hvcomp per call)
- *     s  sphsetup once, then sphes per call
- *   batches  timed batches per op after one warm-up batch (7)
+ *     h  (pfgh) hvinit at a point after the values and gradients there,
+ *        timed once per batch; then (fgh, pfgh) hvcomp per call with
+ *        alternating directions
+ *     s  sphsetup once, then sphes per call (pfgh only)
+ *   batches  timed batches per op after the warm-up (7)
  *   min_ms   a batch repeats the call until it takes at least this (50)
  *   threads  hesvecth for h (solvers2 pfgh; 0 = serial)
  * env ASLPERF_IHD: ihd_limit before pfgh_read.
- * h and s need a reader with Hessians (fgh, pfgh; s: pfgh, and fg in
- * solvers2); the driver does not check this.
+ * env ASLPERF_REPS: calls per batch for some ops instead of calibrating,
+ *   e.g. "o=64,h=8" (letter=count, comma separated), so that two builds
+ *   can time the same number of calls.
+ * The driver rejects a reader the library does not implement and an op
+ * the reader does not support (exit status 2).
  *
  * Output: key=value lines (PERF, MEM, OP, DONE), one per phase or op,
  * for a runner to parse; test/perf/README.md documents every key.  Per
  * op: calls per batch, min, median and max microseconds per call over
- * the batches, CPU/wall ratio, the error count of the last call and a
- * checksum of one more call's result at the start point.  Memory:
- * process peaks (they only grow) and live heap after read and at the
- * end; asl_m1 is the library's own count of M1alloc bytes
- * (tot_M1z_bytes).
+ * the batches, CPU/wall ratio, the sum of the error counts of the timed
+ * calls and a checksum of one more call's result at the start point.
+ * Memory: process peaks (they only grow) and live heap after read and at
+ * the end, in MB; asl_m1_bytes is the library's own count of M1alloc
+ * bytes (tot_M1z_bytes), exact.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +40,8 @@
 
 static char *stub;
 static int rdcode, nbatch = 7, threads;
+static long ncall;	/* calls since prepare_op: alternates the point */
+static long nerr_sum;	/* sum of *nerror over the timed calls */
 static double min_s = 0.05;
 static real *x0, *x1, *y, *w, *p0, *p1;
 static size_t wn;	/* length of w */
@@ -45,12 +51,27 @@ static fint ne, sph_nz;	/* sph_nz: sphsetup's count */
 reader_code(const char *s)
 {
 	if (!strcmp(s, "fg")) return ASL_read_fg;
+#ifndef ASLPERF_ASL2	/* solvers2 declares but does not define fgh_read */
 	if (!strcmp(s, "fgh")) return ASL_read_fgh;
-	if (!strcmp(s, "pfg")) return ASL_read_pfg;
+#endif
+	/* pfg is left out: solvers installs no evaluators for it, and */
+	/* solvers2 does not define pfg_read */
 	if (!strcmp(s, "pfgh")) return ASL_read_pfgh;
-	fprintf(stderr, "unknown reader %s\n", s);
+	fprintf(stderr, "reader %s not supported\n", s);
 	exit(2);
 	return 0;
+	}
+
+/* exit 2 if an op of ops needs what the reader lacks: h needs Hessians */
+/* (fgh, pfgh), s pfgh (sphsetup needs pfgh_read in both libraries) */
+ static void
+check_ops(const char *ops)
+{
+	if ((strchr(ops, 'h') && rdcode == ASL_read_fg)
+	 || (strchr(ops, 's') && rdcode != ASL_read_pfgh)) {
+		fprintf(stderr, "ops %s not supported with this reader\n", ops);
+		exit(2);
+		}
 	}
 
  static ASL *
@@ -65,13 +86,22 @@ read_model(void)
 		ihd_limit = atoi(getenv("ASLPERF_IHD"));
 	switch(rdcode) {
 	  case ASL_read_fg:   fg_read(nl, 0);   break;
-#ifndef ASLPERF_ASL2	/* solvers2 declares but does not define these */
+#ifndef ASLPERF_ASL2
 	  case ASL_read_fgh:  fgh_read(nl, 0);  break;
-	  case ASL_read_pfg:  pfg_read(nl, 0);  break;
 #endif
 	  default:            pfgh_read(nl, 0);
 	  }
 	return asl;
+	}
+
+/* " key=MB" with one decimal; -1 (not -0.0) where there is no value */
+ static void
+print_mb(const char *key, double bytes)
+{
+	if (bytes < 0)
+		printf(" %s=-1", key);
+	else
+		printf(" %s=%.1f", key, bytes/1048576.);
 	}
 
  static void
@@ -79,11 +109,14 @@ print_mem(ASL *asl, const char *phase)
 {
 	PerfMem m;
 	perf_mem(&m, 1);
-	printf("MEM phase=%s peak_rss_mb=%.1f peak_commit_mb=%.1f "
-		"private_mb=%.1f heap_live_mb=%.1f asl_m1_mb=%.1f\n", phase,
-		m.peak_rss/1048576., m.peak_commit/1048576.,
-		m.cur_private/1048576., m.heap_live/1048576.,
-		asl ? asl->i.tot_M1z_bytes/1048576. : -1.);
+	printf("MEM phase=%s", phase);
+	print_mb("peak_rss_mb", m.peak_rss);
+	print_mb("peak_commit_mb", m.peak_commit);
+	print_mb("private_mb", m.cur_private);
+	print_mb("heap_live_mb", m.heap_live);
+	/* exact: a double holds byte counts up to 2^53 */
+	printf(" asl_m1_bytes=%.0f\n",
+		asl ? (double)asl->i.tot_M1z_bytes : -1.);
 	}
 
 /* x0: the start point (or 0.1) within the bounds; x1 a nearby point */
@@ -102,10 +135,14 @@ make_points(ASL *asl)
 		L = Uvx ? LUv[i] : LUv[2*i];
 		U = Uvx ? Uvx[i] : LUv[2*i+1];
 		x0[i] = X0 ? X0[i] : 0.1;
+		if (x0[i] > U) x0[i] = U;
+		if (x0[i] < L) x0[i] = L;
 		d = 1e-3*(1. + (x0[i] < 0 ? -x0[i] : x0[i]));
 		x1[i] = x0[i] + ((i & 1) ? -d : d);
 		if (x1[i] > U || x1[i] < L)
 			x1[i] = x0[i] - (x1[i] - x0[i]);
+		if (x1[i] > U || x1[i] < L)	/* fixed or very narrow */
+			x1[i] = x0[i];
 		p0[i] = 1. + 0.5*(i % 3);
 		p1[i] = (i & 1) ? 0.5 : -1.;
 		}
@@ -113,8 +150,8 @@ make_points(ASL *asl)
 		y[i] = 1. + 0.25*(i % 4);
 	}
 
-/* one call of op number k (k alternates the point or direction); */
-/* returns the objective value for o, else 0 */
+/* one call of op number k: odd k at x1 (direction p1), even k at x0 */
+/* (p0); returns the objective value for o, else 0 */
  static real
 call_op(ASL *asl, int op, long k)
 {
@@ -153,30 +190,66 @@ checksum(ASL *asl, int op)
 	return s;
 	}
 
-/* state an op needs before its calls; not timed */
+/* Values and gradients at x, untimed: a solver has them before it */
+/* asks for the Hessian, so hvinit then finds them current and does */
+/* not compute them (it would in xpsg_check otherwise). */
+ static void
+eval_at(ASL *asl, real *x)
+{
+	xknown(x);
+	if (n_obj) {
+		objval(0, x, &ne);
+		objgrd(0, x, w, &ne);
+		}
+	if (n_con) {
+		conval(x, w, &ne);
+		jacval(x, w, &ne);
+		}
+	}
+
+/* state an op needs before its calls; not timed.  The calls then */
+/* start at x1 (ncall odd) so that no call repeats the last point. */
  static void
 prepare_op(ASL *asl, int op)
 {
 	int no = n_obj ? 0 : -1;
 	fint nz;
-	xknown(x0);
-	if (n_obj) objval(0, x0, &ne);
-	if (n_con) conval(x0, w, &ne);
+	eval_at(asl, x0);
 	if (op == 's' && (size_t)(sph_nz = nz = sphsetup(no, 0, 1, 1)) >= wn)
 		w = (real*)Realloc(w, (wn = nz + 1)*sizeof(real));
 	if (op == 'h' || op == 's')
 		hvinit(no, 0, y);
 	xunknown();
+	ncall = 0;
 	}
 
+/* reps calls; ncall runs on across batches, so that consecutive calls */
+/* alternate the point also when reps is 1 or odd */
  static double
 batch(ASL *asl, int op, long reps)
 {
 	long k;
 	double t = perf_wall();
-	for(k = 0; k < reps; ++k)
-		call_op(asl, op, k);
+	for(k = 0; k < reps; ++k) {
+		call_op(asl, op, ++ncall);
+		nerr_sum += ne;
+		}
 	return perf_wall() - t;
+	}
+
+/* calls per batch for op from ASLPERF_REPS ("o=64,h=8"), 0 if not set */
+ static long
+fixed_reps(int op)
+{
+	const char *s = getenv("ASLPERF_REPS");
+	long r;
+	while(s && *s) {
+		if (s[0] == op && s[1] == '=')
+			return (r = atol(s + 2)) > 0 ? r : 0;
+		if ((s = strchr(s, ',')))
+			++s;
+		}
+	return 0;
 	}
 
  static int
@@ -190,36 +263,37 @@ cmpd(const void *a, const void *b)
  static void
 time_op(ASL *asl, int op, const char *name)
 {
-	long reps = 1;
+	long reps = fixed_reps(op);
 	double t[MAXB], c0, c1, w0, w1, cs;
 	int b;
-	long nerr;
 	prepare_op(asl, op);
-	while(batch(asl, op, reps) < min_s && reps < (1L << 30))
-		reps *= 2;
+	if (reps)
+		batch(asl, op, reps);	/* warm-up */
+	else
+		for(reps = 1; batch(asl, op, reps) < min_s
+				&& reps < (1L << 30); reps *= 2);
+	nerr_sum = 0;
 	c0 = perf_cpu(); w0 = perf_wall();
 	for(b = 0; b < nbatch; ++b)
 		t[b] = batch(asl, op, reps) / reps;
 	c1 = perf_cpu(); w1 = perf_wall();
-	nerr = (long)ne;	/* of the last timed call */
 	cs = checksum(asl, op);
 	qsort(t, nbatch, sizeof(double), cmpd);
 	printf("OP op=%s reps=%ld batches=%d min_us=%.3f med_us=%.3f "
 		"max_us=%.3f cpu_per_wall=%.2f nerror=%ld checksum=%.15g\n",
 		name, reps, nbatch, 1e6*t[0], 1e6*t[nbatch/2], 1e6*t[nbatch-1],
-		(c1 - c0)/(w1 - w0), nerr, cs);
+		(c1 - c0)/(w1 - w0), nerr_sum, cs);
 	}
 
-/* hvinit per point: timed alone, nbatch times at alternating points */
+/* hvinit per point (pfgh): timed alone, nbatch times at alternating */
+/* points, each after the values and gradients there (eval_at) */
  static void
 time_hvinit(ASL *asl)
 {
 	int b, no = n_obj ? 0 : -1;
 	double t[MAXB], s;
 	for(b = 0; b < nbatch; ++b) {
-		xknown((b & 1) ? x1 : x0);
-		if (n_obj) objval(0, (b & 1) ? x1 : x0, &ne);
-		if (n_con) conval((b & 1) ? x1 : x0, w, &ne);
+		eval_at(asl, (b & 1) ? x0 : x1);	/* the ops before end at x0 */
 		s = perf_wall();
 		hvinit(no, 0, y);
 		t[b] = perf_wall() - s;
@@ -248,16 +322,20 @@ time_read(void)
 		1e6*best, perf_cpu() - c);
 	}
 
+/* hesvecth for solvers2 pfgh; elsewhere threads is ignored and set to */
+/* 0, so that PERF shows the threads in effect */
  static void
 set_threads(ASL *asl)
 {
 #ifdef ASLPERF_ASL2
-	if (rdcode == ASL_read_pfgh)
+	if (rdcode == ASL_read_pfgh) {
 		((ASL_pfgh*)asl)->P.hesvecth = threads;
-#else
+		return;
+		}
+#endif
 	if (threads)
 		fprintf(stderr, "threads ignored: solvers2 pfgh only\n");
-#endif
+	threads = 0;
 	}
 
  static void
@@ -274,7 +352,7 @@ run_ops(ASL *asl, const char *ops)
 			continue;
 		if ((*s == 'c' || *s == 'j') && !n_con)
 			continue;
-		if (*s == 'h')
+		if (*s == 'h' && rdcode == ASL_read_pfgh)
 			time_hvinit(asl);
 		time_op(asl, *s, q + 1);
 		}
@@ -293,6 +371,7 @@ main(int argc, char **argv)
 	stub = argv[1];
 	rdcode = reader_code(argv[2]);
 	ops = argv[3];
+	check_ops(ops);
 	if (argc > 4 && (nbatch = atoi(argv[4])) > MAXB) nbatch = MAXB;
 	if (nbatch < 1) nbatch = 1;
 	if (argc > 5) min_s = atof(argv[5]) * 1e-3;

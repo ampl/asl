@@ -53,8 +53,12 @@ The headers come from `ASL_SRC/src/solvers` and `src/solvers2` and from
 `ASL_BUILD/lib/<ASL_CONFIG>` (multi-configuration generators such as
 Visual Studio) or `ASL_BUILD/lib`. A driver is built for each library
 found there (`asl`, `asl2`, `asl2-mt`). The drivers of both settings
-use the C runtime of the libraries (on Windows the static one), so that
-they can be compared. The API the driver uses (readers, `hesvecth`,
+are compiled alike, so that they can be compared: the C runtime of the
+libraries (on Windows the static one), C17, and interprocedural (link
+time) optimization when `USE_LTO` is on, as ASL's own build does by
+default (`-DUSE_LTO=OFF` for both when the libraries were built without
+it). The libraries are searched again at every configuration, so a
+changed `ASL_BUILD` takes effect in an existing build directory. The API the driver uses (readers, `hesvecth`,
 `tot_M1z_bytes`) is the same in the releases 1.0.x and later.
 
 ## Usage
@@ -66,15 +70,27 @@ aslperf-<lib> stub reader ops [batches [min_ms [threads]]]
 | Argument | Meaning |
 |---|---|
 | `stub` | the model, `stub.nl` |
-| `reader` | `fg`, `fgh`, `pfg` or `pfgh`; solvers2 implements `fg` and `pfgh` |
+| `reader` | `fg`, `fgh` or `pfgh`; solvers2 implements `fg` and `pfgh` (`pfg` is not supported: solvers installs no evaluators for it) |
 | `ops` | letters, each op timed separately, in this order (`r` last) |
 | `batches` | timed batches per op, 1 to 64 (default 7) |
 | `min_ms` | a batch repeats the call until it takes at least this many milliseconds (default 50); 0 gives one call per batch |
-| `threads` | `hesvecth` for `h`: helper threads of `hvcomp` (solvers2 `pfgh`; default 0, serial) |
+| `threads` | `hesvecth` for `h`: helper threads of `hvcomp` (solvers2 `pfgh`; default 0, serial; ignored with a message elsewhere) |
 
-Environment: `ASLPERF_IHD` sets `ihd_limit` before `pfgh_read` (default
-12): ranges with more variables get no stored Hessian, and `hvcomp`
-then works without one.
+Environment:
+
+- `ASLPERF_IHD` sets `ihd_limit` before `pfgh_read` (default 12): ranges
+  with more variables get no stored Hessian, and `hvcomp` then works
+  without one;
+- `ASLPERF_REPS` fixes the calls per batch of some ops instead of
+  calibrating them, as `letter=count` pairs separated by commas, e.g.
+  `o=64,h=8`; one batch of that many calls is the warm-up. A runner can
+  pass the counts one build calibrated to another, so that both time the
+  same calls.
+
+The driver ends with status 2 and a message on stderr, before reading,
+for a reader the library does not implement and for an op the reader
+does not support: `h` needs `fgh` or `pfgh`, `s` needs `pfgh` (in both
+libraries `sphsetup` needs `pfgh_read`).
 
 | Op | Name in the output | One timed call |
 |---|---|---|
@@ -83,18 +99,18 @@ then works without one.
 | `g` | `objgrd` | gradient of objective 0 at a new point (includes the value) |
 | `c` | `conval` | all constraint bodies at a new point |
 | `j` | `jacval` | the Jacobian at a new point (includes the values) |
-| `h` | `hvinit`, `hvcomp` | `hvinit` at a point, timed once per batch at alternating points; then `hvcomp` per call with alternating directions at one point |
+| `h` | `hvinit`, `hvcomp` | `pfgh`: `hvinit` at a point, timed once per batch at alternating points, each time after the values and gradients there (untimed, as a solver has them before it asks for the Hessian; otherwise `hvinit` would compute the gradients); then, with `fgh` and `pfgh`, `hvcomp` per call with alternating directions at one point. `fgh` has no `hvinit` work and prints no `hvinit` line |
 | `s` | `sphes` | `sphsetup` once (not timed), then `sphes` per call |
 
 "A new point": two points alternate call by call, the start point (or
-0.1) inside the bounds and a point moved by `1e-3*(1+|x|)`, so that the
-library's caching of the last point never turns a call into a no-op.
-`o` and `g` are skipped without an objective, `c` and `j` without
-constraints. The Hessian ops use objective 0 (none if there is no
-objective) and multipliers `1 + 0.25*(i mod 4)`.
-`h` needs a reader with Hessians (`fgh`, `pfgh`) and `s` `pfgh` (or
-solvers2 `fg`); the driver does not check this, and the library ends the
-program otherwise.
+0.1) moved inside the bounds and a point moved by `1e-3*(1+|x|)` (not
+for a fixed variable). The alternation runs on across the batches and
+starts at the second point after the untimed evaluation at the start
+point, so that no call repeats the point of the call before, also with
+one call per batch, and the library's caching of the last point never
+turns a call into a no-op. `o` and `g` are skipped without an objective,
+`c` and `j` without constraints. The Hessian ops use objective 0 (none if
+there is no objective) and multipliers `1 + 0.25*(i mod 4)`.
 
 Each op first doubles the calls per batch from 1 until a batch takes
 `min_ms` (these batches are the warm-up), then times `batches` batches
@@ -118,10 +134,10 @@ a parser should look keys up by name. Errors go to stderr; a missing
 | `reader` | the reader argument |
 | `nvar`, `ncon`, `nobj` | `n_var`, `n_con`, `n_obj` |
 | `nzc` | Jacobian nonzeros |
-| `threads` | the `threads` argument |
+| `threads` | the threads in effect: the `threads` argument with solvers2 `pfgh`, else 0 |
 
-`MEM`: memory at a checkpoint, in MB (2^20 bytes); -1 where the platform
-gives no value.
+`MEM`: memory at a checkpoint, in MB (2^20 bytes) with one decimal, and
+the library's count in bytes; `-1` where there is no value.
 
 | Key | Value |
 |---|---|
@@ -130,7 +146,7 @@ gives no value.
 | `peak_commit_mb` | peak private commit (Windows only); only grows |
 | `private_mb` | current private commit (Windows), resident set (Linux: `VmRSS`; macOS: `task_info`) |
 | `heap_live_mb` | bytes in live C heap blocks (Windows: walk of the process heap; Linux: `mallinfo2`, glibc 2.33+; macOS: `malloc_zone_statistics`) |
-| `asl_m1_mb` | the library's own count of the bytes it allocated with `M1alloc` and `mem` (`asl->i.tot_M1z_bytes`); -1 before reading. Deterministic for a platform and bitness: a difference between builds is a real change |
+| `asl_m1_bytes` | the library's own count of the bytes it allocated with `M1alloc` and `mem` (`asl->i.tot_M1z_bytes`), exact; -1 before reading. Deterministic for a platform and bitness: a difference between builds is a real change |
 
 `OP` for `objval`, `objgrd`, `conval`, `jacval`, `hvcomp`, `sphes`:
 
@@ -141,11 +157,12 @@ gives no value.
 | `batches` | timed batches |
 | `min_us`, `med_us`, `max_us` | minimum, median and maximum over the batches of the time per call, microseconds (wall clock) |
 | `cpu_per_wall` | process CPU time over wall time for the timed batches: about 1 for serial code, above 1 when helper threads ran, well below 1 when the machine took the CPU away (process CPU time has the scheduler's resolution, on Windows about 15.6 ms) |
-| `nerror` | the error count (`*nerror`) of the last timed call (0 for `hvcomp` and `sphes`, which have none) |
+| `nerror` | the sum of the error counts (`*nerror`) of the timed calls (0 for `hvcomp` and `sphes`, which have none) |
 | `checksum` | `sum (1 + i mod 8) r[i]` over the result `r` of one more, untimed call at the start point and first direction (the objective value for `objval`), printed with 15 digits; compares results between builds |
 
-`OP op=hvinit`: `reps=1`, `batches`, `min_us`, `med_us`, `max_us` (one
-`hvinit` per batch, after the values at the batch's point).
+`OP op=hvinit` (`pfgh` only): `reps=1`, `batches`, `min_us`, `med_us`,
+`max_us` (one `hvinit` per batch, after the values and gradients at the
+batch's point). It has no result and so no checksum.
 
 `OP op=read`: `reps=1 batches=3`, `min_us` (the fastest of the three
 reads, including `ASL_free`) and `cpu_s` (process CPU seconds of the
@@ -157,9 +174,9 @@ Example (solvers2 `pfgh` on `m1` with `N = 50000`, abridged):
 
 ```text
 PERF platform=windows lib=asl2 reader=pfgh nvar=50003 ncon=50000 nobj=1 nzc=200000 threads=0
-MEM phase=read peak_rss_mb=75.7 peak_commit_mb=92.9 private_mb=92.9 heap_live_mb=91.4 asl_m1_mb=91.3
-OP op=jacval reps=16 batches=7 min_us=3326.694 med_us=4184.950 max_us=4660.637 cpu_per_wall=0.99 nerror=0 checksum=51095.0060000858
-OP op=hvinit reps=1 batches=7 min_us=6660.500 med_us=7022.600 max_us=10880.000
+MEM phase=read peak_rss_mb=75.7 peak_commit_mb=92.9 private_mb=92.8 heap_live_mb=91.4 asl_m1_bytes=95774030
+OP op=jacval reps=16 batches=7 min_us=2889.819 med_us=3415.125 max_us=3951.406 cpu_per_wall=0.94 nerror=0 checksum=51095.0060000858
+OP op=hvinit reps=1 batches=7 min_us=5735.700 med_us=7795.600 max_us=10200.400
 OP op=read reps=1 batches=3 min_us=206103.9 cpu_s=0.641
 DONE rc=0
 ```
@@ -173,6 +190,8 @@ checks that the program ends with status 0 and the line `DONE rc=0`, that
 every line has the keys above, that the `MEM` phases and the `OP` lines
 of the requested ops all appear, in order, and that `nerror` is 0. They
 show that the driver works with the library, not how fast it is.
+`perf.reject.<lib>-<reader>-<ops>` check that the driver refuses a
+reader or op the library does not support (status 2).
 
 ## Models
 
@@ -219,10 +238,12 @@ in the same session, never against stored times:
   layout alone can cause them);
 - for threaded runs report `threads` and `cpu_per_wall`, and medians
   rather than minima;
-- compare `asl_m1_mb` exactly, `heap_live_mb` and `peak_commit_mb`
+- compare `asl_m1_bytes` exactly, `heap_live_mb` and `peak_commit_mb`
   with a small tolerance;
 - compare `checksum` between builds: a build that is faster but returns
   different values is flagged (a deliberate change of results also
   changes it);
 - compile the driver from one source against every build, with the
-  same compiler, flags and runtime.
+  same compiler, flags and runtime; building the candidate both ways
+  (inside the suite and standalone) and comparing the two shows what the
+  build setting alone changes.
