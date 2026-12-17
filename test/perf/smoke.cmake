@@ -17,6 +17,12 @@
 # SPHTH: ASLPERF_SPHES_THREADS (threads of sphes and sphsetup).
 #       -P smoke.cmake
 
+# Policies of CMake 3.13 for this -P script: without them CMake 3.x uses
+# the OLD CMP0054, under which the quoted "c" in if(c STREQUAL "c")
+# names the loop variable c and every letter matches (CMake 4 has no
+# OLD policies, so the script passed there).
+cmake_minimum_required(VERSION 3.13)
+
 if(NOT SPHTH)
   set(SPHTH 0)
 endif()

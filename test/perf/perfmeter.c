@@ -3,7 +3,7 @@
  * GetProcessMemoryInfo, HeapWalk of the process heap (the UCRT malloc
  * heap since Visual Studio 2015).  Linux: clock_gettime, getrusage
  * (ru_maxrss in KB), /proc/self/status, mallinfo2 (glibc 2.33+).
- * macOS: clock_gettime, getrusage (ru_maxrss in bytes), task_info,
+ * macOS: clock_gettime (CLOCK_MONOTONIC_RAW), getrusage (ru_maxrss in bytes), task_info,
  * malloc_zone_statistics.
  */
 #if !defined(_WIN32) && !defined(__APPLE__) && !defined(_GNU_SOURCE)
@@ -99,7 +99,13 @@ perf_platform(void) { return "windows"; }
 perf_wall(void)
 {
 	struct timespec t;
+#ifdef __APPLE__
+	/* CLOCK_MONOTONIC has microsecond resolution on macOS; the raw */
+	/* clock has nanoseconds (one call on a small model is below 1 us) */
+	clock_gettime(CLOCK_MONOTONIC_RAW, &t);
+#else
 	clock_gettime(CLOCK_MONOTONIC, &t);
+#endif
 	return t.tv_sec + 1e-9 * t.tv_nsec;
 	}
 

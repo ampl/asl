@@ -459,7 +459,9 @@ time_op(ASL *asl, int op, const char *name)
 	printf("OP op=%s reps=%ld batches=%d min_us=%.3f med_us=%.3f "
 		"max_us=%.3f cpu_per_wall=%.2f nerror=%ld checksum=%.15g\n",
 		name, reps, nbatch, 1e6*t[0], 1e6*t[nbatch/2], 1e6*t[nbatch-1],
-		(c1 - c0)/(w1 - w0), nerr_sum, cs);
+		/* -1 when the timed batches took no measurable wall time */
+		/* (one call of a tiny fixture in a smoke test), not NaN */
+		w1 > w0 ? (c1 - c0)/(w1 - w0) : -1., nerr_sum, cs);
 	}
 
 /* OP line of an op timed once per batch (t: seconds, sorted here) */
