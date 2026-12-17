@@ -103,6 +103,7 @@ ops/op_cosh 20261125
 ops/op_div 20261125
 ops/op_exp 20261125
 ops/op_floor 20261125
+ops/op_hv_noranges 20261204
 ops/op_if_cst 20261125
 ops/op_if_cst_s1 20261125
 ops/op_if_cst_s2 20261125
@@ -114,6 +115,8 @@ ops/op_if_funcstelse 20261204
 ops/op_if_funcstthen 20261204
 ops/op_if_funthen 20261204
 ops/op_if_funvar 20261125
+ops/op_if_ifcst 20261204
+ops/op_if_ifcst2 20261204
 ops/op_intdiv 20261125
 ops/op_intdiv_con 20261125
 ops/op_intdiv_cv 20261125
@@ -219,6 +222,7 @@ ops/op_signpow_funcv 20261125
 ops/op_signpow_funfloor 20261125
 ops/op_signpow_funsh 20261125
 ops/op_signpow_funvc 20261125
+ops/op_signpow_int 20261204
 ops/op_signpow_neg 20261125
 ops/op_signpow_negbase 20261125
 ops/op_signpow_neggroup 20261125
@@ -230,6 +234,7 @@ ops/op_signpow_vc_s1 20261125
 ops/op_signpow_vc_s2 20261125
 ops/op_signpow_ve 20261125
 ops/op_signpow_vv 20261125
+ops/op_signpow_zero 20261204
 ops/op_sin 20261125
 ops/op_sinh 20261125
 ops/op_sqrt 20261125

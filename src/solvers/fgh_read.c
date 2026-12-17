@@ -240,8 +240,10 @@ new_expr(int opcode, expr *L, expr *R, int deriv)
 #include "op_type.hd"
 	};
 
+ static expr *eread(EdRead *R, int deriv);
+
  static expr *
-eread(EdRead *R, int deriv)
+eread1(EdRead *R, int deriv)
 {
 	arglist *al;
 	argpair *ap, *da, *sap;
@@ -306,7 +308,9 @@ eread(EdRead *R, int deriv)
 				fscream(R, fi->name, symargs, "symbolic ");
 			if (deriv) {
 				kd2 = (kd = k) ? numargs*(numargs+1) >> 1 : 0;
-				rvf->a = lasta++;
+				/* with only constant arguments the call has no */
+				/* derivatives and stays out of the chain */
+				rvf->a = k ? lasta++ : nv1;
 				}
 			else {
 				kd = kd2 = 0;
@@ -705,6 +709,22 @@ eread(EdRead *R, int deriv)
 	return 0;
 	}
 
+/* eread1, and then: a node without derivatives (a == nv1) stays out */
+/* of the hv_fwd chain, so nothing sets its dO; but an enclosing if or */
+/* min/max that chooses it reads that dO (Hv_if, Hv_vararg), and so do */
+/* sums over it: it is 0, as for a number.  Numbers, strings and */
+/* variables have no such dO. */
+ static expr *
+eread(EdRead *R, int deriv)
+{
+	expr *e = eread1(R, deriv);
+
+	if (e->a == nv1 && e->op != f_OPNUM && e->op != (efunc*)f_OPHOL
+	 && e->op != f_OPVARVAL)
+		e->dO.r = 0;
+	return e;
+	}
+
  static list *
 new_list(list *nxt)
 {
@@ -1033,9 +1053,11 @@ cexp_read(EdRead *R, int k, int nlin)
 	nderps += nderp;
 	nderp = 0;
 	e = ce->e = eread(R, 1);
-	if (la0 == lasta) {
+	/* A nonlinear part without derivatives (e->a == nv1, e.g. an if */
+	/* of numbers) gets no adjoint, but the linear part needs one. */
+	if (la0 == lasta || (e->op != f_OPNUM && e->a == nv1)) {
 		a = lasta++;
-		if (e->op != f_OPNUM)
+		if (e->op != f_OPNUM && e->a != nv1)
 			new_derp(e->a, a, &edagread_one);
 		}
 	else
@@ -1122,9 +1144,11 @@ cexp1_read(EdRead *R, int j, int k, int nlin)
 	e = ce->e = eread(R, 1);
 	ce->ee = last_e;
 	v = var_e + k;
-	if (la0 == lasta) {
+	/* A nonlinear part without derivatives (e->a == nv1, e.g. an if */
+	/* of numbers) gets no adjoint, but the linear part needs one. */
+	if (la0 == lasta || (e->op != f_OPNUM && e->a == nv1)) {
 		j = lasta++;
-		if (e->op != f_OPNUM)
+		if (e->op != f_OPNUM && e->a != nv1)
 			new_derp(e->a, j, &edagread_one);
 		}
 	else

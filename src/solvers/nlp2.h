@@ -76,6 +76,12 @@ expr2 {
 	int a;		/* adjoint index (for gradient computation) */
 	expr2 *fwd, *bak;
 	uir  dO;	/* deriv of op w.r.t. t in x + t*p */
+			/* While reading, dO.i holds the Hv_ class of a */
+			/* node with derivatives; hvadjust moves it to a */
+			/* when it links the hv_fwd chain.  A node without */
+			/* derivatives stays out of the chain: the reader */
+			/* sets its dO.r = 0 (#33), except for numbers, */
+			/* strings and variables. */
 	real aO;	/* adjoint (in Hv computation) of op */
 	real adO;	/* adjoint (in Hv computation) of dO */
 	real dL;	/* deriv of op w.r.t. left operand */
@@ -104,6 +110,11 @@ expr2_if {
 	uir  dO;
 	real aO, adO;
 	expr2 *val, *vale, *valf, *e, *T, *Te, *Tf, *F, *Fe, *Ff;
+	/* val, vale, valf: set by f_OPIFnl (rops2.c) at each evaluation */
+	/* to the chosen branch (T or F) and the last (Te, Fe) and first */
+	/* (Tf, Ff) nodes of its hv_fwd chain, 0 if it has none.  They */
+	/* start as in expr2_va, so hv_fwd and hv_back treat if and */
+	/* min/max alike. */
 	derp *D, *dT, *dF, *d0;
 	ei2 Tv, Fv;
 	expr2_if *next, *next2;
@@ -117,7 +128,9 @@ expr2_va {
 	expr2 *fwd, *bak;
 	uir  dO;
 	real aO, adO;
-	expr2 *val, *vale, *valf;
+	expr2 *val, *vale, *valf;	/* the chosen operand and its */
+				/* chain, as in expr2_if (set by */
+				/* f_MINLIST, f_MAXLIST) */
 	ei2 L, R;
 	expr2_va *next, *next2;
 	derp *d0;

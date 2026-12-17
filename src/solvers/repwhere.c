@@ -379,12 +379,79 @@ new_DerrMblock(Edaginfo *I, size_t len)
 	return D;
 	}
 
+/* Slots [*j, *je) of the functions that can use defined variable i
+ * (cv_index: 1-based, 0 for none), into which getDR copies an error
+ * there; for i = 0 only the caller's slot k.  comb: all functions;
+ * comc: the constraints; como: the objectives; comc1 and como1: their
+ * one owner, found in c_cexp1st or o_cexp1st (start indices in cexps1,
+ * nondecreasing), or all functions of that kind when the reader got
+ * no such array (fgh: the caller for como1).  Without this, an error in a variable of one
+ * function was reported for every function (objgrd for a variable of
+ * a constraint), depending on the call order. */
+ static void
+dv_users(ASL *asl, int i, int k, int *j, int *je)
+{
+	int b, h, l, m, *s;
+
+	*j = 0;
+	*je = nlc + nlo;
+	if (i == 0) {
+		*j = k;
+		*je = k + 1;
+		return;
+		}
+	if (i <= comb)
+		return;
+	if (i <= combc) {
+		*je = nlc;
+		return;
+		}
+	if (i <= ncom0) {
+		*j = nlc;
+		return;
+		}
+	i -= ncom0 + 1;	/* index in cexps1 */
+	if (i < comc1) {
+		*je = nlc;
+		s = c_cexp1st;
+		b = 0;
+		h = nlc;
+		}
+	else {
+		*j = nlc;
+		/* fgh evaluates them for one objective at a time, under */
+		/* its co_index, and has no o_cexp1st */
+		if (asl->i.ASLtype == ASL_read_fgh && k >= nlc) {
+			*j = k;
+			*je = k + 1;
+			return;
+			}
+		s = o_cexp1st;
+		b = nlc;
+		h = nlo;
+		}
+	/* pfg and pfgh number their defined variables otherwise and do */
+	/* not fill c_cexp1st or o_cexp1st */
+	if (!s || h <= 0 || asl->i.ASLtype >= ASL_read_pfg)
+		return;
+	/* the last function whose block starts at or before i */
+	for(l = 0; h - l > 1; ) {
+		m = (l + h) >> 1;
+		if (s[m] <= i)
+			l = m;
+		else
+			h = m;
+		}
+	*j = b + l;
+	*je = *j + 1;
+	}
+
  static DerrRecord *
 getDR(ASL *asl, int jv)
 {
 	DerivErrInfo *D;
 	DerrRecord *R;
-	int i, j, je, k;
+	int i, j, je, k, own;
 	size_t L;
 
 	if ((k = co_index) < 0) {
@@ -396,9 +463,12 @@ getDR(ASL *asl, int jv)
 	else if (k >= nlc)
 		return 0;
 	L = (sizeof(DerrRecord) + sizeof(real)-1) & ~(sizeof(real)-1);
+	dv_users(asl, i = cv_index, k, &j, &je);
+	/* the caller's slot only if its function can use the variable */
+	own = k >= j && k < je;
 	R = 0;
 	if ((D = asl->i.Derrs)) {
-		if ((R = D->R[k]) && R->jv <= jv)
+		if (own && (R = D->R[k]) && R->jv <= jv)
 			return 0;
 		if (L <= D->mblast - D->mbnext)
 			goto have_D;
@@ -410,18 +480,12 @@ getDR(ASL *asl, int jv)
 		D->mblast = (char*)R;
 		/* A reused record's slot is already in busy[], which */
 		/* has room for just one entry per slot. */
-		D->busy[D->nbusy++] = k;
+		if (own)
+			D->busy[D->nbusy++] = k;
 		}
-	D->R[k] = R;
-	if ((R->dv = i = cv_index)) {
-		j = 0;
-		je = nlc + nlo;
-		if (i > comb) {
-			if (i <= combc)
-				je = nlc;
-			else if (i <= ncom0)
-				j = nlc;	/* used only by objectives */
-			}
+	if (own)
+		D->R[k] = R;
+	if ((R->dv = i)) {
 		for(; j < je; ++j) {
 			if (!D->R[j]) {
 				D->R[j] = R;

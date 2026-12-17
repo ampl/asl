@@ -2037,6 +2037,8 @@ alignarg(more_func1:)
 		o += 3;
 		goto top;
 
+	/* signpow without derivatives, as nOPsignpow0 in eval1.c: a zero */
+	/* base jumps past pow() to spz6 and must not return (#68). */
 	  case n_OPsignpow0:
 		R = w[o[3]];
 		i = o[1];
@@ -2047,12 +2049,14 @@ alignarg(more_func1:)
 				if (R < 0.) {
 #ifdef WANT_INFNAN
 					errno_set(0);
-					return w[i] = Infinity;
+					rv.d = w[i] = Infinity;
+					goto spz6;
 #else
 					introuble2("signpow",L,R,1);
 #endif
 					}
-				return w[i] = R ? 0. : 1.;
+				rv.d = w[i] = R ? 0. : 1.;
+				goto spz6;
 				}
 			t = -1.;
 			t0 = -t0;
@@ -2060,6 +2064,7 @@ alignarg(more_func1:)
 		rv.d = w[o[1]] = t*pow(t0, R);
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
+ spz6:	/* zero base: no return, the rest of the expression follows */
 		o += 4;
 		goto top;
 
@@ -2288,9 +2293,10 @@ alignarg(more_func1:)
 			t0 = -t0;
 			}
 		r = (Eresult*)(w + o[2]);
-		r->O = rv.d = pow(L = w[o[3]], R = w[o[4]]);
+		/* R = constant integer.  signpow(L, R) = sign(L)*|L|^R, not */
+		/* pow(L, R), which differs for even R at L < 0. */
+		r->O = rv.d = t*pow(t0, R);
 		o += 5;
-		/* R = constant integer */
 		if (errchk(rv)) {
 #ifdef WANT_INFNAN
 			if (!L && R < 0.) {
@@ -2301,23 +2307,30 @@ alignarg(more_func1:)
 				goto top;
 				}
 #endif
-			introuble2("pow",L,R,1);
+			introuble2("signpow",L,R,1);
 			}
 		if (wd) {
 			if (L != 0.) {
+				/* rv.d/L = |L|^(R-1): dL = R|L|^(R-1) */
 				r->dL = R * (rv.d/L);
 				r->dL2 = (R - 1.) * r->dL / L;
 				}
-			else {
-				if (R > 1.)
-					r->dL = r->dL2 = 0.;
-				else /* R < 0 */
-#ifdef WANT_INFNAN
-					r->dL = r->dL2 = Infinity;
-#else
-					goto badsignpowder;
-#endif
+			else if (R > 1.) {	/* as OP1signpow_g */
+				r->dL = 0.;
+				r->dL2 = R > 2. ? 0. : 2.;
 				}
+			else if (R == 1.) {
+				r->dL = 1.;
+				r->dL2 = 0.;
+				}
+			else if (R == 0.)
+				r->dL = r->dL2 = 0.;
+			else /* R < 0 */
+#ifdef WANT_INFNAN
+				r->dL = r->dL2 = Infinity;
+#else
+				goto badsignpowder;
+#endif
 			}
 		goto top;
 

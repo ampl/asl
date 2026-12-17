@@ -135,6 +135,9 @@ range {
 	int	*cei;		/* common expressions: union over refs */
 	int	hest;		/* nonzero ==> internal Hessian triangle */
 				/* computed by hvpinit starts at ew->w + hest */
+				/* (an offset set when reading, for ranges */
+				/* with ihd <= ihd_limit, else 0; the triangle */
+				/* is current only while ihd <= ew->ihdcur) */
 	int	hsave;		/* offset of intermediate results during parallel */
 				/* Hessian-vector products; length for this range: */
 				/* min(n,nv). */
@@ -253,7 +256,9 @@ uHeswork {
 Ihinfo {
 	Ihinfo *next;	/* for chaining ihinfo's with positive count */
 	range *r;	/* list, on prev, of ranges with this ihd */
+			/* (r->rlist.prev is reused for this list) */
 	int ihd;	/* internal Hessian dimension, min(n,nv) */
+			/* (ihd_limit + 1 in the last Ihinfo: see ihi1) */
 	int nr;		/* number of ranges with this ihd */
 	};
 
@@ -290,6 +295,10 @@ ps_info {
 
 	Ihinfo *ihi;
 	Ihinfo *ihi1;	/* first with positive count */
+			/* The list, in increasing ihd, ends with */
+			/* ihi[ihd_limit]: ihd = ihd_limit + 1, r = the */
+			/* ranges above the limit, which have no stored */
+			/* Hessian (hest 0), or r = 0 if there are none. */
 	size_t zaplen;	/* for zeroing memory starting at &w[asl->P.rtodo] */
 	size_t thlen;	/* total number of scratch cells for threaded Hessians */
 	int dOscratch, iOscratch, otodo, rtodo, utodo; /* subscripts in w for... */
@@ -312,6 +321,9 @@ ps_info {
 	int rnmax;	/* max r->n for ranges r with r->n >= r->nv */
 	int rnmax1;	/* max  r->n for ranges r with r->n < r->nv */
 	int sph_opts;	/* options affecting threaded sphes and sphes_setup */
+			/* and Hessian-vector products; among others */
+			/* 128: no threaded Hessian-vector products; */
+			/* 256: threaded hvinit (default serial) */
 	int thusedsetup;/* number of threads used for sphes_setup */
 	int thused;	/* number of threads most recently used for Hessian computations */
 	int thusedhv;	/* number of threads most recently used for Hessian-vector prods */

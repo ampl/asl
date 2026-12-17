@@ -3160,6 +3160,15 @@ ewalk(Static *S, expr *e, int deriv)
 	if (e == opzork)
 		printf("");
 #endif
+#ifdef PSHVREAD
+	/* A node without derivatives (a == noa) stays out of the hv_fwd */
+	/* chain, so nothing sets its dO; but an enclosing if or min/max */
+	/* that chooses it reads that dO (as Hv_if, Hv_vararg do), and so */
+	/* do sums over it: it is 0, as for a number.  Numbers, strings */
+	/* and variables have no such dO. */
+	if (e->a == noa && (j = optypeb[k]) != 8 && j != 9 && j != 10)
+		e->dO.r = 0;
+#endif
 	e->op = r_ops[k];
 	}
 

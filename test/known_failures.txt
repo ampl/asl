@@ -541,6 +541,10 @@ scale.op_floor.asl-fg.conival
 scale.op_floor.asl-fgh.conival
 scale.op_floor.asl-pfgh.conival
 scale.op_floor.asl2-pfgh.conival
+scale.op_hv_noranges.asl-fg.conival
+scale.op_hv_noranges.asl-fgh.conival
+scale.op_hv_noranges.asl-pfgh.conival
+scale.op_hv_noranges.asl2-pfgh.conival
 scale.op_if_cst.asl-fg.conival
 scale.op_if_cst.asl-fgh.conival
 scale.op_if_cst.asl-pfgh.conival
@@ -585,6 +589,14 @@ scale.op_if_funvar.asl-fg.conival
 scale.op_if_funvar.asl-fgh.conival
 scale.op_if_funvar.asl-pfgh.conival
 scale.op_if_funvar.asl2-pfgh.conival
+scale.op_if_ifcst.asl-fg.conival
+scale.op_if_ifcst.asl-fgh.conival
+scale.op_if_ifcst.asl-pfgh.conival
+scale.op_if_ifcst.asl2-pfgh.conival
+scale.op_if_ifcst2.asl-fg.conival
+scale.op_if_ifcst2.asl-fgh.conival
+scale.op_if_ifcst2.asl-pfgh.conival
+scale.op_if_ifcst2.asl2-pfgh.conival
 scale.op_intdiv.asl-fg.conival
 scale.op_intdiv.asl-fgh.conival
 scale.op_intdiv.asl-pfgh.conival
@@ -861,6 +873,10 @@ scale.op_signpow_funvc.asl-fg.conival
 scale.op_signpow_funvc.asl-fgh.conival
 scale.op_signpow_funvc.asl-pfgh.conival
 scale.op_signpow_funvc.asl2-pfgh.conival
+scale.op_signpow_int.asl-fg.conival
+scale.op_signpow_int.asl-fgh.conival
+scale.op_signpow_int.asl-pfgh.conival
+scale.op_signpow_int.asl2-pfgh.conival
 scale.op_signpow_sq.asl-fg.conival
 scale.op_signpow_sq.asl-fgh.conival
 scale.op_signpow_sq.asl-pfgh.conival
@@ -869,6 +885,10 @@ scale.op_signpow_ve.asl-fg.conival
 scale.op_signpow_ve.asl-fgh.conival
 scale.op_signpow_ve.asl-pfgh.conival
 scale.op_signpow_ve.asl2-pfgh.conival
+scale.op_signpow_zero.asl-fg.conival
+scale.op_signpow_zero.asl-fgh.conival
+scale.op_signpow_zero.asl-pfgh.conival
+scale.op_signpow_zero.asl2-pfgh.conival
 scale.op_sin.asl-fg.conival
 scale.op_sin.asl-fgh.conival
 scale.op_sin.asl-pfgh.conival
@@ -1427,12 +1447,18 @@ scale.op_signpow_funsh.asl2-pfgh.lag2
 scale.op_signpow_funvc.asl-fgh.lag2
 scale.op_signpow_funvc.asl-pfgh.lag2
 scale.op_signpow_funvc.asl2-pfgh.lag2
+scale.op_signpow_int.asl-fgh.lag2
+scale.op_signpow_int.asl-pfgh.lag2
+scale.op_signpow_int.asl2-pfgh.lag2
 scale.op_signpow_sq.asl-fgh.lag2
 scale.op_signpow_sq.asl-pfgh.lag2
 scale.op_signpow_sq.asl2-pfgh.lag2
 scale.op_signpow_ve.asl-fgh.lag2
 scale.op_signpow_ve.asl-pfgh.lag2
 scale.op_signpow_ve.asl2-pfgh.lag2
+scale.op_signpow_zero.asl-fgh.lag2
+scale.op_signpow_zero.asl-pfgh.lag2
+scale.op_signpow_zero.asl2-pfgh.lag2
 scale.op_sin.asl-fgh.lag2
 scale.op_sin.asl-pfgh.lag2
 scale.op_sin.asl2-pfgh.lag2
@@ -1526,6 +1552,10 @@ rtrip.ind_linarg.asl2-fg.g
 rtrip.ind_linarg.asl2-fg.gk
 rtrip.ind_linarg.asl2-fg.text
 rtrip.ind_linarg.asl2-pfgh.g
+rtrip.op_if_ifcst2.asl2-fg.b
+rtrip.op_if_ifcst2.asl2-fg.g
+rtrip.op_if_ifcst2.asl2-fg.gk
+rtrip.op_if_ifcst2.asl2-pfgh.g
 rtrip.op_max2.asl2-fg.b
 rtrip.op_max2.asl2-fg.g
 rtrip.op_max2.asl2-fg.gk
@@ -1762,36 +1792,3 @@ erragain.drv_err_objrep.asl2-pfgh.hvcompse.objrep
 # Issue #45, part 2.
 objrep.drv_err_objrep.asl-pfgh.ineq.hesobj
 objrep.drv_err_objrep.asl2-pfgh.ineq.hesobj
-
-# solvers fgh_read: congrd and jacval after values computed with
-# want_deriv = 0 at the same x lose a derivative error in a defined
-# variable shared by several functions (sqrt'(0)): no error, and the
-# entries of the defined variable are 0.
-# Issue #44, part 6.
-drvseq.drv_err_wd.asl-fgh.wantderiv
-drvseq.drv_err_wdb.asl-fgh.wantderiv
-drvseq.drv_err_wdc.asl-fgh.wantderiv
-drvseq.drv_err_wdo.asl-fgh.wantderiv
-erragain.drv_err_wd.asl-fgh.wdcongrd
-erragain.drv_err_wd.asl-fgh.wdcongrd.xk
-erragain.drv_err_wd.asl-fgh.wdcongrd.xk0
-erragain.drv_err_wd.asl-fgh.wdjacval
-erragain.drv_err_wd.asl-fgh.wdjacval.xk
-erragain.drv_err_wd.asl-fgh.wdjacval.xk0
-
-# xknowne at a point where only a derivative fails, in a defined
-# variable that only the constraints use (sqrt'(0)): objgrd at that
-# point then reports the error, although the objective does not use the
-# variable (solvers fg_read; solvers2 pfgh_read).
-# Issue #52, part 2.
-drvseq.drv_err_wdb.asl-fg.wantderiv
-drvseq.drv_err_wdb.asl2-pfgh.wantderiv
-drvseq.drv_err_wdc.asl-fg.wantderiv
-drvseq.drv_err_wdc.asl2-pfgh.wantderiv
-
-# solvers pfgh_read: at a new point where only a derivative fails, in a
-# defined variable that only the objectives use (sqrt'(0)), the first
-# jacval or congrd reports the error although no constraint uses the
-# variable; after values at that point they report none.
-# Issue #52, part 3.
-drvseq.drv_err_wdo.asl-pfgh.wantderiv

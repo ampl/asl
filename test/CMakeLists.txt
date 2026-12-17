@@ -8,8 +8,11 @@ file(MAKE_DIRECTORY ${ASL_TEST_OUT_DIR})
 
 # Checker executables and the readers each library provides.
 set(ASL_TEST_CONFIGS)
+# nodialog.c: on Windows, a crash or abort ends the program without a
+# dialog box waiting for a click (see the file).
+set(ASL_TEST_NODIALOG ${CMAKE_CURRENT_SOURCE_DIR}/nodialog.c)
 function(aslTestChecker name lib source)
-  add_executable(${name} ${source})
+  add_executable(${name} ${source} ${ASL_TEST_NODIALOG})
   target_link_libraries(${name} PRIVATE ${lib})
   target_compile_definitions(${name} PRIVATE ${ARGN})
   if(UNIX)
@@ -56,21 +59,33 @@ endif()
 if(ASL_TEST_MT AND TARGET asl2-mt AND BUILD_ASL2_LIB)
   aslTestChecker(derivcheck-asl2-mt asl2-mt derivcheck.c DERIVCHECK_ASL2)
   aslTestChecker(hvseq-asl2-mt asl2-mt hvseq.c)
+  aslTestChecker(hvthreads-asl2-mt asl2-mt hvthreads.c)
   list(APPEND ASL_TEST_MT_CONFIGS asl2-mt:fg asl2-mt:pfgh)
 endif()
-# On macOS the -mt libraries get only OpenMP's include directory; a
-# program linked with them needs the OpenMP runtime itself.
-if(ASL_TEST_MT_CONFIGS AND APPLE AND TARGET OpenMP::OpenMP_C)
-  foreach(t derivcheck-asl-mt hvseq-asl-mt derivcheck-asl2-mt hvseq-asl2-mt)
+# On macOS without USE_OPENMP_MACOS the -mt libraries get only OpenMP's
+# include directory and are compiled without OpenMP; a program linked
+# with them needs the OpenMP runtime library itself, but not OpenMP's
+# compile flags: compiled with them, hvthreads would expect helper
+# threads that the library does not have.  With USE_OPENMP_MACOS the
+# libraries pass OpenMP on to the programs, as on other systems.
+if(ASL_TEST_MT_CONFIGS AND APPLE AND NOT USE_OPENMP_MACOS
+    AND (OpenMP_C_LIBRARIES OR OpenMP_libomp_LIBRARY))
+  if(OpenMP_C_LIBRARIES)
+    set(ASL_TEST_OMP_RUNTIME ${OpenMP_C_LIBRARIES})
+  else()
+    set(ASL_TEST_OMP_RUNTIME ${OpenMP_libomp_LIBRARY})
+  endif()
+  foreach(t derivcheck-asl-mt hvseq-asl-mt derivcheck-asl2-mt hvseq-asl2-mt
+      hvthreads-asl2-mt)
     if(TARGET ${t})
-      target_link_libraries(${t} PRIVATE OpenMP::OpenMP_C)
+      target_link_libraries(${t} PRIVATE ${ASL_TEST_OMP_RUNTIME})
     endif()
   endforeach()
 endif()
 
 # Text comparison with a tolerance for numbers, used by the tests that
 # compare a program's output with an expected file.
-add_executable(cmpnum cmpnum.c)
+add_executable(cmpnum cmpnum.c nodialog.c)
 if(UNIX)
   target_link_libraries(cmpnum PRIVATE m)
 endif()
@@ -78,7 +93,7 @@ addToASLFolder(tests cmpnum)
 
 # Text comparison of a .nl file with its copy written by fg_write, up to
 # the order of the segments (the rtrip tests).
-add_executable(nltextcmp nltextcmp.c)
+add_executable(nltextcmp nltextcmp.c nodialog.c)
 addToASLFolder(tests nltextcmp)
 
 # Tests of known library defects get the label known-failure, so that
@@ -363,6 +378,23 @@ function(aslHvSeqTests fixture)
         LABELS mt)
     endif()
   endforeach()
+  # solvers2 products with helper threads against serial ones (hvthreads.c):
+  # changed arguments, an explicit workspace, more or fewer threads in a
+  # later call, hvinit with threads; ihd_limit 100 (every range has a
+  # stored Hessian), 12 (the default) and 1 (most ranges have none).
+  if(TARGET hvthreads-asl2-mt)
+    foreach(ihd 100 12 1)
+      if(ihd EQUAL 100)
+        set(sfx "")
+      else()
+        set(sfx "-ihd${ihd}")
+      endif()
+      add_test(NAME hvthreads.${fixture}.asl2-mt-pfgh${sfx}
+        COMMAND hvthreads-asl2-mt ${ASL_TEST_NL_DIR}/${fixture} 4 ${ihd})
+      set_tests_properties(hvthreads.${fixture}.asl2-mt-pfgh${sfx} PROPERTIES
+        LABELS mt SKIP_RETURN_CODE 4 PROCESSORS 4)
+    endforeach()
+  endif()
 endfunction()
 
 # hvseq with some constraint weights 0 (zeromask: bit i for constraint i),

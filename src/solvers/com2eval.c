@@ -30,6 +30,7 @@ com2eval_ASL(ASL_fgh *asl, int i, int ie)
 	c = cexps + i;
 	ce = cexps + ie;
 	do {
+		cv_index = ++i;	/* identify var in case of error */
 		e = c->e;
 		t = (*e->op)(e C_ASL);
 		if ((L = c->L))
@@ -38,6 +39,7 @@ com2eval_ASL(ASL_fgh *asl, int i, int ie)
 		(*V++).v = t;
 		}
 		while(++c < ce);
+	cv_index = 0;
 	}
 
  void
@@ -52,7 +54,9 @@ com1eval(ASL_fgh *asl, int i, int n)
 	V = var_ex1 + i;
 	c = cexps1 + i;
 	ce = c + n;
+	i += ncom0;
 	do {
+		cv_index = ++i;	/* identify var in case of error */
 		e = c->e;
 		t = (*e->op)(e C_ASL);
 		if ((L = c->L))
@@ -61,6 +65,7 @@ com1eval(ASL_fgh *asl, int i, int n)
 		(*V++).v = t;
 		}
 		while(++c < ce);
+	cv_index = 0;
 	}
 
  void
@@ -113,12 +118,16 @@ hv_fwd(expr *e)
 
 		case Hv_vararg:
 		case Hv_if:
+			/* The chosen operand (see expr2_if in nlp2.h): with a */
+			/* chain, run it; else take val's dO: a variable's, or */
+			/* 0 set by the reader for a node without derivatives */
+			/* (#33); a number (expr_n) has no dO field. */
 			if ((e1 = ((expr_va *)e)->valf)) {
 				hv_fwd(e1);
 				e->dO.r = ((expr_va *)e)->vale->dO.r;
 				}
-			else if ((e1 = ((expr_va *)e)->val))
-				e->dO.r = e1->dO.r;
+			else if ((e1 = ((expr_va *)e)->val) && e1->op != f_OPNUM)
+				e->dO.r = e1->dO.r;	/* (a number has no dO) */
 			else
 				e->dO.r = 0;
 			break;

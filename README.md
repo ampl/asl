@@ -6,6 +6,7 @@ There are a few cmake switches that define which optional modules will be built:
 - *BUILD_EXAMPLES* builds the ASL examples
 - *BUILD_F2c* build the f2c (Fortran To C) library; implied in case the examples are being compiled
 - *BUILD_MT_LIBS* builds the asl-mt and asl2-mt libraries, multithreaded, compiled using OpenMP switches
+- *USE_OPENMP_MACOS* (macOS, off by default) compiles the multithreaded libraries with OpenMP, so that they use helper threads (`hesvecth`, `hesevalth`, `hessetupth`); it needs libomp (for example `brew install libomp`, then `-DOpenMP_C_INCLUDE_DIR` and `-DOpenMP_libomp_LIBRARY` if it is keg-only), and programs linked with the libraries then need libomp too. Without it, AppleClang compiles them without OpenMP and they compute serially
 
 ## Linux systems
 To build the static library under x86 Unix/Linux systems and the examples, simply do the following: 
