@@ -3989,3 +3989,8 @@ variables:  it read p and wrote hv beyond n_var.  With ASL_cc_simplify
 (mpec_adjust), it left the elements of hv for the added slack
 variables unset; they are now 0.  hvpcompd and hvpcomps with variable
 scaling now allocate their scaled copy of p for all n_var variables.
+  solvers2/pfghread.c:  pfgh_read crashed on x^c, c^x, signpow(x,c),
+signpow(c,x), atan2(x,c) or atan2(c,x) with a constant c in an
+expression read without derivatives, such as the condition of an if
+or the argument of floor:  it took the constant operand, which these
+forms keep apart, for a second expression.

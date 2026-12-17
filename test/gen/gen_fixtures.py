@@ -300,6 +300,20 @@ SINGLE_BINARY = {
 }
 SINGLE_BINARY_OPS = ('atan2', 'less', 'mod', 'intdiv', 'signpow')
 
+# The operators with forms of their own for a constant operand in
+# pfgh_read of solvers2, in the condition of an if, which it walks
+# without derivatives (it crashed there): a constant second operand, a
+# constant first operand and two variables.  The conditions hold in the
+# whole box; a wrong value (0, NaN) selects the other branch.
+IF_OPERAND_OPS = ('pow', 'signpow', 'atan2')
+IF_OPERAND = """\
+minimize o:
+    (if {g_x_k} >= 0.1 then x*y else y^2) + z^2;
+
+s.t. c1: (if {g_k_y} >= 0.1 then x*z else 2*z) + y <= 100;
+s.t. c2: (if {g_x_y} >= 0.1 then y*z else x^2) + x <= 100;
+"""
+
 def funnel(g):
     """The funnel context for the expression g, as a model body."""
     return FUNNEL.format(g=g).format()
@@ -765,6 +779,12 @@ def models():
                                 g_xy_zs=g('x*y', 'z + sin(y)'),
                                 g_xy_k=g('x*y', 0.8),
                                 g_k_xy=g(0.8, 'x*y')) + '\n')
+    for name in IF_OPERAND_OPS:
+        g = BINARY[name][0].format
+        write('op_%s_if' % name,
+              SINGLE_HEAD.format(name=g('.', '.'), ctx='if')
+              + IF_OPERAND.format(g_x_k=g('x', 0.8), g_k_y=g(0.8, 'y'),
+                                  g_x_y=g('x', 'y')))
     for name in SINGLE_STEP_OPS:
         f = STEP[name].format
         for ctx, body in SINGLE_STEP.items():
