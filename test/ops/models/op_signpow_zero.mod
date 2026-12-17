@@ -3,7 +3,9 @@
 # variable exponent.  signpow(0, R) is 0 for R > 0; the rest of the
 # expression (here a factor x and a sum) must still be evaluated, with
 # and without derivatives.  Exponents above 2 keep the second
-# derivatives finite and continuous at the zero base.
+# derivatives finite and continuous at the zero base.  The exponents
+# select the operators of the solvers2 evaluator: 3 a constant integer,
+# 2.5 another constant, p a variable.
 
 # AMPL has no syntax for operator 80: signpow is declared as an
 # imported function, and the generator replaces its calls by the operator
@@ -21,3 +23,4 @@ minimize o:
 
 s.t. c1: x*(signpow(a - b, 3) + 1) <= 5;
 s.t. c2: x*(signpow(0, p) + 1) + a <= 5;
+s.t. c3: x*(signpow(a - b, 2.5) + 1) <= 5;
