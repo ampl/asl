@@ -867,5 +867,13 @@ add_subdirectory(feat)
 add_subdirectory(svc)
 add_subdirectory(read)
 
+# Speed and memory driver aslperf and its smoke tests (label perf, see
+# perf/README.md).  Off by default: with it off, nothing is added.
+option(ASL_TEST_PERF
+  "Build the speed and memory driver aslperf and its smoke tests" OFF)
+if(ASL_TEST_PERF)
+  add_subdirectory(perf)
+endif()
+
 aslKnownFailureLabels()
 aslKnownFailureStale()
