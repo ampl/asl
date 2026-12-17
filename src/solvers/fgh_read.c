@@ -254,7 +254,7 @@ eread(EdRead *R, int deriv)
 	int *at, *nn, *nn0;
 	int a0, a1, i, i1, j, j1, k, kd, kd2, ks, numargs, symargs;
 	int (*Xscanf)(EdRead*, const char*, ...);
-	long L1;
+	fint L1;	/* the binary reader stores %hd and %ld as a Long */
 	plterm *p;
 	real *b, **fh, *hes, r, *ra;
 	unsigned int Ls;
@@ -493,7 +493,8 @@ eread(EdRead *R, int deriv)
 				last_e = 0;
 				d->e = L = eread(R, deriv);
 				d->ee = last_e;
-				if (L->op == f_OPNUM || L->a == nv1) {
+				/* !deriv: as in fg_read; dv.i is used by derpadjust */
+				if (L->op == f_OPNUM || L->a == nv1 || !deriv) {
 					d->d = dsave;
 					d->dv.i = nv1;
 					}
@@ -571,6 +572,7 @@ eread(EdRead *R, int deriv)
 			rv->op = f_OPPLTERM;
 			rv->L.p = p;
 			rv->R.e = (expr *)(var_e + k);
+			rv->a = nv1;	/* no derivative unless deriv */
 			if (deriv) {
 				new_derp(k, rv->a = lasta++, &rv->dL);
 				rv->bak = last_e;

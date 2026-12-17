@@ -296,20 +296,38 @@ kind2(int *o, char *w, int lin)
 	  case OP_GOTO:
 	  case OPGOTO2:
 	  case OP_NEXTBLK:
+		o = *(int**)(o+1);
+		goto top;
+
+	  /* The OPGOTOF jumps are for hv_fwd: as eval2 does, step over */
+	  /* them into the code they would skip, which computes the value */
+	  /* (e.g. a min or max whose operands have no derivatives). */
+	  /* Following them left its result slot unwritten in w. */
+	  /* OPGOTOF is followed by one pointer, OPGOTOF2 by two; the */
+	  /* aligned forms have one int more before the pointers. */
 	  case OPGOTOF:
+		o = (int*)&((int**)(o+1))[1];
+		goto top;
+
 	  case OPGOTOF2:
 	  case OPGOTOF2n:
-		o = *(int**)(o+1);
+		o = (int*)&((int**)(o+1))[2];
 		goto top;
 
 #ifdef X64_bit_pointers
 	  case OP_GOTOalign:
 	  case OPGOTO2align:
 	  case OP_NEXTBLKalign:
+		o = *(int**)(o+2);
+		goto top;
+
 	  case OPGOTOFalign:
+		o = (int*)&((int**)(o+2))[1];
+		goto top;
+
 	  case OPGOTOF2align:
 	  case OPGOTOF2nalign:
-		o = *(int**)(o+2);
+		o = (int*)&((int**)(o+2))[2];
 		goto top;
 #endif
 	  default:

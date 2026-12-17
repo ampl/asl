@@ -111,6 +111,106 @@ jobs:
         if: ${{ !cancelled() }}
         run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake
 
+  # The MSVC debug heap fills new memory with 0xCD (Release memory is
+  # often zero), so a read of memory never written gives other values
+  # here.  It found the wrong Hessian of imported functions in Hessian
+  # funnels (func_basic shifted copies).
+  MSVC-Debug:
+    name: windows-2025-debug-mt-ON
+    runs-on: windows-2025
+    env:
+      BUILD_TYPE: Debug
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DBUILD_MT_LIBS=ON -DBUILD_CPP=ON -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --parallel 4
+
+      # A Debug run takes about twice as long as a Release one.
+      - name: Test
+        timeout-minutes: 60
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 4 --timeout 600 -LE known-failure --output-log ${{github.workspace}}/build/test.log
+
+      - name: Test known failures
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 60
+        run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} -j 4 --timeout 600 -L known-failure --output-log ${{github.workspace}}/build/known_failures.log
+
+      - name: Upload the test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-failures-windows-2025-debug-mt-ON
+          path: |
+            ${{github.workspace}}/build/known_failures.log
+            ${{github.workspace}}/build/test.log
+          if-no-files-found: warn
+
+      - name: Check known failures
+        if: ${{ !cancelled() }}
+        run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake
+
+  # MemorySanitizer: reads of uninitialized memory, with the origin of
+  # the value.  Everything linked must be instrumented, so no OpenMP
+  # (BUILD_MT_LIBS) and no C++ (libstdc++).  The job does not fail the
+  # workflow until its first findings are sorted out (fixed, or listed
+  # in known_failures*.txt).
+  MSan:
+    name: ubuntu-24.04-msan
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    env:
+      BUILD_TYPE: RelWithDebInfo
+      MSAN_FLAGS: -fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    # Some sanitizer runtimes abort at start with the 32 bits of mmap
+    # randomization of current runner images (actions/runner-images#9491);
+    # the symbolizer gives the reports file names and lines.
+    - name: Prepare MemorySanitizer
+      run: |
+        sudo sysctl -w vm.mmap_rnd_bits=28
+        echo "MSAN_SYMBOLIZER_PATH=$(readlink -f "$(command -v llvm-symbolizer || ls /usr/bin/llvm-symbolizer-* | sort -V | tail -n 1)")" >> "$GITHUB_ENV"
+
+    - name: Configure CMake
+      run: cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE="${{env.BUILD_TYPE}}" -DCMAKE_C_FLAGS="${{env.MSAN_FLAGS}}" -DCMAKE_EXE_LINKER_FLAGS="${{env.MSAN_FLAGS}}" -DUSE_LTO=OFF -DBUILD_MT_LIBS=OFF -DBUILD_CPP=OFF -DBUILD_ASL_TESTS=ON -B "${{github.workspace}}/build"
+
+    - name: Build
+      run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --parallel 4
+
+    - name: Test
+      timeout-minutes: 60
+      run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} --output-on-failure -j 4 --timeout 600 -LE known-failure --output-log ${{github.workspace}}/build/test.log
+
+    - name: Test known failures
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      timeout-minutes: 60
+      run: ctest --test-dir ${{github.workspace}}/build -C ${{env.BUILD_TYPE}} -j 4 --timeout 600 -L known-failure --output-log ${{github.workspace}}/build/known_failures.log
+
+    - name: Upload the test logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: known-failures-ubuntu-24.04-msan
+        path: |
+          ${{github.workspace}}/build/known_failures.log
+          ${{github.workspace}}/build/test.log
+        if-no-files-found: warn
+
+    - name: Check known failures
+      if: ${{ !cancelled() }}
+      run: cmake -DLOG=${{github.workspace}}/build/known_failures.log -DSTRICT=${{ env.kf_strict }} -P ${{github.workspace}}/test/check_known_failures.cmake
+
   MinGW-w64:
     runs-on: windows-2022
     name: msys2-${{ matrix.msystem }}-mt-${{ matrix.mt }}

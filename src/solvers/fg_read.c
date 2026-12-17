@@ -556,6 +556,7 @@ eread(EdRead *R, int deriv)
 			rv->op = f_OPPLTERM;
 			rv->L.p = p;
 			rv->R.e = L = eread(R, deriv);
+			rv->a = nv1;	/* no derivative: cexp_read tests it */
 			if (deriv)
 				new_derp(S, L->a, rv->a = lasta++, &rv->dL);
 			return rv;

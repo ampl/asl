@@ -191,6 +191,10 @@ scale.feat_lp.asl-fg.conival
 scale.feat_lp.asl-fgh.conival
 scale.feat_lp.asl-pfgh.conival
 scale.feat_lp.asl2-pfgh.conival
+scale.feat_manylin.asl-fg.conival
+scale.feat_manylin.asl-fgh.conival
+scale.feat_manylin.asl-pfgh.conival
+scale.feat_manylin.asl2-pfgh.conival
 scale.feat_net.asl-fg.conival
 scale.feat_net.asl-fgh.conival
 scale.feat_net.asl-pfgh.conival
@@ -805,6 +809,9 @@ scale.feat_compl.asl2-pfgh.lag2
 scale.feat_int.asl-fgh.lag2
 scale.feat_int.asl-pfgh.lag2
 scale.feat_int.asl2-pfgh.lag2
+scale.feat_manylin.asl-fgh.lag2
+scale.feat_manylin.asl-pfgh.lag2
+scale.feat_manylin.asl2-pfgh.lag2
 scale.feat_net.asl-fgh.lag2
 scale.feat_net.asl-pfgh.lag2
 scale.feat_net.asl2-pfgh.lag2
@@ -1605,6 +1612,7 @@ deriv.ifor1.asl2-pfgh.1v
 deriv.op_plterm_s2.asl-fgh.0v
 deriv.op_plterm_s2.asl-fgh.1g
 deriv.op_plterm_s2.asl-fgh.1v
+deriv.op_plterm_s2.asl-fgh.binary
 rtrip.op_plterm_s2.asl-fgh.g
 
 # After an evaluation error jumps to err_jmp1 or err_jmp, later calls
@@ -1639,6 +1647,7 @@ func.func_basic_s2.asl-fgh
 func.func_const.asl-fgh
 func.func_dv.asl-fgh
 func.func_exprarg.asl-fgh
+func.func_funnel.asl-fgh
 func.func_two.asl-fgh
 func.func_two_s2.asl-fgh
 
@@ -1655,6 +1664,7 @@ func.func_basic.asl2-fg.binary
 func.func_basic_s1.asl2-fg
 func.func_basic_s2.asl2-fg
 func.func_exprarg.asl2-fg
+func.func_funnel.asl2-fg
 
 # solvers2 pfgh_read: Hessian stops on a string argument next to an
 # expression argument (bad *o in hv_fwd).

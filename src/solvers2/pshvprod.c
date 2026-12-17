@@ -474,6 +474,26 @@ func_back(int *o, real *w, tfinfo **ptfi)
 		}
 	}
 
+/* The gradient part of func_back, for hfg_back: hfg_fwd neither
+ * clears adO nor computes dO, so the Hessian terms of func_back would
+ * use what an earlier Hessian computation, or nothing, left there. */
+ static void
+func_back1(int *o, real *w, tfinfo **ptfi)
+{
+	Eresult *r;
+	int *d1, *de;
+	real aO, *g;
+	tfinfo *tfi;
+
+	tfi = *ptfi;
+	r = (Eresult*)(w + o[2]);
+	g = (real*)r + 4;
+	aO = r->aO;
+	de = tfi->doff + 2*tfi->nd;
+	for(d1 = tfi->doff; d1 < de; d1 += 2)
+		((Eresult*)(w + *d1))->aO += g[d1[1]] * aO;
+	}
+
  static void
 funnel_back(EvalWorkspace *ew, cexp *c, Varval *v, real t)
 {
@@ -1380,12 +1400,12 @@ hfg_back(Ops *O, real *w)
 
 /*		case Hv_func: */
 		case OP_FUNCALL1:
-			func_back(o, w, (tfinfo**)(o+3));
+			func_back1(o, w, (tfinfo**)(o+3));
 			break;
 
 #ifdef X64_bit_pointers
 		case OP_FUNCALL1align:
-			func_back(o, w, (tfinfo**)(o+4));
+			func_back1(o, w, (tfinfo**)(o+4));
 			break;
 #endif
 
@@ -1919,7 +1939,10 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	La = nf * sizeof(arglist);
 	Lo = (nc + no)*sizeof(real);
 	Lu = asl->I.gscrx * sizeof(real);
-	Lx = x0len;
+	/* Lastx: room for all variables, as in ewalloc2_ASL */
+	Lx = (asl->i.n_var0 + asl->i.nsufext[ASL_Sufkind_var])*sizeof(real);
+	if (Lx < x0len)
+		Lx = x0len;
 	Le = (sizeof(EvalWorkspace) + sizeof(real) - 1) & ~(sizeof(real)-1);
 	Lxc = ((2*(nc + no)+ nlogc)*sizeof(size_t) + sizeof(real) - 1) & ~(sizeof(real)-1);
 	nlv = nlvhes_ASL((ASL*)asl);
@@ -1953,6 +1976,7 @@ ewalloc4_ASL(ASL_pfgh *asl, EvalWorkspace *ew)
 	rv->uhw_free = rv->uhw_free0 = rv->uhw_free_end = 0;
 	rv->H0 = 0;
 	lastx = (real*)s;
+	memset(lastx, 0, Lx);
 	s += Lx;
 	rv->unopscr = (real*)s;
 	s += Lu;

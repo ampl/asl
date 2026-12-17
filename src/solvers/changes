@@ -3862,3 +3862,47 @@ linear part was stored by "i = ka[i]++", which assigns i while the
 increment of ka[i] still needs it (undefined in C89 and C99).  The
 index of the entry now goes to a separate variable, as in the other
 readers.
+  pshvprod.c (solvers and solvers2):  Hessians with an imported
+function in a defined variable that several objectives or constraints
+share:  the gradient pass of such a variable (funnelhes) treated the
+call as in a Hessian pass, adding to the derivatives of its arguments
+terms built from values that the gradient pass does not compute
+(left there by earlier computations or by memory contents), so the
+Hessian could be wrong, typically with an argument that is not a
+variable.  The gradient pass now carries only the first derivatives
+of the call.
+  solvers2/ewalloc2.c, solvers2/pshvprod.c, solvers2/sphes.c:  the
+evaluation workspaces of pfgh_read kept room in Lastx (the copy of the
+last x) for the nonlinear variables only, but sphes, duthes, fullhes,
+hvinit and hvcomp (and hvcompd, hvcomps) cleared n_var entries of it when
+they were the first evaluation call and the caller had no X0, which
+overwrote the numbers of the expressions held after it in the same
+workspace (e.g. with many linear variables, every constant of the
+nonlinear parts became 0 for the rest of the run).  These routines also
+evaluated at Lastx, linear parts included, reading the linear
+variables' values from the memory after it (a result they do not use).
+Lastx now has room for every variable, zero past the copied part.
+  pfg_read.c:  the same evaluation at Lastx in the solvers library read
+values of linear variables that were never stored (the result is not
+used); Lastx is now zeroed when it is allocated.
+  solvers2/degree.c:  degree_ASL followed the jumps that hvcomp takes
+over code it does not need, e.g. over floor(y) or a min or max whose
+operands have no derivatives, and then used a degree that this code
+never computed (the contents of fresh memory):  it could call
+y*y + floor(y) quadratic, which mqpcheckv rejects (a driver that passes
+quadratic terms to the solver then stops).  It now steps over these
+jumps, as the evaluator does.
+  fg_read.c:  a piecewise-linear term read without derivatives
+(want_derivs = 0) left its derivative index unset, which cexp_read
+then tested; it is now that of no variable.  fgh_read.c and pfg_read.c
+did the same, and for a min or max read without derivatives (in the
+condition of an if) they also left the derivative index of each
+operand unset, which derpadjust then used as an array index; these
+operands are now treated as having no derivatives, as in fg_read.c.
+  fgh_read.c:  integer constants of binary .nl files were read into a
+long, of which the binary reader sets only 32 bits:  on platforms with
+64-bit long (Linux, macOS) the constant had whatever value the other
+half made of it.  They are now read into an fint, as in the other
+readers.
+  examples/dualconv.c:  the header of the .duw file is zeroed before it
+is filled, so its padding is not written from uninitialized memory.

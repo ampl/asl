@@ -6,7 +6,12 @@
  *   mode:    d = default (want_derivs = 1), n = want_derivs = 0
  *            (functions only, as a solver without derivatives reads),
  *            c = read with ASL_no_linear_cc_rhs_adjust (the bodies of
- *            complementarity constraints keep their constant terms)
+ *            complementarity constraints keep their constant terms),
+ *            h = pfgh only: as a solver that reads without X0 and calls
+ *            sphes first (it evaluates at x = 0; solvers2 cleared n_var
+ *            entries of a Lastx with room for the nonlinear variables
+ *            only, over the numbers of the expressions); the values are
+ *            checked afterwards at the start point
  *   expfile: default "stub.exp": lines "f i value" (objective i) and
  *            "c i value" (body of constraint i), numbered from 0, written
  *            with the model by AMPL (see gen/gen_fixtures.py)
@@ -142,6 +147,34 @@ check_values(real *x, real *e)
 	free(c);
 }
 
+/* Mode h: the start point is kept in x and X0 dropped, as if the file
+ * had been read without X0; then sphes is the first evaluation call.
+ * An evaluation error at x = 0 (log(0)) ends it; what it cleared stays. */
+ static void
+hessian_first(real *x)
+{
+	Jmp_buf jb;
+	fint nz;
+	int i, nobj = n_con ? -1 : 0;
+	real *volatile H = 0;	/* set after setjmp */
+	real *y = (real*)Malloc((n_con + 1)*sizeof(real));
+
+	memcpy(x, X0, n_var*sizeof(real));
+	X0 = 0;
+	for(i = 0; i < n_con; i++)
+		y[i] = 1.;
+	err_jmp1 = &jb;
+	if (!setjmp(jb.jb)) {
+		nz = sphsetup(nobj, 0, n_con > 0, 0);
+		H = (real*)Malloc((nz + 1)*sizeof(real));
+		sphes(H, nobj, 0, n_con ? y : 0);
+		}
+	err_jmp1 = 0;
+	xunknown();
+	free(H);
+	free(y);
+}
+
 /* Values of a linear problem from the data f_read delivers. */
  static void
 check_linear(real *x, real *e)
@@ -171,7 +204,7 @@ main(int argc, char **argv)
 	FILE *nl;
 	char expname[1024];
 	int flags = 0, rd;
-	real *e;
+	real *e, *x;
 
 	if (argc < 3) {
 		fprintf(stderr, "usage: %s stub reader [mode [expfile]]\n", argv[0]);
@@ -191,10 +224,19 @@ main(int argc, char **argv)
 	else
 		snprintf(expname, sizeof(expname), "%s.exp", argv[1]);
 	e = load_expected(expname);
+	x = X0;
+	if (argc > 3 && argv[3][0] == 'h') {
+		if (rd != ASL_read_pfgh) {
+			fprintf(stderr, "mode h needs reader pfgh\n");
+			return 2;
+			}
+		x = (real*)Malloc((n_var + 1)*sizeof(real));
+		hessian_first(x);
+		}
 	if (rd == ASL_read_f)
-		check_linear(X0, e);
+		check_linear(x, e);
 	else
-		check_values(X0, e);
+		check_values(x, e);
 	printf("%s %s: %d objectives, %d constraints, %d mismatches\n",
 		argv[1], argv[2], n_obj, n_con, nbad);
 	return nbad ? 3 : 0;

@@ -17,6 +17,16 @@ foreach(file ${FEAT_FIXTURES})
   aslRoundTripTests(${fixture})
   if(NOT fixture STREQUAL "feat_compl")
     aslValueTests(${fixture})
+    # Read without X0, sphes as the first evaluation call, then the
+    # values (valcheck mode h; feat_manylin: linear variables after the
+    # nonlinear ones, beyond the part of Lastx that a new x fills).
+    foreach(lib asl asl2)
+      if(TARGET valcheck-${lib})
+        add_test(NAME value.${fixture}.${lib}-pfgh.h
+          COMMAND valcheck-${lib} ${ASL_TEST_NL_DIR}/${fixture} pfgh h
+          ${ASL_TEST_NL_DIR}/${fixture}.exp)
+      endif()
+    endforeach()
   endif()
 endforeach()
 

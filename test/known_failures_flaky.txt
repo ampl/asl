@@ -8,11 +8,6 @@
 # and escaped characters such as "\."; no "\d", "\w", "\s", "{n}" or
 # "(?" (the script rejects them).
 
-# Integer constants in binary files: the solvers fgh reader reads them
-# into a long, the binary reader writes an int; the upper half is whatever
-# the memory held (fails or passes by compiler, options and platform).
-^(deriv|value)\..*\.asl-fgh\.binary$
-
 # numberof in the condition of an if: solvers2 pfgh reads outside its work
 # array; sphcheck crashes or reports an evaluation error by memory content.
 # With fg_read, the quadratic check (idcheck qp) crashes or passes by
@@ -48,6 +43,11 @@
 # count and numberof as numbers: the solvers pfgh_read gradient and
 # Hessian (Issue #41); the Hessian structure check fails on MS Windows.
 ^sphes2\.num_(count|numberof)\.asl-pfgh$
+# The same Hessian uses fields that the count or numberof node never
+# sets: the identity, scaling and sphes checks compare two Hessians made
+# from the same memory and pass; MemorySanitizer (Linux) reports the reads.
+^(ident|scale)\.num_(count|numberof)\.asl-pfgh\.(0|1|scale|lagfirst)$
+^sphes1\.num_(count|numberof)\.asl-pfgh$
 
 # A missing imported function: the read-error checks of the solvers
 # readers crash now and then on MS Windows (MSYS2 UCRT64); not

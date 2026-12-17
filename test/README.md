@@ -182,7 +182,7 @@ groups that follow what a solver can meet. Each has its own
 |---|---|---|
 | `examples/` | `examples` | the programs of `src/examples` built for both libraries, and the comparisons of `src/examples/makefile.u` (target `test1`) with the outputs kept there: `lin1`, `lin2`, `lin3`, `linrc` (`f_read`, row-wise and column-wise linear parts, Fortran subscripts, names), `dualconv` (an `.nl` file written; a `.sol` file read and written), `qtest` (`qp_read`, `nqpcheck`), `nlcopy` (`fg_wread`, `fg_write`), `et` on `et.in` |
 | `ops/` | `ops` | one model per NL operator (`op_*`), per condition of an `if` (`if_*`) and per counting operator used as a number (`num_*`); the operator appears in an objective, in constraints, with a constant operand, in products, under a square and in a shared defined variable. `op_<name>_<context>` holds one context only |
-| `feat/` | `feat` | model features: every kind of constraint and bound (`feat_rows`), integer variables in each class of the variable ordering (`feat_int`), several objectives with both senses and constants (`feat_objs`), network nodes and arcs (`feat_net`), complementarity (`feat_compl`), a linear program (`feat_lp`, also through `f_read`), quadratic functions (`feat_qp`) |
+| `feat/` | `feat` | model features: every kind of constraint and bound (`feat_rows`), integer variables in each class of the variable ordering (`feat_int`), several objectives with both senses and constants (`feat_objs`), network nodes and arcs (`feat_net`), complementarity (`feat_compl`), a linear program (`feat_lp`, also through `f_read`), quadratic functions (`feat_qp`), many linear variables after two nonlinear ones (`feat_manylin`) |
 | `svc/` | `svc` | the services around evaluation, through `svccheck` (a small driver) and `numcheck`: option processing (`getstops`, every keyword function of `getstub.h`, `$svccheck_options`, bad values, unknown keywords, `-=`, `-?`); names with and without `.row`/`.col` (`var_name`, `con_name`, `lcon_name`, `obj_name`); incoming suffixes of every kind, declared or kept (`ASL_keep_all_suffixes`), text and binary files; `write_sol` with output suffixes of every kind, `objno`, `solve_result_num`, `wantsol`, binary `.sol`, and `read_sol`; `suf_sos` with each flag and the `.sol` written after it; `mip_pri`; `g_fmt`, `g_fmtp`, `g_fmtop`, `strtod`, `Sprintf`, `Snprintf` |
 | `read/` | `read` | variants of AMPL-written files (`gen/gen_variants.py`): `nl/` holds files a reader must treat like the base file (comments on every line, CR LF, blanks at line ends, 17-digit numbers), compared with the base file's `derivcheck` records and AMPL values; `bad/` holds damaged files (truncated, a wrong count, an index out of range, an unknown operator or segment) that every reader must reject with status 1 (or 5) after a message and, with `ASL_return_read_err`, the code `ASL_readerr_corrupt`; `dump/` holds what the readers deliver (`nldump`), the same for every reader, storage layout and pre-set field |
 
@@ -212,7 +212,13 @@ Each fixture of `ops/` and `feat/` gets the checks of the fixtures in
 
 - `valcheck`: `objval`, `conval` and `conival` at the start point equal
   the `.exp` values, for each reader, with `want_derivs` 1 and 0
-  (`value.<fixture>.<lib>-<reader>.d`, `.n`);
+  (`value.<fixture>.<lib>-<reader>.d`, `.n`); for `feat/` (except
+  `feat_compl`), also after a
+  `pfgh_read` without `X0` whose first evaluation call is `sphes`
+  (`value.<fixture>.<lib>-pfgh.h`): that call evaluates at x = 0 and
+  clears the reader's copy of the last point, which in `solvers2` had
+  room for the nonlinear variables only (`feat_manylin`, many linear
+  variables after two nonlinear ones);
 - the binary file gives the same values (`value.*.binary`) and the same
   `derivcheck` records as the text file (`deriv.*.binary`).
 
@@ -246,8 +252,10 @@ a scratch directory and compares one of its results. The exit status must
 be 0 unless `STATUS` lists others; a program run first (`PRE`) must end
 with status 0 (or one of `PRE_STATUS`); `MESSAGE` is a regular expression
 the error output must match (a rejected file needs a message); a report of
-AddressSanitizer or UndefinedBehaviorSanitizer fails the test whatever
-the status. Every test also gets `FAIL_REGULAR_EXPRESSION` for those
+AddressSanitizer, UndefinedBehaviorSanitizer or MemorySanitizer fails the
+test whatever the status (MemorySanitizer reports a read of uninitialized
+memory with `WARNING:`, a crash or an oversized allocation with `ERROR:`
+and status 1, the status of a rejected file). Every test also gets `FAIL_REGULAR_EXPRESSION` for those
 reports (set with the labels at the end of each directory, CMake 3.12 or
 later): CTest checks it besides the exit status, which a sanitizer that
 does not abort (UndefinedBehaviorSanitizer by default) leaves at 0, and
@@ -294,6 +302,13 @@ the counts below are approximate and grow as tests are added):
 | `BUILD_MT_LIBS` | `OFF` | `ON` builds `asl-mt` and `asl2-mt` and adds about 2,300 tests for them (about 39,000 in all), see below. |
 | `ASL_TEST_MT` | `ON` | `OFF` leaves out the tests of the multithreaded libraries even when they are built. |
 | `BUILD_ASL_LIB`, `BUILD_ASL2_LIB` | `ON` | `OFF` leaves out one library and its tests (about 20,000 tests for ASL1 alone, 17,000 for ASL2 alone). |
+
+The tests of damaged files with a negative count of common expressions
+(`__comneg`) run one at a time, because some readers allocate gigabytes
+before they fail, and with a timeout of `ASL_TEST_BIGMEM_TIMEOUT` seconds:
+3 by default, 30 when the compiler or linker flags contain `-fsanitize`
+or `/fsanitize`. The tests that pass take about 0.1 s; the limit ends the
+listed failures that a Debug C runtime keeps waiting on a report.
 
 `BUILD_ASL_EXAMPLES` does not change the suite: the tests build the example
 programs they run themselves (see [examples/CMakeLists.txt](examples/CMakeLists.txt)),
@@ -394,6 +409,16 @@ failure. A change that fixes a defect therefore removes its tests from
 platforms or runs only gets a flaky pattern with its reason. Setting
 `kf_strict` to `OFF` turns listed passes back into warnings.
 
+Two jobs look for reads of memory that was never written, which a
+Release build may pass by luck when that memory happens to be zero.
+`windows-2025-debug-mt-ON` runs the suite in a Debug build, whose heap
+fills new memory with `0xCD`; it is checked like the others.
+`ubuntu-24.04-msan` builds with clang's MemorySanitizer (without
+`BUILD_MT_LIBS` and `BUILD_CPP`, whose OpenMP and C++ libraries are not
+instrumented); a MemorySanitizer report fails the test. This job does
+not fail the workflow (`continue-on-error`) until its findings are fixed
+or listed.
+
 To update the lists from CI, download the `known-failures-*` artifacts
 into separate directories and merge the logs with
 `gen/known_failures.py`, using `--configs` to record the configurations.
@@ -428,6 +453,8 @@ power written first (AMPL writes `d` first).
 | `ifvar1` | `if` with a plain-variable branch and a constant branch, times another variable (Hessian) |
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
+| `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
+| `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |
 | `dvcon1`, `dvif1`..`dvif3` | shared defined variables: next to a constraint without them, in `if` branches, with another defined variable as body; in `dvif3` the conditions switch between the `hvseq` points |
 | `dvlin1`..`dvlin3` | a shared defined variable whose product has a factor with a linear argument (`sin(x+y)`, `(x+y)^2`) |
 | `dvfirst1`..`dvfirst3` | a defined variable holding a `max`, shared by constraints only, of one constraint, or shared by objectives other than 0: a product for another function, as the first call of the run, must not visit it |
