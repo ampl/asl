@@ -59,7 +59,13 @@ time) optimization when `USE_LTO` is on, as ASL's own build does by
 default (`-DUSE_LTO=OFF` for both when the libraries were built without
 it). The libraries are searched again at every configuration, so a
 changed `ASL_BUILD` takes effect in an existing build directory. The API the driver uses (readers, `hesvecth`,
+`hesevalth`, `hessetupth`, `sph_opts`, `Hvcompe`, `congrd_mode`,
 `tot_M1z_bytes`) is the same in the releases 1.0.x and later.
+
+The smoke tests of a standalone build only report a `CHECK` line whose
+paths differ (`-DASLPERF_STRICT_CHECKS=ON` makes it fail them, as inside
+the suite), and run `sphes` and `sphsetup` serial: ASL 1.0.2 returns a
+wrong product at `ihd_limit` 0 and crashes in a threaded `sphes`.
 
 ## Usage
 
@@ -74,13 +80,19 @@ aslperf-<lib> stub reader ops [batches [min_ms [threads]]]
 | `ops` | letters, each op timed separately, in this order (`r` last) |
 | `batches` | timed batches per op, 1 to 64 (default 7) |
 | `min_ms` | a batch repeats the call until it takes at least this many milliseconds (default 50); 0 gives one call per batch |
-| `threads` | `hesvecth` for `h`: helper threads of `hvcomp` (solvers2 `pfgh`; default 0, serial; ignored with a message elsewhere) |
+| `threads` | `hesvecth` for `h` and `K`: helper threads of `hvcomp` (solvers2 `pfgh`; default 0, serial; ignored with a message elsewhere) |
 
 Environment:
 
 - `ASLPERF_IHD` sets `ihd_limit` before `pfgh_read` (default 12): ranges
   with more variables get no stored Hessian, and `hvcomp` then works
   without one;
+- `ASLPERF_SPHES_THREADS` sets `hesevalth` and `hessetupth` (solvers2
+  `pfgh`; default 0): threads of `sphes` (ops `s`, `I`) and `sphsetup`
+  (`S`), as a solver's option sets them;
+- `ASLPERF_SPH_OPTS` sets `sph_opts` (solvers2 `pfgh`), e.g. 256 for a
+  threaded `hvinit` with `threads` > 1, 128 for serial Hessian-vector
+  products;
 - `ASLPERF_REPS` fixes the calls per batch of some ops instead of
   calibrating them, as `letter=count` pairs separated by commas, e.g.
   `o=64,h=8`; one batch of that many calls is the warm-up. A runner can
@@ -89,8 +101,8 @@ Environment:
 
 The driver ends with status 2 and a message on stderr, before reading,
 for a reader the library does not implement and for an op the reader
-does not support: `h` needs `fgh` or `pfgh`, `s` needs `pfgh` (in both
-libraries `sphsetup` needs `pfgh_read`).
+does not support: `h` and `K` need `fgh` or `pfgh`, `s`, `S` and `I`
+need `pfgh` (in both libraries `sphsetup` needs `pfgh_read`).
 
 | Op | Name in the output | One timed call |
 |---|---|---|
@@ -101,6 +113,13 @@ libraries `sphsetup` needs `pfgh_read`).
 | `j` | `jacval` | the Jacobian at a new point (includes the values) |
 | `h` | `hvinit`, `hvcomp` | `pfgh`: `hvinit` at a point, timed once per batch at alternating points, each time after the values and gradients there (untimed, as a solver has them before it asks for the Hessian; otherwise `hvinit` would compute the gradients); then, with `fgh` and `pfgh`, `hvcomp` per call with alternating directions at one point. `fgh` has no `hvinit` work and prints no `hvinit` line |
 | `s` | `sphes` | `sphsetup` once (not timed), then `sphes` per call |
+| `S` | `sphsetup` | `sphsetup` from scratch, timed once per batch: an untimed setup with other arguments (`uptri` 0) precedes it, so that it cannot reuse the last one |
+| `i` | `conival` | `conival` of every constraint at a new point (CONOPT's and Knitro's per-constraint path) |
+| `d` | `congrd` | `congrd` of every constraint at a new point, `congrd_mode` 1 (compact) |
+| `x` | `cached` | `objval`, `conval`, `objgrd`, `jacval` at the point evaluated last: each call can reuse what the calls before computed there, so a cache of the last point that a build loses shows as a large slowdown against another build |
+| `w` | `noderiv` | at a new point `objval`, `conval` with `want_deriv` 0, then `objgrd`, `jacval` (the pattern of solvers that ask for gradients only at some points) |
+| `I` | `ipopt` | an Ipopt-like iteration: `xknown` at a new point, `objval`, `conval`, `objgrd`, `jacval`, then `sphes(-1, ow, y)` after `sphsetup(-1, 1, 1, 1)` |
+| `K` | `knitro` | a Knitro-like iteration: `xknowne` at a new point, `objval`, `conval`, `objgrd`, `jacval`, then with `want_deriv` 2 four `hvcompe(-1, ow, y)` with alternating directions (solvers `fgh`: `hvcomp`, which has no `hvcompe`) |
 
 "A new point": two points alternate call by call, the start point (or
 0.1) moved inside the bounds and a point moved by `1e-3*(1+|x|)` (not
@@ -109,8 +128,12 @@ starts at the second point after the untimed evaluation at the start
 point, so that no call repeats the point of the call before, also with
 one call per batch, and the library's caching of the last point never
 turns a call into a no-op. `o` and `g` are skipped without an objective,
-`c` and `j` without constraints. The Hessian ops use objective 0 (none if
-there is no objective) and multipliers `1 + 0.25*(i mod 4)`.
+`c`, `j`, `i` and `d` without constraints, `x` and `w` without both.
+The Hessian ops use objective 0 (none if there is no objective) and
+multipliers `1 + 0.25*(i mod 4)`. `I` and `K` alternate, with the point,
+the objective weight (1, 0.5) and the multipliers: the second set has
+every third multiplier 0, as for inactive constraints, and the others
+negative.
 
 Each op first doubles the calls per batch from 1 until a batch takes
 `min_ms` (these batches are the warm-up), then times `batches` batches
@@ -120,8 +143,8 @@ of that many calls.
 
 One line per item, `KEY key=value ...`, in this order: `MEM phase=start`,
 `PERF`, `MEM phase=read`, one or two `OP` lines per op of `ops`
-(`r` excepted), `MEM phase=end`, `OP op=read` (if `r` is given),
-`DONE rc=0`. Keys may be added at the end of a line in later versions;
+(`r` excepted) and after `h` with `pfgh` a `CHECK` line, `MEM
+phase=end`, `OP op=read` (if `r` is given), `DONE rc=0`. Keys may be added at the end of a line in later versions;
 a parser should look keys up by name. Errors go to stderr; a missing
 `DONE` line means the program ended early.
 
@@ -135,6 +158,9 @@ a parser should look keys up by name. Errors go to stderr; a missing
 | `nvar`, `ncon`, `nobj` | `n_var`, `n_con`, `n_obj` |
 | `nzc` | Jacobian nonzeros |
 | `threads` | the threads in effect: the `threads` argument with solvers2 `pfgh`, else 0 |
+| `sph_opts` | `sph_opts` in effect (solvers2 `pfgh`, else 0) |
+| `ihd` | `ihd_limit` (`pfgh`; -1 for the other readers) |
+| `sphes_threads` | `hesevalth` and `hessetupth` in effect (solvers2 `pfgh`, else 0) |
 
 `MEM`: memory at a checkpoint, in MB (2^20 bytes) with one decimal, and
 the library's count in bytes; `-1` where there is no value.
@@ -148,7 +174,8 @@ the library's count in bytes; `-1` where there is no value.
 | `heap_live_mb` | bytes in live C heap blocks (Windows: walk of the process heap; Linux: `mallinfo2`, glibc 2.33+; macOS: `malloc_zone_statistics`) |
 | `asl_m1_bytes` | the library's own count of the bytes it allocated with `M1alloc` and `mem` (`asl->i.tot_M1z_bytes`), exact; -1 before reading. Deterministic for a platform and bitness: a difference between builds is a real change |
 
-`OP` for `objval`, `objgrd`, `conval`, `jacval`, `hvcomp`, `sphes`:
+`OP` for `objval`, `objgrd`, `conval`, `jacval`, `hvcomp`, `sphes`,
+`conival`, `congrd`, `cached`, `noderiv`, `ipopt`, `knitro`:
 
 | Key | Value |
 |---|---|
@@ -158,11 +185,22 @@ the library's count in bytes; `-1` where there is no value.
 | `min_us`, `med_us`, `max_us` | minimum, median and maximum over the batches of the time per call, microseconds (wall clock) |
 | `cpu_per_wall` | process CPU time over wall time for the timed batches: about 1 for serial code, above 1 when helper threads ran, well below 1 when the machine took the CPU away (process CPU time has the scheduler's resolution, on Windows about 15.6 ms) |
 | `nerror` | the sum of the error counts (`*nerror`) of the timed calls (0 for `hvcomp` and `sphes`, which have none) |
-| `checksum` | `sum (1 + i mod 8) r[i]` over the result `r` of one more, untimed call at the start point and first direction (the objective value for `objval`), printed with 15 digits; compares results between builds |
+| `checksum` | `sum (1 + i mod 8) r[i]` over the result `r` of one more, untimed call at the start point and first direction (the objective value for `objval`), printed with 15 digits; compares results between builds. `r` of the ops of several calls: `conival` the values, `congrd` the gradients row by row, `cached` and `noderiv` the Jacobian (without constraints the gradient), `ipopt` the Hessian, `knitro` the last product |
 
 `OP op=hvinit` (`pfgh` only): `reps=1`, `batches`, `min_us`, `med_us`,
 `max_us` (one `hvinit` per batch, after the values and gradients at the
 batch's point). It has no result and so no checksum.
+
+`OP op=sphsetup`: `reps=1`, `batches`, `min_us`, `med_us`, `max_us`
+(one setup per batch) and `sph_nz`, the count `sphsetup` returned.
+
+`CHECK name=hvcomp_ihd0` (`pfgh` with `ihd_limit` > 0, after `hvcomp`):
+two paths to one result in one process, the product at the start point
+and first direction after `hvinit` with `ihd_limit` (stored Hessians of
+the small ranges) and after `hvinit` with 0 (none). Keys `ihd`,
+`stored` and `ihd0` (the checksums of the two products) and `rdiff`,
+`max |a - b| / max(1, max |a|)`, printed with 3 digits: above about
+1e-10 one of the paths is wrong.
 
 `OP op=read`: `reps=1 batches=3`, `min_us` (the fastest of the three
 reads, including `ASL_free`) and `cpu_s` (process CPU seconds of the
@@ -188,7 +226,10 @@ op that the reader supports on `ind_gasbig`, `ind_chain` and
 `ind_plcost` of `feat/nl`, with one batch of one call. `smoke.cmake`
 checks that the program ends with status 0 and the line `DONE rc=0`, that
 every line has the keys above, that the `MEM` phases and the `OP` lines
-of the requested ops all appear, in order, and that `nerror` is 0. They
+of the requested ops all appear, in order, that `nerror` is 0 and that
+the two paths of a `CHECK` line agree (`rdiff` at most 1e-10). The
+`asl2-mt` tests run `hvcomp` with 2 threads and, inside the suite,
+`sphes` and `sphsetup` with 2 (`ASLPERF_SPHES_THREADS`). They
 show that the driver works with the library, not how fast it is.
 `perf.reject.<lib>-<reader>-<ops>` check that the driver refuses a
 reader or op the library does not support (status 2).

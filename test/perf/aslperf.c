@@ -10,26 +10,45 @@
  *     j  jacval at a new point each call (includes the values)
  *     h  (pfgh) hvinit at a point after the values and gradients there,
  *        timed once per batch; then (fgh, pfgh) hvcomp per call with
- *        alternating directions
+ *        alternating directions; then (pfgh, ihd_limit > 0) a CHECK
+ *        line: the product with stored Hessians against ihd_limit 0
  *     s  sphsetup once, then sphes per call (pfgh only)
+ *     S  sphsetup (pfgh): a fresh setup, timed once per batch
+ *     i  conival of every constraint at a new point
+ *     d  congrd of every constraint (congrd_mode 1) at a new point
+ *     x  objval, conval, objgrd, jacval at the point evaluated last:
+ *        every call should find its result cached
+ *     w  objval, conval with want_deriv 0, then objgrd, jacval at the
+ *        same new point
+ *     I  (pfgh) an Ipopt-like iteration: xknown at a new point, objval,
+ *        conval, objgrd, jacval, then sphes(-1, ow, y) with ow and y
+ *        alternating (y with zeros)
+ *     K  (fgh, pfgh) a Knitro-like iteration: xknowne at a new point,
+ *        objval, conval, objgrd, jacval, then with want_deriv 2 four
+ *        hvcompe(-1, ow, y) (solvers fgh: hvcomp) with ow and y
+ *        alternating (y with zeros)
  *   batches  timed batches per op after the warm-up (7)
  *   min_ms   a batch repeats the call until it takes at least this (50)
- *   threads  hesvecth for h (solvers2 pfgh; 0 = serial)
+ *   threads  hesvecth for h and K (solvers2 pfgh; 0 = serial)
  * env ASLPERF_IHD: ihd_limit before pfgh_read.
+ * env ASLPERF_SPHES_THREADS: hesevalth and hessetupth (solvers2 pfgh):
+ *   threaded sphes (s, I) and sphsetup (S); default 0, serial.
+ * env ASLPERF_SPH_OPTS: sph_opts (solvers2 pfgh), e.g. 256 for a
+ *   threaded hvinit.
  * env ASLPERF_REPS: calls per batch for some ops instead of calibrating,
  *   e.g. "o=64,h=8" (letter=count, comma separated), so that two builds
  *   can time the same number of calls.
  * The driver rejects a reader the library does not implement and an op
  * the reader does not support (exit status 2).
  *
- * Output: key=value lines (PERF, MEM, OP, DONE), one per phase or op,
- * for a runner to parse; test/perf/README.md documents every key.  Per
- * op: calls per batch, min, median and max microseconds per call over
- * the batches, CPU/wall ratio, the sum of the error counts of the timed
- * calls and a checksum of one more call's result at the start point.
- * Memory: process peaks (they only grow) and live heap after read and at
- * the end, in MB; asl_m1_bytes is the library's own count of M1alloc
- * bytes (tot_M1z_bytes), exact.
+ * Output: key=value lines (PERF, MEM, OP, CHECK, DONE), one per phase
+ * or op, for a runner to parse; test/perf/README.md documents every
+ * key.  Per op: calls per batch, min, median and max microseconds per
+ * call over the batches, CPU/wall ratio, the sum of the error counts of
+ * the timed calls and a checksum of one more call's result at the start
+ * point.  Memory: process peaks (they only grow) and live heap after
+ * read and at the end, in MB; asl_m1_bytes is the library's own count
+ * of M1alloc bytes (tot_M1z_bytes), exact.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -37,15 +56,26 @@
 #include "perfmeter.h"
 
 #define MAXB 64
+#define NHV 4	/* hvcompe calls per K iteration */
+
+#ifdef ASLPERF_ASL2
+#define HVCOMPE(hv,v,no,ow,yy,ne) asl->p.Hvcompe(asl->i.Ew0,hv,v,no,ow,yy,ne)
+#else
+#define HVCOMPE(hv,v,no,ow,yy,ne) (*asl->p.Hvcompe)(asl,hv,v,no,ow,yy,ne)
+#endif
 
 static char *stub;
-static int rdcode, nbatch = 7, threads;
+static int rdcode, nbatch = 7, threads, sphth, sph_opts;
 static long ncall;	/* calls since prepare_op: alternates the point */
 static long nerr_sum;	/* sum of *nerror over the timed calls */
 static double min_s = 0.05;
-static real *x0, *x1, *y, *w, *p0, *p1;
-static size_t wn;	/* length of w */
-static fint ne, sph_nz;	/* sph_nz: sphsetup's count */
+static real *x0, *x1, *y, *ya, *ow0, *ow1, *w, *g2, *p0, *p1;
+static size_t wn;	/* length of w and g2 */
+static size_t *rowstart;	/* d: offset of each row's gradient in w */
+static fint ne, ne1, sph_nz;	/* sph_nz: sphsetup's count */
+
+/* &ne1 cleared: for ops of several calls, which add ne1 to ne */
+#define NE (ne1 = 0, &ne1)
 
  static int
 reader_code(const char *s)
@@ -62,13 +92,14 @@ reader_code(const char *s)
 	return 0;
 	}
 
-/* exit 2 if an op of ops needs what the reader lacks: h needs Hessians */
-/* (fgh, pfgh), s pfgh (sphsetup needs pfgh_read in both libraries) */
+/* exit 2 if an op of ops needs what the reader lacks: h and K need */
+/* Hessians (fgh, pfgh); s, S and I sphsetup, which needs pfgh_read in */
+/* both libraries */
  static void
 check_ops(const char *ops)
 {
-	if ((strchr(ops, 'h') && rdcode == ASL_read_fg)
-	 || (strchr(ops, 's') && rdcode != ASL_read_pfgh)) {
+	if ((strpbrk(ops, "hK") && rdcode == ASL_read_fg)
+	 || (strpbrk(ops, "sSI") && rdcode != ASL_read_pfgh)) {
 		fprintf(stderr, "ops %s not supported with this reader\n", ops);
 		exit(2);
 		}
@@ -119,6 +150,30 @@ print_mem(ASL *asl, const char *phase)
 		asl ? (double)asl->i.tot_M1z_bytes : -1.);
 	}
 
+/* Multipliers and objective weights of the Hessian ops: y, ow0 at even */
+/* calls, ya (every third zero, as in a solver's active set), ow1 at */
+/* odd calls (I, K); objective 0 only. Offsets of the rows in w (d). */
+ static void
+make_weights(ASL *asl)
+{
+	int i, no = n_obj > 0 ? n_obj : 1;
+	cgrad *cg;
+	ya = (real*)Malloc((2*(size_t)no + n_con + 1)*sizeof(real));
+	ow0 = ya + n_con; ow1 = ow0 + no;
+	for(i = 0; i < n_con; ++i)
+		ya[i] = (i % 3) ? -0.5 - 0.25*(i % 4) : 0.;
+	for(i = 0; i < no; ++i)
+		ow0[i] = ow1[i] = 0.;
+	ow0[0] = 1.; ow1[0] = 0.5;
+	rowstart = (size_t*)Malloc(((size_t)n_con + 1)*sizeof(size_t));
+	rowstart[0] = 0;
+	for(i = 0; i < n_con; ++i) {
+		rowstart[i+1] = rowstart[i];
+		for(cg = Cgrad[i]; cg; cg = cg->next)
+			++rowstart[i+1];
+		}
+	}
+
 /* x0: the start point (or 0.1) within the bounds; x1 a nearby point */
  static void
 make_points(ASL *asl)
@@ -131,6 +186,7 @@ make_points(ASL *asl)
 	if ((size_t)nzc > wn)
 		wn = nzc;
 	w = (real*)Malloc(++wn*sizeof(real));
+	g2 = (real*)Malloc(wn*sizeof(real));
 	for(i = 0; i < nv; ++i) {
 		L = Uvx ? LUv[i] : LUv[2*i];
 		U = Uvx ? Uvx[i] : LUv[2*i+1];
@@ -148,14 +204,79 @@ make_points(ASL *asl)
 		}
 	for(i = 0; i < n_con; ++i)
 		y[i] = 1. + 0.25*(i % 4);
+	make_weights(asl);
 	}
 
-/* one call of op number k: odd k at x1 (direction p1), even k at x0 */
-/* (p0); returns the objective value for o, else 0 */
+/* objval, conval (into g2), objgrd, jacval at x, those the model has; */
+/* the last result goes to w: the Jacobian, or without constraints the */
+/* gradient.  Error counts add to ne. */
+ static void
+first_order(ASL *asl, real *x, int vd)
+{
+	if (n_obj) {
+		want_deriv = vd;
+		objval(0, x, NE); ne += ne1;
+		}
+	if (n_con) {
+		want_deriv = vd;
+		conval(x, g2, NE); ne += ne1;
+		}
+	want_deriv = 1;
+	if (n_obj) {
+		objgrd(0, x, n_con ? g2 : w, NE); ne += ne1;
+		}
+	if (n_con) {
+		jacval(x, w, NE); ne += ne1;
+		}
+	}
+
+/* one Knitro-like iteration at x with weights ow, yy: the evaluations, */
+/* then NHV products with want_deriv 2 (Knitro's Hessian callback) */
+ static void
+knitro_iter(ASL *asl, real *x, real *ow, real *yy)
+{
+	int m;
+	real *v;
+	xknowne(x, NE); ne += ne1;
+	first_order(asl, x, 1);
+	want_deriv = want_derivs = 2;
+	xknowne(x, NE); ne += ne1;
+	for(m = 0; m < NHV; ++m) {
+		v = (m & 1) ? p1 : p0;
+		if (rdcode == ASL_read_fgh)	/* solvers fgh: no hvcompe */
+			hvcomp(w, v, -1, n_obj ? ow : 0, yy);
+		else {
+			HVCOMPE(w, v, -1, n_obj ? ow : 0, yy, NE);
+			ne += ne1;
+			}
+		}
+	want_deriv = want_derivs = 1;
+	}
+
+/* ops of one call per constraint: i (values into w), d (gradients, */
+/* congrd_mode 1, row i at w + rowstart[i]) */
+ static void
+per_row(ASL *asl, int op, real *x)
+{
+	int i;
+	if (op == 'i')
+		for(i = 0; i < n_con; ++i) {
+			w[i] = conival(i, x, NE); ne += ne1;
+			}
+	else
+		for(i = 0; i < n_con; ++i) {
+			congrd(i, x, w + rowstart[i], NE); ne += ne1;
+			}
+	}
+
+/* one call of op number k: odd k at x1 (direction p1, weights ya and */
+/* ow1), even k at x0 (p0, y, ow0); returns the objective value for o, */
+/* else 0 */
  static real
 call_op(ASL *asl, int op, long k)
 {
 	real *x = (k & 1) ? x1 : x0, f = 0.;
+	real *ow = (k & 1) ? ow1 : ow0, *yy = (k & 1) ? ya : y;
 	int no = n_obj ? 0 : -1;
 	ne = 0;
 	switch(op) {
@@ -165,6 +286,15 @@ call_op(ASL *asl, int op, long k)
 	  case 'j': jacval(x, w, &ne); break;
 	  case 'h': hvcomp(w, (k & 1) ? p1 : p0, no, 0, y); break;
 	  case 's': sphes(w, no, 0, y); break;
+	  case 'i': case 'd': per_row(asl, op, x); break;
+	  case 'x': first_order(asl, x0, 1); break;
+	  case 'w': first_order(asl, x, 0); break;
+	  case 'I':
+		xknown(x);
+		first_order(asl, x, 1);
+		sphes(w, -1, n_obj ? ow : 0, yy);
+		break;
+	  case 'K': knitro_iter(asl, x, ow, yy); break;
 	  }
 	return f;
 	}
@@ -180,10 +310,11 @@ checksum(ASL *asl, int op)
 	real f = call_op(asl, op, 0);
 	switch(op) {
 	  case 'o': return f;
-	  case 'g': case 'h': n = n_var; break;
-	  case 'c': n = n_con; break;
-	  case 'j': n = nzc; break;
-	  default:  n = sph_nz;
+	  case 'g': case 'h': case 'K': n = n_var; break;
+	  case 'c': case 'i': n = n_con; break;
+	  case 'j': case 'd': n = nzc; break;
+	  case 'x': case 'w': n = n_con ? nzc : n_var; break;
+	  default:  n = sph_nz;	/* s, I */
 	  }
 	for(i = 0; i < n; ++i)
 		s += (1. + (double)(i & 7)) * w[i];
@@ -207,18 +338,32 @@ eval_at(ASL *asl, real *x)
 		}
 	}
 
+/* sphsetup(nobj, ow, 1, 1); w grows to its count */
+ static void
+setup_sphes(ASL *asl, int nobj, int ow)
+{
+	fint nz = sph_nz = sphsetup(nobj, ow, 1, 1);
+	if ((size_t)nz >= wn) {
+		w = (real*)Realloc(w, (wn = nz + 1)*sizeof(real));
+		g2 = (real*)Realloc(g2, wn*sizeof(real));
+		}
+	}
+
 /* state an op needs before its calls; not timed.  The calls then */
-/* start at x1 (ncall odd) so that no call repeats the last point. */
+/* start at x1 (ncall odd) so that no call repeats the last point; */
+/* x starts at x0, evaluated here. */
  static void
 prepare_op(ASL *asl, int op)
 {
 	int no = n_obj ? 0 : -1;
-	fint nz;
 	eval_at(asl, x0);
-	if (op == 's' && (size_t)(sph_nz = nz = sphsetup(no, 0, 1, 1)) >= wn)
-		w = (real*)Realloc(w, (wn = nz + 1)*sizeof(real));
+	if (op == 's')
+		setup_sphes(asl, no, 0);
+	else if (op == 'I')
+		setup_sphes(asl, -1, n_obj ? 1 : 0);
 	if (op == 'h' || op == 's')
 		hvinit(no, 0, y);
+	asl->i.congrd_mode = op == 'd';
 	xunknown();
 	ncall = 0;
 	}
@@ -278,11 +423,23 @@ time_op(ASL *asl, int op, const char *name)
 		t[b] = batch(asl, op, reps) / reps;
 	c1 = perf_cpu(); w1 = perf_wall();
 	cs = checksum(asl, op);
+	asl->i.congrd_mode = 0;
+	xunknown();	/* I and K leave their last point known */
 	qsort(t, nbatch, sizeof(double), cmpd);
 	printf("OP op=%s reps=%ld batches=%d min_us=%.3f med_us=%.3f "
 		"max_us=%.3f cpu_per_wall=%.2f nerror=%ld checksum=%.15g\n",
 		name, reps, nbatch, 1e6*t[0], 1e6*t[nbatch/2], 1e6*t[nbatch-1],
 		(c1 - c0)/(w1 - w0), nerr_sum, cs);
+	}
+
+/* OP line of an op timed once per batch (t: seconds, sorted here) */
+ static void
+print_once(const char *name, double *t)
+{
+	qsort(t, nbatch, sizeof(double), cmpd);
+	printf("OP op=%s reps=1 batches=%d min_us=%.3f med_us=%.3f "
+		"max_us=%.3f", name, nbatch, 1e6*t[0], 1e6*t[nbatch/2],
+		1e6*t[nbatch-1]);
 	}
 
 /* hvinit per point (pfgh): timed alone, nbatch times at alternating */
@@ -299,10 +456,64 @@ time_hvinit(ASL *asl)
 		t[b] = perf_wall() - s;
 		xunknown();
 		}
-	qsort(t, nbatch, sizeof(double), cmpd);
-	printf("OP op=hvinit reps=1 batches=%d min_us=%.3f med_us=%.3f "
-		"max_us=%.3f\n", nbatch, 1e6*t[0], 1e6*t[nbatch/2],
-		1e6*t[nbatch-1]);
+	print_once("hvinit", t);
+	printf("\n");
+	}
+
+/* sphsetup (pfgh): a fresh setup per batch.  A setup with other */
+/* arguments (uptri 0) comes first, untimed, so that the timed one */
+/* cannot reuse the last one and rebuilds the structure. */
+ static void
+time_sphsetup(ASL *asl)
+{
+	int b, no = n_obj ? 0 : -1;
+	double t[MAXB], s;
+	fint nz = 0;
+	for(b = 0; b < nbatch; ++b) {
+		sphsetup(no, 0, 1, 0);
+		s = perf_wall();
+		nz = sphsetup(no, 0, 1, 1);
+		t[b] = perf_wall() - s;
+		}
+	print_once("sphsetup", t);
+	printf(" sph_nz=%ld\n", (long)nz);
+	}
+
+/* hvcomp at x0, direction p0, into w after hvinit with ihd_limit ihd */
+ static void
+product_at(ASL *asl, int ihd)
+{
+	int lim = ihd_limit, no = n_obj ? 0 : -1;
+	eval_at(asl, x0);
+	ihd_limit = ihd;
+	hvinit(no, 0, y);
+	ihd_limit = lim;
+	hvcomp(w, p0, no, 0, y);
+	}
+
+/* CHECK (pfgh, ihd_limit > 0): the product with the stored Hessians of */
+/* the small ranges against the one without (ihd_limit 0, hvp0comp), in */
+/* one process: two paths that must agree.  rdiff = max |a - b| over */
+/* max(1, max |a|). */
+ static void
+check_ihd0(ASL *asl)
+{
+	int i, lim = ihd_limit, no = n_obj ? 0 : -1;
+	double d = 0., m = 1., s0 = 0., s1 = 0., q;
+	product_at(asl, lim);
+	memcpy(g2, w, n_var*sizeof(real));
+	product_at(asl, 0);
+	for(i = 0; i < n_var; ++i) {
+		q = 1. + (double)(i & 7);
+		s0 += q*g2[i]; s1 += q*w[i];
+		if ((q = g2[i] < 0 ? -g2[i] : g2[i]) > m) m = q;
+		if ((q = g2[i] - w[i]) < 0) q = -q;
+		if (q > d) d = q;
+		}
+	hvinit(no, 0, y);	/* back to the stored Hessians */
+	xunknown();
+	printf("CHECK name=hvcomp_ihd0 ihd=%d stored=%.15g ihd0=%.15g "
+		"rdiff=%.3g\n", lim, s0, s1, d/m);
 	}
 
  static void
@@ -322,14 +533,22 @@ time_read(void)
 		1e6*best, perf_cpu() - c);
 	}
 
-/* hesvecth for solvers2 pfgh; elsewhere threads is ignored and set to */
-/* 0, so that PERF shows the threads in effect */
+/* solvers2 pfgh: threads for Hessian-vector products; from the */
+/* environment threads for sphes and sphsetup, and sph_opts.  Elsewhere */
+/* they are ignored and set to 0, so that PERF shows what is in effect. */
  static void
 set_threads(ASL *asl)
 {
 #ifdef ASLPERF_ASL2
+	ASL_pfgh *a = (ASL_pfgh*)asl;
 	if (rdcode == ASL_read_pfgh) {
-		((ASL_pfgh*)asl)->P.hesvecth = threads;
+		a->P.hesvecth = threads;
+		if (getenv("ASLPERF_SPHES_THREADS"))
+			sphth = atoi(getenv("ASLPERF_SPHES_THREADS"));
+		a->P.hesevalth = a->P.hessetupth = sphth;
+		if (getenv("ASLPERF_SPH_OPTS"))
+			a->P.sph_opts = atoi(getenv("ASLPERF_SPH_OPTS"));
+		sph_opts = a->P.sph_opts;
 		return;
 		}
 #endif
@@ -338,23 +557,38 @@ set_threads(ASL *asl)
 	threads = 0;
 	}
 
+/* whether op has what it evaluates: an objective, constraints */
+ static int
+op_applies(ASL *asl, int op)
+{
+	switch(op) {
+	  case 'o': case 'g': return n_obj > 0;
+	  case 'c': case 'j': case 'i': case 'd': return n_con > 0;
+	  case 'x': case 'w': return n_obj > 0 || n_con > 0;
+	  }
+	return 1;
+	}
+
  static void
 run_ops(ASL *asl, const char *ops)
 {
 	static const char *nm = "o" "objval\0g" "objgrd\0c" "conval\0"
-		"j" "jacval\0h" "hvcomp\0s" "sphes";
+		"j" "jacval\0h" "hvcomp\0s" "sphes\0i" "conival\0d" "congrd\0"
+		"x" "cached\0w" "noderiv\0I" "ipopt\0K" "knitro";
 	const char *s, *q;
 	for(s = ops; *s; ++s) {
+		if (*s == 'S') {
+			time_sphsetup(asl);
+			continue;
+			}
 		for(q = nm; *q && *q != *s; q += strlen(q) + 1);
-		if (*s == 'r' || !*q)
-			continue;
-		if ((*s == 'o' || *s == 'g') && !n_obj)
-			continue;
-		if ((*s == 'c' || *s == 'j') && !n_con)
+		if (*s == 'r' || !*q || !op_applies(asl, *s))
 			continue;
 		if (*s == 'h' && rdcode == ASL_read_pfgh)
 			time_hvinit(asl);
 		time_op(asl, *s, q + 1);
+		if (*s == 'h' && rdcode == ASL_read_pfgh && ihd_limit > 0)
+			check_ihd0(asl);
 		}
 	}
 
@@ -380,13 +614,15 @@ main(int argc, char **argv)
 	asl = read_model();
 	set_threads(asl);
 	printf("PERF platform=%s lib=%s reader=%s nvar=%d ncon=%d nobj=%d "
-		"nzc=%ld threads=%d\n", perf_platform(),
+		"nzc=%ld threads=%d sph_opts=%d ihd=%d sphes_threads=%d\n",
+		perf_platform(),
 #ifdef ASLPERF_ASL2
 		"asl2",
 #else
 		"asl",
 #endif
-		argv[2], n_var, n_con, n_obj, (long)nzc, threads);
+		argv[2], n_var, n_con, n_obj, (long)nzc, threads, sph_opts,
+		rdcode == ASL_read_pfgh ? (int)ihd_limit : -1, sphth);
 	print_mem(asl, "read");
 	make_points(asl);
 	run_ops(asl, ops);

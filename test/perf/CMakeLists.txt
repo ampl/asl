@@ -135,22 +135,39 @@ else()
   endforeach()
 endif()
 
+# CHECK lines (two paths of one result) must agree in the smoke tests of
+# this tree's libraries; against another build (standalone, e.g. a
+# release with known defects) a difference is only reported.
+if(ASLPERF_STANDALONE)
+  option(ASLPERF_STRICT_CHECKS "Smoke tests fail when CHECK paths differ"
+    OFF)
+else()
+  set(ASLPERF_STRICT_CHECKS ON)
+endif()
+
 # Smoke tests: perf.<fixture>.<lib>-<reader>.  Fixtures: a gas network
 # (84 variables, 84 constraints), a 30-stage chain of defined variables
 # and piecewise-linear terms of linear defined variables.
 set(ASLPERF_FIXTURE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../feat/nl)
 set(ASLPERF_FIXTURES ind_gasbig ind_chain ind_plcost)
 
-# reader:ops for each library; h needs Hessians, s pfgh
-set(ASLPERF_RUNS_asl fg:rogcj fgh:rogcjh pfgh:rogcjhs)
-set(ASLPERF_RUNS_asl2 fg:rogcj pfgh:rogcjhs)
-set(ASLPERF_RUNS_asl2-mt pfgh:ogcjhs)
+# reader:ops for each library; h and K need Hessians, s, S and I pfgh
+set(ASLPERF_RUNS_asl fg:rogcjidxw fgh:rogcjhidxwK pfgh:rogcjhsSidxwIK)
+set(ASLPERF_RUNS_asl2 fg:rogcjidxw pfgh:rogcjhsSidxwIK)
+set(ASLPERF_RUNS_asl2-mt pfgh:ogcjhsSIK)
 foreach(t IN LISTS ASLPERF_TARGETS)
   string(REGEX REPLACE "^aslperf-" "" lib ${t})
-  # helper threads for hvcomp with the multithreaded library
+  # helper threads for hvcomp with the multithreaded library, and for
+  # sphes and sphsetup in this tree (ASL 1.0.2 crashes in a threaded
+  # sphes on ind_chain, so a standalone build against it leaves them
+  # serial)
   set(threads 0)
+  set(sphth 0)
   if(lib MATCHES "-mt$")
     set(threads 2)
+    if(NOT ASLPERF_STANDALONE)
+      set(sphth 2)
+    endif()
   endif()
   foreach(fixture IN LISTS ASLPERF_FIXTURES)
     foreach(run IN LISTS ASLPERF_RUNS_${lib})
@@ -162,6 +179,7 @@ foreach(t IN LISTS ASLPERF_TARGETS)
         -DEXE=$<TARGET_FILE:${t}>
         -DSTUB=${ASLPERF_FIXTURE_DIR}/${fixture}
         -DREADER=${reader} -DOPS=${ops} -DTHREADS=${threads}
+        -DSPHTH=${sphth} -DSTRICT=${ASLPERF_STRICT_CHECKS}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/smoke.cmake)
       set_tests_properties(${name} PROPERTIES LABELS perf RUN_SERIAL TRUE
         TIMEOUT 60)
@@ -171,8 +189,8 @@ endforeach()
 
 # The driver refuses what a library or reader does not implement:
 # perf.reject.<lib>-<reader>-<ops>.
-set(ASLPERF_REJECT_asl fg:h fgh:s pfg:o)
-set(ASLPERF_REJECT_asl2 fgh:o fg:s)
+set(ASLPERF_REJECT_asl fg:h fgh:s pfg:o fg:K fgh:I fgh:S)
+set(ASLPERF_REJECT_asl2 fgh:o fg:s fg:I)
 foreach(t IN LISTS ASLPERF_TARGETS)
   string(REGEX REPLACE "^aslperf-" "" lib ${t})
   foreach(run IN LISTS ASLPERF_REJECT_${lib})

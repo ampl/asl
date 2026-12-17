@@ -302,7 +302,7 @@ the counts below are approximate and grow as tests are added):
 | `BUILD_ASL_TESTS` | `OFF` | `ON` defines the suite (about 37,000 tests with the other defaults). |
 | `BUILD_MT_LIBS` | `OFF` | `ON` builds `asl-mt` and `asl2-mt` and adds about 2,300 tests for them (about 39,000 in all), see below. |
 | `ASL_TEST_MT` | `ON` | `OFF` leaves out the tests of the multithreaded libraries even when they are built. |
-| `ASL_TEST_PERF` | `OFF` | `ON` builds the speed and memory driver `aslperf` for each library and adds its 18 smoke tests (label `perf`), see [perf/README.md](perf/README.md). |
+| `ASL_TEST_PERF` | `OFF` | `ON` builds the speed and memory driver `aslperf` for each library and adds its 27 smoke tests (label `perf`: 18 runs, 9 refusals), see [perf/README.md](perf/README.md). |
 | `BUILD_ASL_LIB`, `BUILD_ASL2_LIB` | `ON` | `OFF` leaves out one library and its tests (about 20,000 tests for ASL1 alone, 17,000 for ASL2 alone). |
 
 The tests of damaged files with a negative count of common expressions
