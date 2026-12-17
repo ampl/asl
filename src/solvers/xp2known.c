@@ -115,13 +115,15 @@ xp_check_ASL(ASL_pfgh *asl, const real *x)
 				}
 			e = c->e;
 			cv_index = ++i;
-			t = (*e->op)(e C_ASL);
-			if ((L = c->L))
-				for(Le = L + c->nlin; L < Le; L++)
-					t += L->fac * ((expr_v*)L->v.vp)->v;
-			else if (!c->d && (og = asl->P.dv[c-cexps].ll)) {
+			t = (*e->op)(e C_ASL);	/* also sets derivatives used by derps */
+			/* ll, when pfg_read sets it, is the whole affine form of the */
+			/* variable, its constant included: the expression may then */
+			/* lack terms (cotermwalk moves them to ll) or repeat the */
+			/* constant, and c->L may be only part of the linear terms. */
+			if ((og = asl->P.dv[c-cexps].ll)) {
+				t = 0.;
 				if (og->varno < 0) {
-					t += og->coef;
+					t = og->coef;
 					og = og->next;
 					}
 				while(og) {
@@ -129,6 +131,9 @@ xp_check_ASL(ASL_pfgh *asl, const real *x)
 					og = og->next;
 					}
 				}
+			else if ((L = c->L))
+				for(Le = L + c->nlin; L < Le; L++)
+					t += L->fac * ((expr_v*)L->v.vp)->v;
 			(v++)->v = t;
 			if (c->funneled)
 				funnelset(c->funneled);

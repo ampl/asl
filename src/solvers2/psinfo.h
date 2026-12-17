@@ -94,7 +94,8 @@ Condptrs {
 	int *e;	/* for eval2() */
 	int *f;	/* for hv_fwd  */
 	int *b; /* for hv_back */
-	int bder; /* >= 0 ==> hvg_back copies aO, adO here */
+	int bder; /* >= 0: the branch has derivatives; its last op, a
+		   * copy, passes them on to the result of the if */
 	} Condptrs;
 
  typedef struct

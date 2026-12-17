@@ -537,14 +537,15 @@ endif()
 # argument, func_basic with all of them, and its binary file. The
 # shifted copies of func_basic and func_two exercise both forms of a
 # call in the solvers2 pfgh reader; func_funnel puts calls with
-# nonlinear arguments in shared defined variables (Hessian funnels).
+# nonlinear arguments in shared defined variables (Hessian funnels);
+# func_noderiv has an argument that varies but has no derivative.
 # Errors a function reports (func_err), and a function nobody provides
 # (func_missing): the reader's return value, its exit with status 4 and
 # a message, and ASL_allow_missing_funcs (fg only: asl.h documents the
 # flag for that reader; the others end the program as without it).
 set(FUNC_FIXTURES func_two func_two_s2 func_str func_strexpr
   func_exprarg func_const func_dv func_basic func_basic_s1 func_basic_s2
-  func_funnel)
+  func_funnel func_noderiv)
 foreach(config ${ASL_TEST_CONFIGS})
   string(REPLACE ":" ";" parts ${config})
   list(GET parts 0 lib)

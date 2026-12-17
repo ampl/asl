@@ -322,6 +322,35 @@ SINGLE_MORE = {
         '(if x < y then x*y else z)')),
     'op_if_funcst': ('if . then . else constant', funnel(
         '(if x < y then x*y else 1.5)')),
+    # the same with the then branch taken: its value reaches the result
+    # through a copy, which the gradient pass of the funnel once counted
+    # besides the branch itself
+    'op_if_funthen': ('if . then . else ., then taken', funnel(
+        '(if x > y then x*y else y*z)')),
+    'op_if_funcstthen': ('if . then . else constant, then taken', funnel(
+        '(if x > y then x*y else 1.5)')),
+    # the else branch taken, the then branch without derivatives: the
+    # copy that ends the else branch is OPCOPY1
+    'op_if_funcstelse': ('if . then constant else ., else taken', funnel(
+        '(if x < y then 1.5 else x*y)')),
+    # conditions on a linear defined variable with a constant term (an
+    # affine load), both branches compared with the expected values: the
+    # solvers pfgh reader once dropped the constant from the value that
+    # the conditions see
+    'op_if_dvaffine': ('if on an affine defined variable', (
+        'var L = x + y + 1.5;\n\n'
+        'minimize o: (if L >= 3 then 10*L else 20*L) + z^2;\n\n'
+        's.t. c: (if L <= 3.2 then L*z else 2*z) <= 100;')),
+    # the same with a second affine variable K of L: with linelim 0 AMPL
+    # writes K as the expression 2*L + 0.5 and the linear term z, and
+    # pfgh_read moved the expression's terms to its list ll, so the
+    # value of K lost them
+    'op_if_dvaffine2': ('if on affine defined variables, linelim 0', (
+        'option linelim 0;\n\n'
+        'var L = x + y + 1.5;\n'
+        'var K = 2*L + z + 0.5;\n\n'
+        'minimize o: K + (if K >= 9 then 10*K else 20*K) + z^2;\n\n'
+        's.t. c: (if K <= 9.2 then K*z else 2*z) + L <= 100;')),
     # min and max in a defined variable used in three terms with other
     # variables (fewer terms give no funnel): the funnel code follows
     # the chain of the selected operand; a plain-variable operand
@@ -354,6 +383,13 @@ SINGLE_MORE = {
                   'minimize o: sin(z*<<2.2; 1, 2>> x)'
                   ' + y*<<1; -1, 1>> z + d^2;\n\n'
                   's.t. c: y*<<1.6, 2.3; 2, -1, 3>> x + d*z <= 100;'),
+    # piecewise-linear terms of nonlinear defined variables (AMPL takes
+    # only variables as arguments): the Hessian passes the second
+    # derivatives of the argument on through the slope
+    'op_plterm_dv': ('<<breakpoints; slopes>> defined variable',
+                     'var d = x*y;\n\nvar e = y^2 + z;\n\n'
+                     'minimize o: <<1; -1, 1>> d + z*<<0.8; -1, 2>> e;\n\n'
+                     's.t. c: <<1.5; 2, -1>> d + y*z <= 100;'),
     # if-then-else with constant branches (no derivatives) and with a
     # variable and a constant branch, as factors; for the shifted copies
     'op_if_cst': ('if . then constant else constant', (

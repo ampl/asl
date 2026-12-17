@@ -523,9 +523,11 @@ power written first (AMPL writes `d` first).
     next to a `min` in a constraint (right with `ihd_limit = 0`), and with
     an `if` in defined variables;
   - an `if`, `logistic` or a power with a `floor` exponent in a defined
-    variable that becomes a Hessian funnel: covered by `op_if_fun`,
-    `op_if_funvar`, `op_if_funcst`, `op_logistic_fun`, `op_pow_funfloor`
-    and `op_signpow_funfloor` (known failures). `min` and `max` there
+    variable that becomes a Hessian funnel is handled (`op_if_fun`,
+    `op_if_funvar`, `op_if_funcst`, `op_if_funthen`, `op_if_funcstthen`,
+    `op_if_funcstelse`, `op_logistic_fun`, `op_pow_funfloor`,
+    `op_signpow_funfloor`; only their scaling checks are known
+    failures, as in all fixtures with `if`). `min` and `max` there
     make `hvcomp` and `sphes` loop or stop (`bad *o = 165 in hfg_fwd`),
     because the funnel code does not follow their selected operand;
     covered by `op_max2_fun3`, `op_max2_funsq`, `op_max2_funvar` and

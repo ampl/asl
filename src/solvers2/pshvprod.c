@@ -745,10 +745,11 @@ hv_back(int *o, real *w, real aO0, real adO0)
 		/* pointer that follows is shifted for alignment */
 		case OP_PLTERM1align:
 #endif
-		case n_OPPLTERM1:
+		case n_OPPLTERM1:	/* second derivative 0: adO passes as aO */
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->aO += r->dL * r->aO;
+			L->adO += r->dL * r->adO;
 			break;
 
 		case OPSUMLIST1:
@@ -994,7 +995,9 @@ hfg_fwd(Ops *O, real *w)
 		case OPMULT10:
 		case OPDIV10:
 		case nOPPOW1i:
+		case nOPPOW10:
 		case nOPsignpow1i:
+		case nOPsignpow10:
 /*		case Hv_timesR:	*/
 		case OPMULT01:
 /*		case Hv_binaryR:*/
@@ -1065,6 +1068,7 @@ hfg_fwd(Ops *O, real *w)
 		case OP_exp1:
 		case OP_log101:
 		case OP_log1:
+		case OP_logistic1:
 		case OP_sin1:
 		case OP_sinh1:
 		case OP_sqrt1:
@@ -1075,6 +1079,7 @@ hfg_fwd(Ops *O, real *w)
 /*		case Hv_negate:	*/
 		case OPUMINUS1:
 		case OPCOPY1:
+		case OPCOPY1a:
 			r = (Eresult*)&w[o[2]];
 			o += 4;
 			break;
@@ -1108,6 +1113,10 @@ hfg_fwd(Ops *O, real *w)
 			v = (void**)&w[o[4]];
 			if (!(cp = (Condptrs*)v[1]))
 				return 1;	/* never evaluated */
+			/* A branch with derivatives ends with a copy */
+			/* to the result, which clears it too; a branch */
+			/* without them has none. */
+			((Eresult*)&w[o[2]])->aO = 0.;
 			o = cp->f;
 			continue;
 
@@ -1366,11 +1375,11 @@ hfg_back(Ops *O, real *w)
 		case nOPIF13:
 			v = (void**)&w[o[4]];
 			cp = (Condptrs*)v[1];
-			if (cp->bder >= 0) {
-				r = (Eresult*)(w + o[2]);
-				L = (Eresult*)(w + cp->bder);
-				L->aO += r->aO;
-				}
+			/* A branch with derivatives ends with a copy */
+			/* (OPCOPY1 or OPCOPY1a) from its value to the */
+			/* result of the if, which passes aO on, as in */
+			/* hv_back: adding aO to cp->bder here as well */
+			/* counted the branch twice. */
 			o = cp->b;
 			continue;
 
@@ -1472,6 +1481,7 @@ hfg_back(Ops *O, real *w)
 			break;
 
 		  case OPCOPY1:
+		  case OPCOPY1a:
 			r = (Eresult*)(w + o[2]);
 			L = (Eresult*)(w + o[3]);
 			L->aO += r->aO;
@@ -1481,7 +1491,7 @@ hfg_back(Ops *O, real *w)
 			break;
 
 		  default:/*DEBUG*/
-			fprintf(Stderr, "bad *o = %d in hvg_back\n", *o);
+			fprintf(Stderr, "bad *o = %d in hfg_back\n", *o);
 			exit(1);
 		  }
 		if (o == oend)

@@ -261,8 +261,9 @@ hv_back(expr *e)
 				}
 			break;
 
-		case Hv_plterm:
+		case Hv_plterm:	/* second derivative 0: adO passes as aO */
 			e->R.e->aO += e->dL * e->aO;
+			e->R.e->adO += e->dL * e->adO;
 			break;
 
 		case Hv_sumlist:
