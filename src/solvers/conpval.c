@@ -969,11 +969,34 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
  chk:
 		xp_check_ASL(asl, x);
 		}
+	/* The state that sphes, fullhes, duthes and hvcomp reuse (the
+	 * function values and gradients evaluated below, and the internal
+	 * Hessians of hvpinit) is kept for one key: the point (nxval), tno,
+	 * the weights saved in oyow and the multipliers y.  tno is
+	 *	-1	no objective counts (none nonlinear, or weight 0);
+	 *	k >= 0	objective k alone, weight 1;
+	 *	-2	nobj not in range and ow not a single 1:
+	 *		all of ow is compared;
+	 *	-3 - k	objective k alone, weight ow[k] (not 0 or 1):
+	 *		only ow[k] is compared.
+	 * A nobj in range selects one objective even when ow is given
+	 * (pfgh weights it by ow[nobj]); a key of the weights alone
+	 * reused the state of one objective for another. */
 	tno = -1;
 	if (!no) {
 		if (!nc)
 			return;
 		ow = 0;
+		}
+	else if (nobj >= 0 && nobj < n_obj) {
+		/* objective nobj alone, weight ow ? ow[nobj] : 1 (see work:) */
+		if (nobj < no) {
+			t = ow ? ow[nobj] : 1.;
+			if (t == 1.)
+				tno = nobj;
+			else if (t)
+				tno = -3 - nobj;	/* weight t: compared below */
+			}
 		}
 	else if (ow) {
 		for(i = 0; i < no; ++i) {
@@ -986,8 +1009,6 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 				}
 			}
 		}
-	else if (nobj >= 0 && nobj < no)
-		tno = nobj;
 	if (!(x = asl->P.oyow))
 		asl->P.oyow = x = (real*)M1alloc((nc + no)*sizeof(real));
 	else {
@@ -995,6 +1016,9 @@ xpsg_check_ASL(ASL_pfgh *asl, int nobj, const real *ow, const real *y)
 		 || asl->P.onobj != tno)
 			goto work;
 		if (tno == -2 && memcmp(ow, x, no*sizeof(real)))
+			goto work;
+		/* ow is not null here: tno <= -3 needs ow[nobj] != 1 */
+		if (tno <= -3 && x[-3 - tno] != ow[-3 - tno])
 			goto work;
 		if (nc) {
 			if (y) {

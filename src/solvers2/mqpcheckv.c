@@ -34,6 +34,10 @@ dyad {
 	ograd *Lq, *Rq;
 	} dyad;
 
+/* A polynomial of degree at most 2: L, the constant (varno -1) and
+ * linear part, Q, the products.  The walks (ewalk1, ewalk2, tval2) and
+ * cterms[] return 0 for anything else, so a function or defined
+ * variable that is identically 0 must still get a term. */
  typedef struct
 term {
 	dyad	*Q, *Qe;
@@ -349,6 +353,9 @@ comterm2(Static *S, int i)
 				T = termsum(S, T, T1);
 			}
 		}
+	if (!T)	/* identically zero, e.g. d1 = d0 - x with d0 = x: */
+		/* the term 0; a null T means "not quadratic" */
+		T = new_term(S, new_og(S, 0, -1, 0.));
 	return T;
 	}
 
@@ -932,7 +939,7 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 	psg_elem *g, *ge;
 	real *L, *U, *delsq, *delsq0, *delsq1, objadj, *oc, *oc0, scal, t, *x;
 	size_t *colq, *colq1, nelq, nelq0;
-	term **Cterms, *T, *T1, **W;
+	term **Cterms, *T, *T1, *T2, **W;
 	void (*Comeval)(Static*, int, int);
 
 	e = 0;
@@ -1146,38 +1153,21 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 				}
 			T1 = 0;
 			og = 0;
-			if ((b = g->pi.b)) {
-			 	if (b->o.f)
+			/* The squared sum has nonlinear elements g->pi.b through */
+			/* g->pi.be (e.g. (d2 - d1)^2 with defined variables d1 */
+			/* and d2): add the linear terms of every one of them. */
+			for(b = g->pi.b; b && b < g->pi.be; ++b) {
+				/* (o.f, the forward ops, does not matter: o.e has all) */
+				if (!(T2 = ewalk2(S, b->o.e)))
 					goto done;
-				switch(b->o.e[0]) {
-					case OPRET:
-						break;
-					case OP_GOTO:
-					case OP_NEXTBLK:
-					case OPGOTO2:
-						if (**(int**)(b->o.e+1) != OPRET)
-							goto done;
-						break;
-#ifdef X64_bit_pointers
-					case OP_GOTOalign:
-					case OP_NEXTBLKalign:
-					case OPGOTO2align:
-						if (**(int**)(b->o.e+2) != OPRET)
-							goto done;
-						break;
-#endif
-					default:
-						goto done;
-					}
-				 if ((i = b->o.e[1]) < 0
-				 || !(T1 = tval2(S, i)))
-					goto done;
-				if (T1->Q) {
+				if (T2->Q) {
 					T = 0;
 					goto done;
 					}
-				og = T1->L;
+				T1 = T1 ? termsum(S, T1, T2) : T2;
 				}
+			if (T1)
+				og = T1->L;
 			if (g->g0)
 				og = new_og(S, og, -1, g->g0);
 			if ((lp = g->L)) {
@@ -1185,6 +1175,10 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 				for(lce = lc + lp->n; lc < lce; ++lc)
 					og = new_og(S, og, lc->varno, lc->coef);
 				}
+			/* og: the sum inside the square, linear; count merges
+			 * repeated variables and drops zeros.  Nothing left:
+			 * the group is identically 0.  T1 is then reused as
+			 * the term scale*og*og, one dyad of og and scale*og. */
 			count(S, &og);
 			if (!og)
 				continue;
@@ -1224,6 +1218,9 @@ mqpcheckv_ASL(ASL *a, int co, QPinfo **QPIp, void **vp)
 			}
 		if (zerodiv)
 			goto done;
+		if (!T)	/* nothing left: every group vanished (e.g. */
+			/* (x - d)^2 with d = x) and no element: Q is empty */
+			T = new_term(S, 0);
 		}
 	else if (!(T = ewalk1(S, e)) || zerodiv) {
  done:

@@ -1237,6 +1237,13 @@ compress(Static *S, ograd *og, real *cp, int *comvar)
 	return og;
 	}
 
+/* og is the linear form of *ep (awalk), or 0 when *ep is not linear.
+ * Substitutes linear defined variables (compress), scales the form so
+ * its largest coefficient is 1 (lt_scale) and finds or makes its
+ * linarg.  When ep is given and the form has several variables or
+ * used a defined variable, *ep is recorded for la_replace; when the
+ * form vanishes, *ep becomes its constant.  Returns the linarg when
+ * the form has several variables, else 0. */
  static linarg *
 afree(Static *S, ograd *og, expr **ep)
 {
@@ -1248,8 +1255,19 @@ afree(Static *S, ograd *og, expr **ep)
 	ASLTYPE *asl = S->asl;
 
 	rv = 0;
-	if (!og || !(og = compress(S,og,&c,&comvar)))
+	if (!og)
 		goto done;
+	if (!(og = compress(S,og,&c,&comvar))) {
+		/* The linear form vanished (e.g., d + x - y with d = y - x, */
+		/* a linear defined variable): it is the constant c.  Keeping */
+		/* the expression would leave derivatives that miss those of */
+		/* the defined variable. */
+		if (ep) {
+			efree(S, *ep);
+			*ep = (expr *)new_expr_n(S, c);
+			}
+		goto done;
+		}
 
 	if ((la = ltfree))
 		ltfree = la->hnext;
@@ -1718,6 +1736,12 @@ zc_upgrade(Static *S)
 	zc_lim = n;
 	}
 
+/* Replaces each expression recorded in la->refs (by afree) by the
+ * linear form it stands for: r->scale * v + r->c, where v is the
+ * variable of la (a new one, max_var + nndv, when la has several
+ * nonzeros, else that variable).  The result is built of OPUMINUS,
+ * OPMULT and OPPLUS nodes around v, so an operator whose operand was
+ * a variable must evaluate the operand (see f_OPPLTERM in rops2.c). */
  static void
 la_replace(Static *S, linarg *la)
 {
@@ -2854,8 +2878,15 @@ ewalk(Static *S, expr *e, int deriv)
 			break;
 
 		case 4: /* piece-wise linear */
-			ewalk(S, e->R.e, deriv);	/* should be a no-op */
-			if (deriv) {
+			/* The argument is a variable, or what la_replace */
+			/* left for a linear defined variable: s*v + c as */
+			/* OPMULT/OPPLUS/OPUMINUS nodes, which need their */
+			/* derivative slots, or a number when the form */
+			/* vanished (afree), which has neither slot nor */
+			/* derivative. */
+			ewalk(S, e->R.e, deriv);
+			e->a = noa;
+			if (deriv && e->R.e->op != OPNUM) {	/* (ewalk converted op) */
 				new_derp(S, e->R.e->a, e->a = lasta++, &e->dL);
 #ifdef PSHVREAD
 				e->bak = last_e;
@@ -2990,7 +3021,9 @@ ewalk(Static *S, expr *e, int deriv)
 				op = Intcast arg->op;
 				ewalk(S, arg, deriv);
 				arg->op = (efunc *)(size_t)op;
-				if (arg->a != noa)
+				/* a number (e.g. an argument that afree made */
+				/* constant) has no a: its field holds the value */
+				if (op != f_OPNUM && arg->a != noa)
 					i += deriv;
 				}
 			rvf->a = i ? lasta++ : noa;

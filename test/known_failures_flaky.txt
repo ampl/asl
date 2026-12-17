@@ -53,12 +53,3 @@
 # readers crash now and then on MS Windows (MSYS2 UCRT64); not
 # reproduced elsewhere.
 ^func\.func_missing\.asl-(fg|fgh|pfgh)\.readerr$
-
-# plterm of a nonlinear defined variable in fgh_read (#44 part 2): the
-# gradient code reads uninitialized memory and outside its array
-# (derprop.c, from obj2val), so these tests crash, fail or pass by
-# memory content (MemorySanitizer reports them; MSYS2 CLANG64 and the
-# Windows Debug job crash).  Its deriv and rtrip tests fail every time
-# and are in known_failures.txt.
-^(ident|value)\.op_plterm_dv\.asl-fgh\..*$
-^scale\.op_plterm_dv\.asl-fgh\.(scale|lagfirst)$

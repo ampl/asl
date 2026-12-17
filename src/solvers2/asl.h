@@ -456,7 +456,7 @@ EvalWorkspace {
 				/* (used in report_where()) */
 	int	cv_index;	/* used internally */
 	size_t	nxval;		/* used by conival and objval */
-	size_t	onxval;		/* for xpsg_check */
+	size_t	onxval;		/* xpsg_check key: nxval of the point */
 	Jmp_buf	*err_jmpw;	/* If nonzero when an error is detected, */
 				/* longjmp here (without printing an error */
 				/* message). */
@@ -486,15 +486,15 @@ EvalWorkspace {
 	int	ndhmax;		/* set by hvpinit. */
 	int	nhvprod;	/* # of Hessian-vector products at this Hessian */
 	int	npsgcomp;	/* Has psgcomp been called?  For sphes_setup. */
-	real	*oyow;		/* for xpsg_check */
-	real	*oyow0;		/* for xpsg_check */
+	real	*oyow;		/* xpsg_check key: ow (nlo), then y (nlc) */
+	real	*oyow0;		/* the storage oyow points at */
 	real	*H0;		/* for sphes */
 	real	*hvscratch;	/* for parallel Hessian-vector products */
 	struct Hesoprod *hop_free, *hop_free0, *hop_free_end;
 	struct uHeswork *uhw_free, *uhw_free0, *uhw_free_end;
 	arglist	*al;
-	int	onobj;		/* for xpsg_check */
-	int	nynz;		/* for xpsg_check */
+	int	onobj;		/* xpsg_check key: tno (see xpsg_check) */
+	int	nynz;		/* xpsg_check: nonzeros of the saved y */
 	int	hes_setup_called;
 	int	nlv;		/* max(nlvc, nlvo) */
 	void	*dbuginfo;

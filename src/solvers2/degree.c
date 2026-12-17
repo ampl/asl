@@ -397,6 +397,12 @@ degree_ASL(ASL *asl, int co, void **pv)
 		wd = w + sf*nd;
 	else {
 		w = (char*)Malloc(L);
+		/* w[k]: the kind (0 constant, 1 linear, 2 quadratic,
+		 * 3 other) of the value at offset k of the evaluation
+		 * workspace; variable or defined variable j is at w[sf*j]
+		 * (pfgh offsets count 4 per variable).  Variables are
+		 * linear; 15 at the start of a block of defined variables
+		 * (comb, comc, como): its kinds are not computed yet. */
 		memset(w, 1, sf*nv);
 		wd = w + sf*nd;
 		if (nb > 0)
@@ -572,27 +578,50 @@ degree_ASL(ASL *asl, int co, void **pv)
 					default:
 						goto ret3;
 					}
-				if ((b = g->pi.b)) {
-					if (b->o.f || !(o = b->o.e))
+				/* The squared sum has nonlinear elements g->pi.b */
+				/* through g->pi.be, e.g. (d2 - 2*d1)^2 with linear */
+				/* defined variables: each must be linear (or */
+				/* constant) for the group to be quadratic, as */
+				/* nqpcheck and mqpcheckv require. */
+				for(b = g->pi.b; b && b < g->pi.be; ++b) {
+					/* With derivative ops, b is an
+					 * expression: its kind from kind2.
+					 * Without, it is one cell: OPRET
+					 * (new_opblock starts an element at
+					 * its first real op, so a jump is
+					 * not expected; one is followed to
+					 * its target) and w[o[1]]. */
+					if (b->o.f) {
+						/* case 1 falls through */
+						switch(kind2(b->o.e, w, 0)) {
+						  case 1: rv = 2;
+						  case 0: continue;
+						  default: goto ret3;
+						  }
+						}
+					if (!(o = b->o.e))
 						goto ret3;
 					switch(o[0]) {
 						case OPRET:
 							break;
 						case OP_GOTO:
 						case OPGOTO2:
-							if (**(int**)(o+1) != OPRET)
+							o = *(int**)(o+1);
+							if (*o != OPRET)
 								goto ret3;
 							break;
 #ifdef X64_bit_pointers
 						case OP_GOTOalign:
 						case OPGOTO2align:
-							if (**(int**)(o+2) != OPRET)
+							o = *(int**)(o+2);
+							if (*o != OPRET)
 								goto ret3;
 							break;
 #endif
 						default:
 							goto ret3;
 						}
+					/* case 1 falls through */
 					switch(w[o[1]]) {
 					  case 1: rv = 2;
 					  case 0: break;

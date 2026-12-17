@@ -49,6 +49,11 @@ extern void con2grd_nomap_ASL(ASL*, int, const real *, real*, fint*);
  static int amax1, imap_len, k_seen, lasta, lasta0, lasta00, lastj,
 	max_var, nocopy, nv0, nv01, nv0b, nv0c, nv1, nzc, nzclim;
  static int co_first = 1;
+/* zc[k] != 0: variable or shared defined variable k (k < nv01) is used
+ * by the expression being read; zci[0 .. nzc-1] lists those k.  For
+ * the defined variables among them, comsubs and crefs copy their
+ * derivative ops into the entity; a use not recorded here leaves
+ * imap unset for its adjoints. */
  static int *imap, *zc, *zci;
 
  static expr *(*holread) ANSI((EdRead*));
@@ -568,13 +573,26 @@ eread(EdRead *R, int deriv)
 				badline(R);
 			if (k >= nvar0)
 				k += nvinc;
+			/* As for a variable operand (case 'v'): a defined variable
+			 * must be read before, and its use is recorded, so that its
+			 * derivatives are included where it is used. */
+			if (k >= nv0 && k < max_var
+			 && !(k < nv01 ? cexps[k-nv0].e : cexps1[k-nv01].e))
+				scream(R, ASL_readerr_corrupt,
+					"defined variable %d is used before its definition\n",
+					k);
+			if (k < nv01 && deriv && !zc[k]++)
+				zci[nzc++] = k;
 			rv = (expr *)mem(sizeof(expr));
 			rv->op = f_OPPLTERM;
 			rv->L.p = p;
 			rv->R.e = (expr *)(var_e + k);
 			rv->a = nv1;	/* no derivative unless deriv */
 			if (deriv) {
-				new_derp(k, rv->a = lasta++, &rv->dL);
+				/* var_e[k].a: k for a variable; cexp_read and
+				 * cexp1_read set it to the adjoint slot of a
+				 * defined variable */
+				new_derp(var_e[k].a, rv->a = lasta++, &rv->dL);
 				rv->bak = last_e;
 				last_e = rv;
 				rv->dO.i = Hv_plterm;

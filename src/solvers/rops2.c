@@ -992,14 +992,21 @@ f_OPPLTERM(expr *e A_ASL)
 	plterm *p;
 	real *bs;
 	real r, t;
-	MTNot_Used(asl);
 
 	p = e->L.p;
 	n = p->n;
 	z = p->z;
 	bs = p->bs + z;
 	z >>= 1;
-	r = ((expr_v *)e->R.e)->v;
+	/* e->R.e is the argument.  fg_read and fgh_read put a variable or
+	 * a defined variable (an expr_v) here.  pfg_read may put s*v + c
+	 * instead (la_replace), of OPUMINUS, OPMULT and OPPLUS nodes, when
+	 * the argument is a linear form whose scale or constant are not
+	 * those of its linarg v, e.g. a linear defined variable, or a
+	 * number when the form vanished (afree).  So it is evaluated, not
+	 * read as ->v: that also sets the partials of those nodes, which
+	 * the gradient and Hessian passes use. */
+	r = (*e->R.e->op)(e->R.e K_ASL);
 	if (r >= 0) {
 		n -= z;
 		if (n <= 1 || r <= bs[1])
