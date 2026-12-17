@@ -44,7 +44,7 @@ extern "C" {
 #endif
 
 #ifdef MULTIPLE_THREADS
-/* Threaded hvinit (hesvecth > 0 and sph_opts & 256).  A ParHvInit block */
+/* Threaded hvinit (hesvecth > 1 and sph_opts & 256).  A ParHvInit block */
 /* belongs to one EvalWorkspace (ew->parhvinit) and lives until ASL_free */
 /* (M1alloc).  tpv1[0] is the caller's thread, evaluating in ew itself; */
 /* tpv1[j], j >= 1, evaluate in copies of ew (hvi_helpers).  All write */
@@ -56,15 +56,19 @@ extern "C" {
 	EvalWorkspace *ew;	/* where this thread evaluates */
 	Umultinfo *u;		/* scratch for bigUmult, */
 				/* freed after the threads are done */
-	range *r;		/* range being done, from hvitodo */
+	int i, ie;		/* ranges rv[i], ..., rv[ie-1] to do, */
+				/* from hvitodo */
 	} Thparshv2;
 
 struct ParHvInit {
 	ASL_pfgh *asl;
 	EvalWorkspace *ew;	/* the caller's, = tpv1[0].ew */
-	Ihinfo *ihi;		/* current */
-				/* (ihi and r: the next range to hand */
-				/* out, under the mutex or omp critical) */
+	range **rv;		/* the nr ranges with a stored Hessian, */
+				/* in ihi order (hvi_ranges) */
+	int nr;
+	int next;		/* rv[next]: the next range to hand out, */
+				/* under the mutex or omp critical */
+	int m;			/* threads of this call */
 	Thparshv2 *tpv1;
 	PTHREADS(pthread_mutex_t mutex;)
 	PTHREADS(pthread_t* T;)
@@ -74,8 +78,7 @@ struct ParHvInit {
 	real *ow;
 	real *y;
 	int nobj;
-	real *W;		/* ew->w (tstart4 uses tp->ew->w) */
-	range *r;		/* current */
+	real *W;		/* ew->w (hvi_range uses tp->ew->w) */
 	real align;		/* make sure (ParHvInit*)+1 is properly aligned */
 	};
 extern void wk_init_ASL(real*, int*, real);
@@ -259,36 +262,47 @@ bigUmult(EvalWorkspace *ew, real *h, range *r, int nobj, const real *ow, Umultin
 	}
 
 #ifdef MULTIPLE_THREADS
+/* The ranges with a stored Hessian, group by group along the ihi */
+/* list up to the last group, whose ranges (dimension above ihd_limit) */
+/* have none (hest == 0): tstart4 would write theirs at w + 0, over x. */
+ static void
+hvi_ranges(ASL_pfgh *asl, ParHvInit *tp)
+{
+	Ihinfo *ihi;
+	range *r, **rv;
+
+	tp->rv = rv = (range**)M1alloc(asl->P.nran*sizeof(range*));
+	for(ihi = asl->P.ihi1; ihi && (r = ihi->r) && r->hest; ihi = ihi->next)
+		for(; r; r = r->rlist.prev)
+			*rv++ = r;
+	tp->nr = (int)(rv - tp->rv);
+	}
+
+/* The next chunk of ranges for thread tp1, under the mutex or omp */
+/* critical: about 1/(2m) of the ranges left, at least one (a guided */
+/* self-scheduling with half its chunks, close to factoring: Hummel, */
+/* Schonberg, Flynn, CACM 35(8), 1992), so that a few dozen hand-outs */
+/* do (64-88 on models of 8000-200000 ranges with 4 threads), and the last */
+/* chunks are small enough to balance the threads.  Each range's */
+/* Hessian has its own place, so which thread computes it does not */
+/* change the result. */
  static int
 hvitodo(ParHvInit *tp, Thparshv2 *tp1)
 {
-	Ihinfo *ihi;
-	range *r;
+	int i, k;
 
-	/* Ranges group by group along the ihi list, up to the last group, */
-	/* whose ranges (dimension above ihd_limit) have no stored Hessian */
-	/* (hest == 0): tstart4 would write theirs at w + 0, over x. */
-	if (!(ihi = tp->ihi))
+	if ((i = tp->next) >= tp->nr)
 		return 0;
-	if (!(r = tp->r)) {
-		/* starting */
-		if (!(r = ihi->r) || !r->hest)
-			return 0;
-		goto have_r;
-		}
-	if ((r = r->rlist.prev))
-		goto have_r;
-	if (!(ihi = tp->ihi = ihi->next) || !(r = ihi->r) || !r->hest)
-		return 0;
-	tp->ihi = ihi;
- have_r:
-	tp1->r = tp->r = r;
+	if ((k = (tp->nr - i) / (2*tp->m)) < 1)
+		k = 1;
+	tp1->i = i;
+	tp1->ie = tp->next = i + k;
 	return 1;
 	}
 
 /* Workspaces of helper threads 1, ..., m-1: copies of the caller's (ew), */
-/* made here before the threads start.  Made by the threads themselves, */
-/* they raced with worker 0, which works in ew itself meanwhile. */
+/* made here before the threads start: made by the threads themselves, */
+/* they would race with worker 0, which works in ew itself meanwhile. */
  static void
 hvi_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv2 *tp1, int m)
 {
@@ -302,27 +316,25 @@ hvi_helpers(ASL_pfgh *asl, EvalWorkspace *ew, Thparshv2 *tp1, int m)
 		if (!tp1[j].ew) {
 			tp1[j].ew = ewalloc4_ASL(asl, ew);
 			}
-		else	/* on every call: see hv_helpers in pshvprod.c */
+		else	/* on every call: a helper's copy is not tracked */
+			/* against x (its nxval is never updated) */
 			memcpy(tp1[j].ew->w, ew->w, asl->i.wlen);
 		}
 	}
 
- static void*
-tstart4(void *arg)
+/* Range r's Hessian, computed in thread tp1's workspace, stored in */
+/* the caller's (W + r->hest). */
+ static void
+hvi_range(ParHvInit *tp, Thparshv2 *tp1, range *r)
 {
 	ASL_pfgh *asl;
 	EvalWorkspace *ew;
-	ParHvInit *tp;
-	Thparshv2 *tp1;
 	Umultinfo *u;
 	Varval *V, *v;
-	int i, j, n1, nobj, *ov, *ove, *ui, *uie;
+	int i, n1, nobj, *ov, *ove, *ui, *uie;
 	linarg *la, **lap, **lap1, **lape;
-	range *r;
 	real *W, *h, *oc, *ow, *s, *si, *w, *y;
 
-	tp1 = arg;
-	tp = tp1->tp;
 	ow = tp->ow;
 	y = tp->y;
 	nobj = tp->nobj;
@@ -334,8 +346,6 @@ tstart4(void *arg)
 	w = ew->w;
 	V = (Varval*)w;
 	s = w + asl->P.dOscratch;
- top:
-	r = tp1->r;
 	for(ui = r->ui, uie = ui + r->nv; ui < uie; ++ui) {
 		v = V + *ui;
 		v->aO = v->dO = v->adO = 0.;
@@ -368,18 +378,31 @@ tstart4(void *arg)
 			tp1->u = u = (Umultinfo*)new_mblk(asl->P.krnmax);
 		bigUmult(ew, h, r, nobj, ow, u, y);
 		}
-	pthread_mutex_lock(&tp->mutex);
+	}
+
+ static void*
+tstart4(void *arg)
+{
+	ParHvInit *tp;
+	Thparshv2 *tp1;
+	int i, j;
+
+	tp1 = arg;
+	tp = tp1->tp;
+	do {
+		for(i = tp1->i; i < tp1->ie; ++i)
+			hvi_range(tp, tp1, tp->rv[i]);
+		pthread_mutex_lock(&tp->mutex);
 #ifdef ALLOW_OPENMP
 #pragma omp critical
  {
 #endif
-	j = hvitodo(tp,tp1);
-	pthread_mutex_unlock(&tp->mutex);
+		j = hvitodo(tp,tp1);
+		pthread_mutex_unlock(&tp->mutex);
 #ifdef ALLOW_OPENMP
  }
 #endif
-	if (j)
-		goto top;
+		} while(j);
 	return 0;
 	}
 #endif
@@ -422,13 +445,15 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 	w = ew->w;
 	V = (Varval*)w;
 #ifdef MULTIPLE_THREADS
-	/* at most one thread per range; none without ranges */
-	if ((m = ASL_helper_threads(asl->P.hesvecth)) > asl->P.nran)
-		m = asl->P.nran;
+	/* at most one thread per range; serial for hesvecth < 2 (also */
+	/* negative: nran is a size_t, so compare only m > 1) */
+	if ((m = ASL_helper_threads(asl->P.hesvecth)) > 1
+	 && (size_t)m > asl->P.nran)
+		m = (int)asl->P.nran;
 	/* Threaded only with sph_opts & 256: by default the internal */
 	/* Hessians are computed serially, which was faster on a large */
 	/* example. */
-	if (m <= 0 || !(asl->P.sph_opts & 256))
+	if (m < 2 || !(asl->P.sph_opts & 256))
 		m = 0;
 	else {
 		if ((phvi = ew->parhvinit) && m <= phvi->thpv1max)
@@ -439,8 +464,6 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 		ew->parhvinit = phvi = (ParHvInit*)M1alloc(sizeof(ParHvInit)
 							+ m*(sizeof(Thparshv2)
 							PTHREADS(+ sizeof(pthread_t))));
-		if (!ew->hvscratch)
-			ew->hvscratch = (real*)M1alloc(2*n_var*sizeof(real));
 		phvi->asl = asl;
 		phvi->ew = ew;
 		phvi->W = W = ew->w;
@@ -456,6 +479,7 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 			}
 		PTHREADS(phvi->T = (pthread_t*)tp1;)
 		phvi->tpv1->ew = ew;
+		hvi_ranges(asl, phvi);
 		if (!asl->P.krnmax)
 			asl->P.krnmax = htcl(asl->P.rnmax*sizeof(Umultinfo)
 						+ n_var*sizeof(int));
@@ -465,12 +489,15 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 		phvi->ow = ow;
 		phvi->y = y;
 		PTHREADS(T = phvi->T;)
-		phvi->ihi = asl->P.ihi1;
+		phvi->next = 0;
+		phvi->m = m;
 		tp1 = phvi->tpv1;
 		hvi_helpers(asl, ew, tp1, m);
-		phvi->r = 0;
-		/* Ranges are handed out as in hvpcomp_ew_ASL (pshvprod.c), */
-		/* here by hvitodo. */
+		/* Ranges are handed out in chunks by hvitodo, under omp */
+		/* critical or the mutex: each thread takes a chunk and asks for */
+		/* the next when it is done (tstart4); maxit = 1 + the highest */
+		/* thread number that got work.  pthreads: helpers are started */
+		/* only while ranges remain; the caller works as thread 0. */
 #ifdef ALLOW_OPENMP
 #pragma omp parallel num_threads(m)
  {
@@ -488,19 +515,31 @@ hvpinit_nc_ASL(EvalWorkspace *ew, int ndhmax, int nobj, const real *ow, const re
 			tstart4(tpi);
  }
 #else
+		{
+		/* A thread that cannot be started has already been given a */
+		/* chunk: the caller does it (tstart4 then takes more), and */
+		/* only the threads started, 1, ..., it-1, are joined. */
+		Thparshv2 *tpf = 0;
+
 		pthread_mutex_lock(&phvi->mutex);
 		for(it = 1; it < m; ++it) {
 			tpi = tp1 + it;
 			if (!hvitodo(phvi,tpi))
 				break;
-			if ((j = pthread_create(&T[it], 0, &tstart4, tpi)))
+			if ((j = pthread_create(&T[it], 0, &tstart4, tpi))) {
 				fprintf(Stderr, "hvpinit_nc_ASL:  return %d from pthread_create.\n", j);
+				tpf = tpi;
+				break;
+				}
 			}
 		maxit = it;
 		j = hvitodo(phvi,tp1);
 		pthread_mutex_unlock(&phvi->mutex);
+		if (tpf)
+			tstart4(tpf);
 		if (j)
 			tstart4(tp1);
+		}
 		while(it > 1) {
 			if ((j = pthread_join(T[--it], &rc)))
 				fprintf(Stderr,

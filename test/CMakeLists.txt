@@ -382,6 +382,8 @@ function(aslHvSeqTests fixture)
   # changed arguments, an explicit workspace, more or fewer threads in a
   # later call, hvinit with threads; ihd_limit 100 (every range has a
   # stored Hessian), 12 (the default) and 1 (most ranges have none).
+  # Two more: hvthreads.plsos1.asl2-mt-pfgh-neg below and
+  # hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0 in feat/CMakeLists.txt.
   if(TARGET hvthreads-asl2-mt)
     foreach(ihd 100 12 1)
       if(ihd EQUAL 100)
@@ -450,6 +452,14 @@ function(aslReadTest fixture lib reader expectation)
   set_tests_properties(${name} PROPERTIES
     PASS_REGULAR_EXPRESSION "${expectation}")
 endfunction()
+
+# hesvecth -1: products and hvinit with sph_opts 256 stay serial.
+if(TARGET hvthreads-asl2-mt)
+  add_test(NAME hvthreads.plsos1.asl2-mt-pfgh-neg
+    COMMAND hvthreads-asl2-mt ${ASL_TEST_NL_DIR}/plsos1 -1)
+  set_tests_properties(hvthreads.plsos1.asl2-mt-pfgh-neg PROPERTIES
+    LABELS mt)
+endif()
 
 file(GLOB ASL_TEST_FIXTURES RELATIVE ${ASL_TEST_NL_DIR} ${ASL_TEST_NL_DIR}/*.nl)
 foreach(file ${ASL_TEST_FIXTURES})

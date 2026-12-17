@@ -330,20 +330,42 @@ label `mt`. `-DASL_TEST_MT=OFF` leaves them out.
 `hvthreads.<fixture>.asl2-mt-pfgh`, `-ihd12` and `-ihd1` (label `mt`) set
 `hesvecth` to 4 and `ihd_limit` to 100, 12 and 1, and compare
 Hessian-vector products of the helper threads with serial ones, each case
-on a fresh instance: one product; a second `hvcomp` with a new direction or
-new weights (a new array or the same array changed); `hvinit` and `hvcomp`
-twice with new weights (`sph_opts` 256); `hvcomp_ew` on an explicit
-workspace that has moved to another point than the default one; a second
-call with more threads, or with fewer, than the first (`ASL_free` must then
-free everything once); a new x without `hvinit`; a serial product after a
-threaded one; threaded `hvinit` at a first and at a new x and on an explicit
-workspace; and the variable values after threaded `hvinit`. With
+on a fresh instance, with `sph_opts` 512 so that the small fixtures use
+threads too: one product, also without `sph_opts` 512, with variable and
+constraint scaling, and with objective weights (also after threaded
+`hvinit` with them); a second `hvcomp` with a new direction or new weights
+(a new array or the same array changed); `hvinit` and `hvcomp` twice with
+new weights (`sph_opts` 256); `hvcomp_ew` on an explicit workspace that has
+moved to another point than the default one; a second call with more
+threads, or with fewer, than the first, and back to more (`ASL_free` must
+then free everything once); a new x without `hvinit`; a serial product
+after a threaded one; threaded `hvinit` at a first and at a new x and on an
+explicit workspace; the variable values after threaded `hvinit`; and a
+product after `suf_sos` has removed the variables and constraints of SOS2
+sets (`plsos1`; only ASan sees products that keep the old sizes). With
 `ihd_limit` 1 and 12, ranges above the limit have no stored Hessian, and
-their products are serial. A case fails if the threads were expected but
-never used. Fixtures with fewer than two ranges run only the first case;
+their products are serial. One case calls `hvcomp` from inside a parallel
+region with nested parallelism turned off, so that OpenMP gives it a
+single thread for all slices of the work (up to four). Result vectors
+start as NaN, so an element a product leaves unwritten is a mismatch. A
+case fails if the threads were expected but it did not use them: in the
+product it compares when the stored Hessians are still current (a
+second direction, fewer or more threads), otherwise in its first
+product or `hvinit` (after new weights or a new x the library may or may
+not store them again first). Exempt are the case of the default
+threshold, the one in a parallel region and the one of variable values
+after `hvinit`, whose threads may find no work left. The run fails if no
+product without `hvinit` used threads. No fixture is large enough for
+the library to thread a product without `sph_opts` 512, so the
+threshold itself is only checked on the serial side. Fixtures with fewer than two ranges run only the first case;
 fixtures without constraints, or with an evaluation error at the start
 point, are skipped (status 4); a mismatch found before an evaluation error
-is a failure.
+is a failure. `hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0` reads
+`feat_compl` with `ASL_cc_simplify`, whose slack variables come after
+`c_vars` and `o_vars`, at `ihd_limit` 0 (products without stored range
+Hessians). `hvthreads.plsos1.asl2-mt-pfgh-neg` sets
+`hesvecth` to -1: products and `hvinit` with `sph_opts` 256 must stay
+serial.
 
 ### Tolerances
 
@@ -363,6 +385,42 @@ An infinity agrees only with the same infinity, and a NaN with nothing
 (except where an expected file holds the text `NaN`). The `derivcheck`
 dumps hold 17 significant digits, so a reference read back is the value
 that was computed.
+
+## Before a release
+
+CI builds the libraries and runs this suite on every push. Before a
+release, check more, in proportion to what changed since the last
+release tag:
+
+1. **Full suite, more configurations.** Release and Debug, with
+   `-DBUILD_MT_LIBS=ON`, on Linux (GCC and Clang), Windows (MSVC and
+   MinGW) and macOS (with and without `-DUSE_OPENMP_MACOS=ON`). Only
+   tests labelled `known-failure` may fail. A known failure that now
+   passes means that its defect is fixed: remove its entry.
+2. **Sanitizers.** AddressSanitizer and UndefinedBehaviorSanitizer
+   (Clang or GCC; MSVC `/fsanitize=address`), and MemorySanitizer
+   where available. Treat every report as a defect unless it is
+   documented as known.
+3. **Variants a change touches**, even if no default build uses them:
+   `WANT_INFNAN`, threads without OpenMP (`MULTIPLE_THREADS`),
+   `ASL_OLD_DERIV_CHECK`.
+4. **Against the last release.** Build the release tag and the
+   candidate with the same compiler and run both suites. Every test that
+   the tag passes must pass with the candidate. Read the tests added
+   since the tag for the defects they fix.
+5. **Solvers.** Build a few solvers that use ASL with the candidate and
+   with the tag, run them on nonlinear models (also through any NL
+   writer you rely on), and compare statuses, objectives and solve
+   counts.
+6. **Speed and memory**, when readers or evaluators changed: time many
+   repeated evaluations (values, gradients, Jacobians, Hessians or
+   Hessian-vector products, threaded and serial) on large models with
+   both builds on a quiet machine, alternating the builds, and compare
+   ratios rather than absolute times. For memory, compare ASL's own
+   count of reader memory (`tot_M1z_bytes` after reading, exact and
+   repeatable) and the peak memory of the process.
+7. **Changelog.** List the user-visible changes and the defects fixed,
+   with the issues they close.
 
 ## Known failures
 
@@ -456,7 +514,9 @@ reference) need a second run before the list is complete.
 written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `write g<name>;`. The two `lg*.nl` files have no model source;
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
-power written first (AMPL writes `d` first).
+power written first (AMPL writes `d` first). `plsos1.nl` was written with
+`pl_linearize` on (the default), so that it holds the SOS2 sets of its
+piecewise-linear term.
 
 | Fixtures | Subject |
 |---|---|
@@ -470,6 +530,7 @@ power written first (AMPL writes `d` first).
 | `ifcst1` | `if` with a constant branch next to other uses of that constant |
 | `ifvar1` | `if` with a plain-variable branch and a constant branch, times another variable (Hessian) |
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
+| `plsos1` | SOS2 sets of a piecewise-linear term next to ranges and constraint groups: `suf_sos` removes their variables and constraints after Hessian-vector products with helper threads (`hvthreads` case q) |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
 | `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |

@@ -140,7 +140,8 @@ range {
 				/* is current only while ihd <= ew->ihdcur) */
 	int	hsave;		/* offset of intermediate results during parallel */
 				/* Hessian-vector products; length for this range: */
-				/* min(n,nv). */
+				/* min(n,nv).  Set by the reader, no longer used: */
+				/* the threads add into private result vectors. */
 	};
 
 #ifndef PSHVREAD
@@ -311,7 +312,9 @@ ps_info {
 	int pshv_g1;	/* whether pshv_prod should multiply by g1 */
 	int hesevalth;	/* number of threads for sphes_ew_ASL */
 	int hessetupth;	/* number of threads for sphes_setup_ew_ASL */
-	int hesvecth;	/* number of threads for Hessian-vector products */
+	int hesvecth;	/* number of threads for Hessian-vector products; */
+			/* products of little estimated work stay */
+			/* serial (pshvprod.c, HV_THREAD_WORK) */
 	int linmultr;	/* linear common terms used in more than one range */
 	int linhesfun;	/* linear common terms in Hessian funnels */
 	int nlmultr;	/* nonlin common terms used in more than one range */
@@ -323,16 +326,19 @@ ps_info {
 	int sph_opts;	/* options affecting threaded sphes and sphes_setup */
 			/* and Hessian-vector products; among others */
 			/* 128: no threaded Hessian-vector products; */
-			/* 256: threaded hvinit (default serial) */
+			/* 256: threaded hvinit (default serial); */
+			/* 512: threaded Hessian-vector products also */
+			/* when their work is too small to pay (tests) */
 	int thusedsetup;/* number of threads used for sphes_setup */
 	int thused;	/* number of threads most recently used for Hessian computations */
 	int thusedhv;	/* number of threads most recently used for Hessian-vector prods */
 	int nuhw;	/* number of ranges with n >= nv */
 	int nuhwmax;	/* max number of ranges with n >= nv that affect any variable */
 			/* computed by sphes if needed */
-	int rnsum;	/* sum of n values for ranges (for parallel Hessian-vector prods) */
+	int rnsum;	/* sum of n values for ranges (no longer used) */
 	int hesmaxth;	/* number of threads for which we have allocated memory */
 	int hvhslen;	/* length of storage for parallel Hessian-vector products */
+			/* (sum of the hsave lengths; no longer used) */
 	int *zlsave;	/* for S->_zl */
 	int *wkinit0, *wkinit2, *wkinitm1;	/* For initializing components of w */
 						/* to 0, 2, -1, respectively. */

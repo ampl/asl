@@ -40,6 +40,15 @@ endforeach()
 # (mode c) every body is the one in the file (feat_compl.noadjust.exp).
 # The two files were derived by hand from feat_compl.exp and the .nl file.
 set(compl ${ASL_TEST_NL_DIR}/feat_compl)
+# Read with ASL_cc_simplify, mpec_adjust adds slack variables after
+# c_vars and o_vars; with ihd_limit 0 the products go through hvp0comp,
+# which must write those elements of hv too (hvthreads argument c).
+if(TARGET hvthreads-asl2-mt)
+  add_test(NAME hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0
+    COMMAND hvthreads-asl2-mt ${compl} 4 0 c)
+  set_tests_properties(hvthreads.feat_compl.asl2-mt-pfgh-cc-ihd0 PROPERTIES
+    LABELS mt PROCESSORS 4)
+endif()
 foreach(config ${ASL_TEST_CONFIGS})
   string(REPLACE ":" ";" parts ${config})
   list(GET parts 0 lib)
