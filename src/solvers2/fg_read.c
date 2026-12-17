@@ -2024,6 +2024,14 @@ cexp1_read(EdRead *R, int j, int k, int nlin)
 
 #endif /* Just_Linear */
 
+/* The defined variables cx0 .. cx1-1 with a funnel: vr[2], the funnel
+ * kind set by cexp_read, is 1 (partials w.r.t. the direct operands)
+ * or 2 (w.r.t. the variables, used directly or through other defined
+ * variables); 0 means no funnel.  ginit, added to x0kindinit, makes
+ * the gradient routines call dv_funnel on the list at each new x.
+ * Kind 1 must be listed too: only dv_funnel computes its partials,
+ * which an if, min or max keeps out of the users' derivative chains. */
+
  static cexp **
 funnels(Static *S, cexp *cx0, cexp *cx1, int ginit)
 {
@@ -2549,6 +2557,9 @@ fg_read_ASL(ASL *a, FILE *nl, int flags)
 				/* for a variable counted as used by one constraint */
 				/* or objective (or the converse) would select the */
 				/* wrong expression array. */
+				/* Defined variables follow the n_var0 variables in */
+				/* the header's order comb, comc, como, comc1, como1: */
+				/* k >= n_var0 + combc + como is a comc1 or como1. */
 				if ((k >= a->i.n_var0 + combc + como) != (j != 0))
 					scream(R, ASL_readerr_corrupt,
 		"defined variable %d has owner %d, contrary to the header's common expression counts\n",

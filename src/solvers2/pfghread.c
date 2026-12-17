@@ -2519,7 +2519,7 @@ termwalk(Static *S, expr **ep, PSfind *p)
 	/* are not counted in its size.  zc1 must stay zero (getgroup()). */
 	ncp = nzc - k;
 	r = r0 = (range *)S->_rnz;
-	kr = -1;
+	kr = -1;	/* >= 0: r0 is new_mblk(kr), freed at done */
 	len = sizeof(range) + (ncp + nv0x + 2)*sizeof(int);
 	if ((char*)r0 + len > (char*)S->zc1)
 		r = r0 = (range *)new_mblk(kr = htcl(len));
@@ -6346,6 +6346,9 @@ pfg_read_ASL(ASL *a, FILE *nl, int flags)
 				/* for a variable counted as used by one constraint */
 				/* or objective (or the converse) would select the */
 				/* wrong expression array. */
+				/* Defined variables follow the n_var0 variables in */
+				/* the header's order comb, comc, como, comc1, como1: */
+				/* k >= n_var0 + combc + como is a comc1 or como1. */
 				if ((k >= a->i.n_var0 + combc + como) != (j != 0))
 					scream(R, ASL_readerr_corrupt,
 		"defined variable %d has owner %d, contrary to the header's common expression counts\n",
