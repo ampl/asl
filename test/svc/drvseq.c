@@ -1182,6 +1182,7 @@ mode_conjac(void)
 		nbad++;
 		printf("MISMATCH plain calls: evaluation error in rows 0..%d\n",
 			m - 1);
+		free(c);
 		return;
 		}
 	wd = want_deriv;
@@ -1206,6 +1207,7 @@ mode_conjac(void)
 		compare_first_rows(asl, jac ? "jacval, congrd after the error"
 			: "congrd after the error", m, jac, J, G, Jr, Gr);
 		}
+	free(c);
 }
 
 #ifdef DERIVCHECK_ASL2

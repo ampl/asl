@@ -106,10 +106,11 @@ rcompj(const void *a, const void *b, void *v)
 #define zero_div(L,s) zero_div_ASL(ew, L, s)
 
 /* With want_deriv = 0, eval1 skips the partial derivatives of pow
- * other than a square, signpow, the elementary functions other than
- * exp, and imported functions (those that compute them under
- * Partials); the other operations store theirs anyway (exp's is its
- * value, saturated tanh stores 0) or need none (sums, products).
+ * and signpow other than a square, the elementary functions other
+ * than exp, and imported functions (those that compute them under
+ * Partials); the other operations store theirs anyway (squares, also
+ * signpow(x,2), exp, whose partial is its value, saturated tanh,
+ * which stores 0) or need none (sums, products).
  * Partials says whether to compute them and, when it says no,
  * records in x0kind that some were skipped (ASL_partials_skipped).  The
  * value routines clear that bit before an evaluation and test it after:
@@ -2220,6 +2221,9 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f *= cscale[j];
 		*F++ = f;
 		}
+	/* ASL_have_conval is not tied to the rows of n_conjac that */
+	/* set it: an error that skipped no partials leaves the bit */
+	/* of an earlier call with fewer rows (older, not handled). */
 	if (!skipped)	/* else cleared in the loop */
 		ew->x0kind |= ASL_have_conval;
  done:

@@ -3803,11 +3803,12 @@ objective, so that a derivative error in them is reported only for
 functions that use them.  An objective or constraint whose value was
 computed with want_deriv = 0 is evaluated again by its derivative
 routine.  Only evaluations that skipped some partial derivative (of
-pow other than a square, signpow, an elementary function other than
-exp, or an imported function) are repeated: those of products, sums,
-quotients, abs, squares, exp, piecewise-linear terms and the like
-hold their partials anyway and are reused, so that, e.g., a
-quadratic objective costs no second evaluation.  For jacval this
+pow and signpow other than a square, an elementary function other
+than exp, or an imported function) are repeated: those of products,
+sums, quotients, abs, squares (also signpow(x,2)), exp,
+piecewise-linear terms and the like hold their partials anyway and
+are reused, so that, e.g., a quadratic objective costs no second
+evaluation.  For jacval this
 holds for the conval call as a whole:  if one of its rows skipped
 partials, jacval evaluates all rows of n_conjac again; congrd
 evaluates only the rows that skipped some.  When all values at
@@ -3823,12 +3824,17 @@ partial derivatives, and they return wrong derivatives without an
 error.
   solvers2/eval1.c:  fg_read, conval with want_deriv = 0 ended by an
 evaluation error in a row at a point where an earlier conval of fewer
-rows (n_conjac) had succeeded with derivatives:  a row before the
-error that skipped partial derivatives (e.g., 2^x, whose partial then
-holds 0) left the record of the earlier conval in place, so jacval and
-congrd of those rows at that point used the missing partials and
+rows (n_conjac) had succeeded with derivatives:  if a row before the
+error had skipped partial derivatives (e.g., 2^x, whose partial then
+holds 0), the record of the earlier conval stayed in place, so jacval
+and congrd of that row at that point used the missing partials and
 reported no error.  The record is now dropped as soon as a row skips
-partials.
+partials.  This fixes only that case.  The record is still not tied
+to the rows it covers:  after a conval over a wider n_conjac at the
+same point that ends in an error with no row skipping partials,
+jacval and congrd of the rows it did not complete use partials that
+were not computed there, and report no error.  This is older (present
+in v1.0.2) and not addressed here.
   sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
 (solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
 hvcompse and hvinite of pfgh_read, and their variants for objective
