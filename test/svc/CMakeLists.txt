@@ -390,6 +390,18 @@ foreach(file ${WANTDERIV_FIXTURES})
   endforeach()
 endforeach()
 
+# conval of the first row, then conval of both rows with want_deriv = 0,
+# which ends at an error in the second row after a constant-base power
+# in the first wrote 0 into its partial; jacval and congrd of the first
+# row must evaluate it again (drvseq.c, mode "conjac"; drv_err_cpow).
+foreach(config ${ASL_TEST_CONFIGS})
+  string(REPLACE ":" ";" parts ${config})
+  list(GET parts 0 lib)
+  list(GET parts 1 reader)
+  add_test(NAME drvseq.drv_err_cpow.${lib}-${reader}.conjac
+    COMMAND drvseq-${lib} ${DRV_NL}/drv_err_cpow ${reader} conjac)
+endforeach()
+
 # Error control (errctl.c): an evaluation error with a null nerror or
 # *nerror < 0 and the jump buffers err_jmp1, err_jmp, both; after
 # xknown; what a jump leaves behind ("state").  The standard output

@@ -2168,8 +2168,12 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 		else
 			f = eval1(o, ew);
 		if (ew->x0kind & ASL_partials_skipped) {
-			/* not evaluated for con1grd */
+			/* not evaluated for con1grd, nor for jac1val: */
+			/* ASL_have_conval goes now, since an error in a */
+			/* later row jumps past the end of the loop and */
+			/* would leave it from an earlier call at this x */
 			ew->ncxval[i] = ew->nxval - 1;
+			ew->x0kind &= ~ASL_have_conval;
 			skipped = 1;
 			}
 		if (!F)
@@ -2200,10 +2204,8 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f *= cscale[j];
 		*F++ = f;
 		}
-	if (!skipped)
+	if (!skipped)	/* else cleared in the loop */
 		ew->x0kind |= ASL_have_conval;
-	else	/* some partials skipped: not evaluated for jac1val, con1grd */
-		ew->x0kind &= ~ASL_have_conval;
  done:
 	ew->err_jmpw = Jsave;
 	}

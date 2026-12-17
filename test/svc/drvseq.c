@@ -87,6 +87,14 @@
  *       overwrite partials kept from a call with derivatives (a
  *       constant-base power writes 0): the derivative call after it
  *       must see that they are no longer valid.
+ *   mode "conjac": a start point where row m > 0 reports an evaluation
+ *       error and the rows before it do not.  conval of rows 0..m-1
+ *       (n_conjac = {0, m}), conval of all rows with want_deriv = 0,
+ *       which ends at the error, then jacval and congrd of rows
+ *       0..m-1 with derivatives (on another copy congrd alone): they
+ *       must equal the first calls at that point.  The value call may
+ *       overwrite partials of rows 0..m-1 before the error ends it, so
+ *       the derivative calls must not rely on the first conval.
  * The comparisons are exact up to 1e-13 (1 + |value|): the same code
  * computes both sides.
  * Exit status: 0 = agreement, 3 = a difference or an evaluation error,
@@ -1069,12 +1077,132 @@ mode_wantderiv(void)
 		permuted_known(r, ref, y);
 }
 
+/* The number of leading rows that evaluate at x without an error (the
+ * first row whose conival reports one). */
+ static int
+rows_without_error(ASL *asl, real *x)
+{
+	fint ne = 0;
+	int m;
+
+	for (m = 0; m < n_con; m++) {
+		conival(m, x, &ne);
+		if (ne)
+			break;
+		}
+	return m;
+}
+
+/* jacval (if jac) and congrd of rows 0..m-1 at x into J and G (n_con
+ * rows of n_var), with n_conjac = {0, m}; their error flag. */
+ static int
+first_rows_derivs(ASL *asl, int m, int jac, real *x, real *J, real *G)
+{
+	fint ne = 0;
+	int i;
+
+	n_conjac[0] = 0;
+	n_conjac[1] = m;
+	if (jac)
+		jacval(x, J, &ne);
+	for (i = 0; i < m && !ne; i++)
+		congrd(i, x, G + (size_t)i*n_var, &ne);
+	return ne != 0;
+}
+
+/* The entries of rows 0..m-1 in J (if jac) and G against the reference
+ * Jr, Gr. */
+ static void
+compare_first_rows(ASL *asl, const char *what, int m, int jac, real *J,
+	real *G, real *Jr, real *Gr)
+{
+	cgrad *cg;
+	int i;
+	size_t o;
+
+	for (i = 0; i < m; i++) {
+		o = (size_t)i*n_var;
+		for (cg = Cgrad[i]; cg; cg = cg->next) {
+			if (jac)
+				differ(what, i, cg->varno, J[cg->goff],
+					Jr[cg->goff]);
+			differ(what, i, cg->varno, G[o + cg->varno],
+				Gr[o + cg->varno]);
+			}
+		}
+}
+
+/* Mode "conjac": at the start point x, rows 0..m-1 evaluate without an
+ * error and row m reports one (m from the plain copy).  conval of rows
+ * 0..m-1 with derivatives (n_conjac = {0, m}); conval of all rows with
+ * want_deriv = 0, which must end at row m's error; then, with
+ * n_conjac = {0, m} again and want_deriv restored, jacval and congrd of
+ * each of those rows (and on another copy congrd alone).  They must equal
+ * the first calls at x on the plain copy after a visit elsewhere.  The
+ * value call may skip partials of rows 0..m-1 (a constant-base power
+ * writes 0 there with want_deriv = 0), and its error must not leave the
+ * first conval's record that every row of n_conjac was evaluated with
+ * them. */
+ static void
+mode_conjac(void)
+{
+	ASL *asl, *plain;
+	fint ne;
+	int jac, m, wd;
+	real *G, *Gr, *J, *Jr, *c, *x, *x1;
+
+	plain = asl = open_problem(0, &x);
+	if ((m = rows_without_error(plain, x)) == 0 || m == n_con) {
+		nbad++;
+		printf("MISMATCH need an error in a row other than row 0\n");
+		return;
+		}
+	c = (real*)Malloc((n_con + 2*(nzc + (size_t)n_con*n_var) + n_var)
+		*sizeof(real));
+	J = c + n_con;
+	Jr = J + nzc;
+	G = Jr + nzc;
+	Gr = G + (size_t)n_con*n_var;
+	x1 = Gr + (size_t)n_con*n_var;
+	second_point(plain, x, x1);
+	visit(plain, x1);
+	if (first_rows_derivs(plain, m, 1, x, Jr, Gr)) {
+		nbad++;
+		printf("MISMATCH plain calls: evaluation error in rows 0..%d\n",
+			m - 1);
+		return;
+		}
+	wd = want_deriv;
+	for (jac = 1; jac >= 0; jac--) {
+		asl = open_problem(0, &x);
+		ne = 0;
+		n_conjac[0] = 0;
+		n_conjac[1] = m;
+		conval(x, c, &ne);
+		failed("conval of the rows without errors", ne);
+		n_conjac[1] = n_con;
+		want_deriv = 0;
+		conval(x, c, &ne);
+		want_deriv = wd;
+		if (!ne) {
+			nbad++;
+			printf("MISMATCH conval of all rows: no error\n");
+			}
+		failed(jac ? "jacval, congrd after the error"
+			: "congrd after the error",
+			first_rows_derivs(asl, m, jac, x, J, G));
+		compare_first_rows(asl, jac ? "jacval, congrd after the error"
+			: "congrd after the error", m, jac, J, G, Jr, Gr);
+		}
+}
+
  int
 main(int argc, char **argv)
 {
 	if (argc < 4) {
 		fprintf(stderr, "usage: drvseq stub reader "
-			"xknown|xknown_ignore|xknownerr [E]|twice|avals|wantderiv\n");
+			"xknown|xknown_ignore|xknownerr [E]|twice|avals|wantderiv|"
+			"conjac\n");
 		return 2;
 		}
 	stub = argv[1];
@@ -1097,6 +1225,8 @@ main(int argc, char **argv)
 		mode_avals();
 	else if (!strcmp(argv[3], "wantderiv"))
 		mode_wantderiv();
+	else if (!strcmp(argv[3], "conjac"))
+		mode_conjac();
 	else
 		return 2;
 	printf("drvseq %s: %d mismatches\n", argv[3], nbad);

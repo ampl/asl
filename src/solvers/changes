@@ -3813,6 +3813,14 @@ and of the functions, the price of correct derivatives; alternating
 conival with want_deriv = 0 and congrd row by row evaluates such a
 row twice.  Call sequences that do not set want_deriv = 0 cost the
 same as before.
+  solvers2/eval1.c:  fg_read, conval with want_deriv = 0 ended by an
+evaluation error in a row at a point where an earlier conval of fewer
+rows (n_conjac) had succeeded with derivatives:  a row before the
+error that skipped partial derivatives (e.g., 2^x, whose partial then
+holds 0) left the record of the earlier conval in place, so jacval and
+congrd of those rows at that point used the missing partials and
+reported no error.  The record is now dropped as soon as a row skips
+partials.
   sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
 (solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
 hvcompse and hvinite of pfgh_read, and their variants for objective
