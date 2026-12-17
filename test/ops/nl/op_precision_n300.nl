@@ -1,0 +1,63 @@
+g3 0 1 0	# problem op_precision_n300
+ 2 1 1 0 0	# vars, constraints, objectives, ranges, eqns
+ 1 1	# nonlinear constraints, objectives
+ 0 0	# network constraints: nonlinear, linear
+ 2 2 2	# nonlinear vars in constraints, objectives, both
+ 0 0 0 1	# linear network variables; functions; arith, flags
+ 0 0 0 0 0	# discrete variables: binary, integer, nonlinear (b,c,o)
+ 2 2	# nonzeros in Jacobian, gradients
+ 0 0	# max name lengths: constraints, variables
+ 1 0 0 1 0	# common exprs: b,c,o,c1,o1
+b
+0 1 2
+0 1 2
+x2
+0 1.23
+1 1.56
+r
+1 100
+V2 0 0
+o56
+o2
+n1e-300
+o57
+v0
+n0
+n300
+V3 1 1
+1 1
+v2
+C0
+o0
+o56
+o2
+n1e-300
+o57
+v1
+n0
+n300
+o2
+v3
+v1
+O0 0
+o0
+v2
+o2
+o56
+o2
+n1e-300
+o57
+v0
+n0
+n300
+o5
+v1
+n2
+k1
+1
+J0 2
+0 0
+1 0
+G0 2
+0 0
+1 1

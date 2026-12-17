@@ -1,6 +1,6 @@
 /* Derivative consistency check for the ASL readers (solvers and solvers2).
  *
- * usage: derivcheck stub reader seed order [dumpfile [reffile]]
+ * usage: derivcheck stub reader seed order [dumpfile [reffile [hreffile]]]
  *   reader:   fg | fgh | pfg | pfgh
  *   seed:     0 = start point of the .nl file, k > 0 = k-th perturbed point
  *   order:    v = values before derivatives, g = derivatives first,
@@ -15,12 +15,20 @@
  *   reffile:  dump of another reader/library at the same point; function
  *             values, gradients, Jacobian entries and the evaluation
  *             errors must agree with it, record for record
+ *   hreffile: dump of another reader with Hessians at the same point; the
+ *             Hessian (the "H" records, absent ones being 0) must agree
+ *             with it entry for entry
  *
  * Gradients and Jacobians are compared with central differences of the
  * function values, Hessians (hvcomp, sphes, fullhes) with differences of
  * the Lagrangian gradient and with each other.  An evaluation error skips
  * the comparisons of the routine that reported it; any error skips the
  * Hessian checks.
+ * Two tolerances (relative, see cmp_fd and cmp_exact): 1e-4 against finite
+ * differences, 1e-9 between results that are exact up to rounding (another
+ * reader, sphes/fullhes against hvcomp, symmetry, the same call again).
+ * Dumps are written with 17 significant digits, so that a reference read
+ * back holds the value that was computed.
  * "stub.err": one "routine index" line per expected error, routine one of
  * objval, objgrd (index = objective), conval, jacval (index 0); "#" starts
  * a comment.
@@ -37,8 +45,8 @@ static double worst;
 
 /* reference values from another reader */
 typedef struct { char key[16]; int i, j; double v; int seen; } RefVal;
-static RefVal *ref;
-static int nref;
+static RefVal *ref, *href;
+static int nref, nhref;
 
 /* evaluation errors: expected ("stub.err", order e) and reported */
 typedef struct { char key[16]; int i; } ErrRec;
@@ -52,23 +60,29 @@ static double rnd(void) {	/* uniform in (0,1) */
 	return ((rs >> 11) + 0.5) / 9007199254740992.0;
 }
 
-static void cmp(const char *key, int i, int j, double a, double fd);
+static void cmp_fd(const char *key, int i, int j, double a, double fd);
+static void cmp_exact(const char *key, int i, int j, double a, double b);
 
-static void load_ref(const char *name) {
+/* the records of a dump: with hessian, only the "H" records */
+static RefVal *load_ref(const char *name, int hessian, int *n) {
 	FILE *f = fopen(name, "r");
-	RefVal r;
+	RefVal r, *rv = 0;
 	int cap = 0;
 	if (!f) {
 		fprintf(stderr, "cannot open reference %s\n", name);
 		exit(2);
 	}
 	r.seen = 0;
+	*n = 0;
 	while (fscanf(f, "%15s %d %d %lf", r.key, &r.i, &r.j, &r.v) == 4) {
-		if (nref >= cap)
-			ref = (RefVal*)realloc(ref, (cap = 2*cap + 64) * sizeof(RefVal));
-		ref[nref++] = r;
+		if (hessian && strcmp(r.key, "H"))
+			continue;
+		if (*n >= cap)
+			rv = (RefVal*)realloc(rv, (cap = 2*cap + 64) * sizeof(RefVal));
+		rv[(*n)++] = r;
 	}
 	fclose(f);
+	return rv ? rv : (RefVal*)calloc(1, sizeof(RefVal));
 }
 
 static void mismatch(const char *what, const char *key, int i, int j) {
@@ -79,7 +93,8 @@ static void mismatch(const char *what, const char *key, int i, int j) {
 
 /* Every record (value, derivative or "*_err" evaluation error) must have a
  * counterpart in the other reader's dump, and vice versa (see ref_unseen).
- * Hessian entries are not compared across readers: fg has none. */
+ * Hessian entries are compared with the hreffile (cmp_href): the first
+ * reader, fg, has none. */
 static void cmp_ref(const char *key, int i, int j, double v) {
 	int k, k1 = -1;
 	if (key[0] == 'H')
@@ -95,7 +110,32 @@ static void cmp_ref(const char *key, int i, int j, double v) {
 		return;
 	}
 	ref[k1].seen = 1;
-	cmp("other-reader", i, j, v, ref[k1].v);
+	cmp_exact("other-reader", i, j, v, ref[k1].v);
+}
+
+/* The Hessian H (column-major, n_var x n_var) against the "H" records of
+ * the hreffile; entries without a record are 0 there, as here (only
+ * nonzero entries are dumped). */
+static const char *hrefname;	/* the hreffile, named in a mismatch */
+static void cmp_href(const real *H, real *Hr) {
+	int i, j, k, n = n_var, nbad0 = nbad;
+	memset(Hr, 0, (size_t)n * n * sizeof(real));
+	for (k = 0; k < nhref; ++k) {
+		i = href[k].i;
+		j = href[k].j;
+		if (i < 0 || i >= n || j < 0 || j >= n)
+			mismatch("index out of range in the other reader", "H", i, j);
+		else
+			Hr[i + (size_t)j*n] = href[k].v;
+	}
+	for (j = 0; j < n; ++j)
+		for (i = 0; i < n; ++i)
+			cmp_exact("H-other-reader", i, j, H[i + (size_t)j*n],
+				Hr[i + (size_t)j*n]);
+	/* the reference is only checked against differences (1e-4): name it,
+	 * so that a mismatch caused by it is seen in the log */
+	if (nbad > nbad0)
+		printf("H-other-reader: the reference is %s\n", hrefname);
 }
 
 /* records of the other reader that this one did not produce */
@@ -153,7 +193,7 @@ static void check_errs(const char *pass) {
 
 static void put(const char *key, int i, int j, double v) {
 	if (dump)
-		fprintf(dump, "%s %d %d %.10g\n", key, i, j, v);
+		fprintf(dump, "%s %d %d %.17g\n", key, i, j, v);
 	if (ref)
 		cmp_ref(key, i, j, v);
 	if (strstr(key, "_err") && ngoterr < MAXERR) {
@@ -162,15 +202,37 @@ static void put(const char *key, int i, int j, double v) {
 	}
 }
 
-static void cmp(const char *key, int i, int j, double a, double fd) {
-	double e = fabs(a - fd) / (1. + fabs(a) + fabs(fd));
-	if (!(e <= 1e-4)) {	/* also catches NaN */
-		if (++nbad <= 5)
-			fprintf(stderr, "  MISMATCH %s[%d,%d]: analytic %.8g  fd %.8g\n",
-				key, i, j, a, fd);
-		if (e > worst || e != e)
-			worst = e;
+static void report(const char *key, int i, int j, double a, double b,
+		double e, const char *fmt) {
+	if (++nbad <= 5) {
+		fprintf(stderr, "  MISMATCH %s[%d,%d]: ", key, i, j);
+		fprintf(stderr, fmt, a, b);
+		fprintf(stderr, "\n");
 	}
+	if (e > worst || e != e)
+		worst = e;
+}
+
+/* An analytic derivative against a central difference: the difference
+ * has an error of about 1e-10 relative to the sizes involved, and more
+ * where the function curves strongly. */
+static void cmp_fd(const char *key, int i, int j, double a, double fd) {
+	double e = fabs(a - fd) / (1. + fabs(a) + fabs(fd));
+	if (!(e <= 1e-4))	/* also catches NaN */
+		report(key, i, j, a, fd, e, "analytic %.8g  fd %.8g");
+}
+
+/* Two results that differ only by rounding: another reader, another entry
+ * point, the same call again.  Relative 1e-9, with an absolute floor of
+ * 1e-12 for results that cancel to about 0.  Infinities must be equal; a
+ * NaN on either side is a mismatch. */
+static void cmp_exact(const char *key, int i, int j, double a, double b) {
+	double e;
+	if (a == b)
+		return;
+	e = fabs(a - b) / (fabs(a) + fabs(b) + 1e-3);
+	if (!(e <= 1e-9))	/* also catches NaN and Inf against a number */
+		report(key, i, j, a, b, e, "%.17g  vs %.17g");
 }
 
 static int reader_code(const char *r) {
@@ -306,7 +368,8 @@ int main(int argc, char **argv) {
 	char order;
 
 	if (argc < 5) {
-		fprintf(stderr, "usage: %s stub reader seed order [dump [ref]]\n", argv[0]);
+		fprintf(stderr, "usage: %s stub reader seed order "
+			"[dump [ref [href]]]\n", argv[0]);
 		return 2;
 	}
 	rd = reader_code(argv[2]);
@@ -314,7 +377,9 @@ int main(int argc, char **argv) {
 	order = argv[4][0];
 	dump = argc > 5 ? fopen(argv[5], "w") : 0;
 	if (argc > 6)
-		load_ref(argv[6]);
+		ref = load_ref(argv[6], 0, &nref);
+	if (argc > 7)
+		href = load_ref(hrefname = argv[7], 1, &nhref);
 	asl = ASL_alloc(rd);
 	nl = jac0dim(argv[1], (fint)strlen(argv[1]));
 	X0 = (real*)Malloc(n_var * sizeof(real));
@@ -385,7 +450,7 @@ int main(int argc, char **argv) {
 		}
 		for (j = 0; j < n_var; ++j)	/* symmetry */
 			for (i = 0; i < j; ++i)
-				cmp("Hsym", i, j, H[i + (size_t)j*n_var], H[j + (size_t)i*n_var]);
+				cmp_exact("Hsym", i, j, H[i + (size_t)j*n_var], H[j + (size_t)i*n_var]);
 #ifndef DERIVCHECK_ASL2
 		if (rd == ASL_read_pfgh)
 #endif
@@ -402,15 +467,17 @@ int main(int argc, char **argv) {
 					Hs[hrn[i] + (size_t)j*n_var] = Hsp[i];
 			for (j = 0; j < n_var; ++j)
 				for (i = 0; i <= j; ++i)
-					cmp("sphes-vs-hvcomp", i, j, Hs[i + (size_t)j*n_var],
+					cmp_exact("sphes-vs-hvcomp", i, j, Hs[i + (size_t)j*n_var],
 						H[i + (size_t)j*n_var]);
 			fullhes(Hs, n_var, nobj, 0, y);
 			for (j = 0; j < n_var; ++j)
 				for (i = 0; i < n_var; ++i)
-					cmp("fullhes-vs-hvcomp", i, j, Hs[i + (size_t)j*n_var],
+					cmp_exact("fullhes-vs-hvcomp", i, j, Hs[i + (size_t)j*n_var],
 						H[i + (size_t)j*n_var]);
 			free(Hsp);
 		}
+		if (href)
+			cmp_href(H, Hs);
 	}
 
 	/* finite differences, for each routine that evaluated without error */
@@ -428,18 +495,18 @@ int main(int argc, char **argv) {
 		if (okfp && okfm)
 			for (i = 0; i < n_obj; ++i)
 				if (gok[i])
-					cmp("objgrd", i, j, G[i*n_var + j], (fp[i] - fm[i]) / (2*h));
+					cmp_fd("objgrd", i, j, G[i*n_var + j], (fp[i] - fm[i]) / (2*h));
 		if (jok && okcp && okcm) {
 			for (i = 0; i < n_con; ++i) {
 				t = 0.;
 				for (cg = Cgrad[i]; cg; cg = cg->next)
 					if (cg->varno == j) t = J[cg->goff];
-				cmp("jacval", i, j, t, (cp[i] - cm[i]) / (2*h));
+				cmp_fd("jacval", i, j, t, (cp[i] - cm[i]) / (2*h));
 			}
 		}
 		if (okgp && okgm)
 			for (i = 0; i < n_var; ++i)
-				cmp("hvcomp", i, j, H[i + (size_t)j*n_var], (gp[i] - gm[i]) / (2*h));
+				cmp_fd("hvcomp", i, j, H[i + (size_t)j*n_var], (gp[i] - gm[i]) / (2*h));
 	}
 
 	/* back at x: values and Hessian must be reproduced (stale-state check) */
@@ -447,19 +514,19 @@ int main(int argc, char **argv) {
 		for (i = 0; i < n_obj; ++i) {
 			ne = 0;
 			t = objval(i, x, &ne);
-			if (!ne && fok[i]) cmp("objval-again", i, 0, t, f[i]);
+			if (!ne && fok[i]) cmp_exact("objval-again", i, 0, t, f[i]);
 			ne = 0;
 			objgrd(i, x, gp, &ne);
 			if (!ne && gok[i])
-				for (j = 0; j < n_var; ++j) cmp("objgrd-again", i, j, gp[j], G[i*n_var + j]);
+				for (j = 0; j < n_var; ++j) cmp_exact("objgrd-again", i, j, gp[j], G[i*n_var + j]);
 		}
 		if (n_con) {
 			ne = 0;
 			conval(x, cp, &ne);
-			if (!ne && cok) for (i = 0; i < n_con; ++i) cmp("conval-again", i, 0, cp[i], c[i]);
+			if (!ne && cok) for (i = 0; i < n_con; ++i) cmp_exact("conval-again", i, 0, cp[i], c[i]);
 			ne = 0;
 			jacval(x, J2, &ne);
-			if (!ne && jok) for (i = 0; i < nzc; ++i) cmp("jacval-again", i, 0, J2[i], J[i]);
+			if (!ne && jok) for (i = 0; i < nzc; ++i) cmp_exact("jacval-again", i, 0, J2[i], J[i]);
 		}
 		if (haveh) {
 			for (j = 0; j < n_var; ++j) p[j] = .5 + .1*(j % 7);
@@ -467,7 +534,7 @@ int main(int argc, char **argv) {
 			for (i = 0; i < n_var; ++i) {
 				t = 0.;
 				for (j = 0; j < n_var; ++j) t += H[i + (size_t)j*n_var] * p[j];
-				cmp("hvcomp-again", i, 0, hv[i], t);
+				cmp_exact("hvcomp-again", i, 0, hv[i], t);
 			}
 		}
 	}

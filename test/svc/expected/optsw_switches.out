@@ -1,0 +1,9 @@
+stub stub
+getopts 0
+wantsol 1
+echo 0
+solfile sol.out
+boundsfile bounds.in
+ival 5
+clval -5
+amplflag 0

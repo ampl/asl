@@ -1,0 +1,12 @@
+usage: svccheck [options] stub [-AMPL] [<assignment> ...]
+  svccheck reader stub [options]
+
+Options:
+	--  {end of options}
+	-=  {show name= possibilities}
+	-?  {show usage}
+	-bf {read boundsfile f}
+	-e  {suppress echoing of assignments}
+	-of {write .sol file to file f}
+	-s  {write .sol file (without -AMPL)}
+	-v  {just show version}

@@ -1,0 +1,20 @@
+cval=abc
+dkn
+dval=2.5e-3
+fval=12
+ikn
+ival=-7
+k1
+lval 123456789
+objno=2
+wantsol=9
+option cval abc
+option dkn 0.125
+option dval 0.0025000000000000001
+option fval 12
+option ikn 7
+option ival -7
+option k1 1
+option lval 123456789
+option objno 2
+option wantsol 9

@@ -1,0 +1,26 @@
+sizes 15 9 1 0
+v 0 y[1]
+v 1 y[2]
+v 2 y[3]
+v 3 w[1]
+v 4 w[2]
+v 5 w[3]
+v 6 w[4]
+v 7 (cost@x@lambda)[0]
+v 8 (cost@x@lambda)[1]
+v 9 (cost@x@lambda)[2]
+v 10 (cost@x@lambda)[3]
+v 11 (cost@x@b)[1]
+v 12 (cost@x@b)[2]
+v 13 (cost@x@b)[3]
+v 14 n
+c 0 one
+c 1 conv
+c 2 link
+c 3 (cost@x@cvx)
+c 4 (cost@x@sos2)
+c 5 (cost@x@bound)[0]
+c 6 (cost@x@bound)[1]
+c 7 (cost@x@bound)[2]
+c 8 (cost@x@bound)[3]
+o 0 cost

@@ -1,0 +1,3 @@
+# Written by gen_calls.py: the version of AMPL that wrote the fixtures
+# of this directory.
+20261125

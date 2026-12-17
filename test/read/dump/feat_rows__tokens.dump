@@ -1,0 +1,54 @@
+options 3 0 1 0
+sizes 6 10 1 2 2 0
+sizes nl 5 1 5 5 5 0 0 0
+sizes int 0 0 0 nz 27 6 cc 0
+v 0 0.5 2.5 16
+v 1 0.5 Infinity 1
+v 2 -Infinity 2.5 1
+v 3 -Infinity Infinity 3
+v 4 1.1000000000000001 1.1000000000000001 1.1000000000000001
+v 5 0 Infinity 5
+c 0 1 10 -
+c 1 1.9199999999999999 1.9199999999999999 -
+c 2 -Infinity 5 -
+c 3 -5 Infinity -
+c 4 -Infinity Infinity -
+c 5 -3 8 -
+c 6 6.0999999999999996 6.0999999999999996 -
+c 7 -Infinity 9 -
+c 8 -1 Infinity -
+c 9 -Infinity Infinity -
+o 0 0 0
+J 0 0 0
+J 0 2 0
+J 0 3 1
+J 1 0 0
+J 1 1 0
+J 1 4 0
+J 2 0 0
+J 2 3 0
+J 3 1 -1
+J 3 2 0
+J 4 0 0
+J 4 2 0
+J 4 3 0
+J 5 0 1
+J 5 1 1
+J 5 5 -1
+J 6 2 2
+J 6 3 1
+J 6 5 1
+J 7 0 1
+J 7 2 -1
+J 7 5 1
+J 8 1 1
+J 8 4 1
+J 8 5 1
+J 9 0 1
+J 9 5 1
+G 0 0 0
+G 0 1 0
+G 0 2 0
+G 0 3 0
+G 0 4 0
+G 0 5 1

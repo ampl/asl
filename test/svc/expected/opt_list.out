@@ -1,0 +1,15 @@
+cval              string value
+dkn               set dkn to 0.125
+dval              real value
+fval              fint value
+ikn               set ikn to 7
+ival              int value
+k1                set k1 to 1
+keepall           keep all incoming suffixes
+lval              Long value
+objno             obj_no: objective index from 0
+parts             what to print: 1 2 4 8
+readerr           read with ASL_return_read_err
+solve_result_num  solve_result_num
+sosflags          flags for suf_sos
+wantsol           solution report: 1 .sol, 2 x, 4 y, 8 no msg

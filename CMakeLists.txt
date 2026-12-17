@@ -27,6 +27,18 @@ if (NOT ${CMAKE_VERSION} VERSION_LESS "3.9.0")
 endif()
 project(ASL)
 
+# The C sources (the f2c-translated PORT examples in particular) declare
+# function pointers as f() for "unspecified arguments", which C23, the
+# default of GCC 15 and later, reads as "no arguments".  Compile as C17
+# unless the caller chose a standard (CMake before 3.21 knows only C11,
+# the same language).
+if(NOT DEFINED CMAKE_C_STANDARD)
+  if(CMAKE_VERSION VERSION_LESS "3.21")
+    set(CMAKE_C_STANDARD 11)
+  else()
+    set(CMAKE_C_STANDARD 17)
+  endif()
+endif()
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 # Set the path to CMake modules.

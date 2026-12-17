@@ -1,0 +1,4 @@
+$mip_priorities used:
+	n	5
+mip_pri 1
+from n count 1 priority 5
