@@ -3522,3 +3522,174 @@ the constraint or objective.
   pfg_read.c:  pfgh_read now provides hvcompe (asl->p.Hvcompe).
   asl.h:  macro fullhese called Fulhes instead of Fulhese (it did not
 compile); new macro sphese (as in solvers2/asl.h).
+
+20261121
+  pfg_read.c and solvers2/pfghread.c:  pfgh_read (and pfg_read) lost the
+defined variables of a term that was merged into an element without
+any, e.g. the term -d in "minimize o: x^3 - d;" with d = (1.64 - x)^2.
+Hessian computations (sphes, fullhes, duthes, and hvcomp with the
+Hessian kept) then omitted the second derivatives of d.
+  pfg_read.c and solvers2/pfghread.c:  in small models with split
+defined variables (several nonlinear terms on different variables),
+pfgh_read wrote a temporary list past the end of its scratch area into
+an array that must stay zero, so a later group term (such as e^2 with
+e a defined variable) lost variables: wrong gradients, Jacobians and
+Hessians; in larger cases memory beyond the block could be overwritten.
+A larger temporary block is now used when the scratch area is too small.
+  solvers2/pfghread.c:  pfgh_read freed the adjoint cell of the argument
+of abs twice, so two later cells could coincide and gradients could be
+wrong, e.g. for "minimize o: (x/(2 + x^2) - 0.8) - d;" with
+d = abs(1.64 - x).
+  duthes.c, fullhes.c, obj_adj.c, pshvprod.c, sphes.c, xp2known.c
+(solvers and solvers2):  the Hessian routines with an nerror argument
+(sphese, fullhese, duthese, hvcompe, hvcompde, hvcompse, hvinite and
+the objective-adjusting variants) stored *nerror without checking for
+nerror == 0.  With nerror == 0 they now act as the routines without
+nerror.
+  solvers2/pshvprod.c:  fix Hessian-vector products with defined
+variables.  A function whose body is a single defined variable now
+adds its weight; the backward pass of a split defined variable comes
+before those of its segments; hvcomp (also with ihd_limit = 0) no
+longer visits the defined variables of functions with weight 0, which
+need not have been evaluated at x; hvcompd and hvcomps evaluate the
+function at x if necessary, visit only the defined variables the
+function uses, and do not use Hessian funnels; hvcomps used P.dvsp0
+for P.ndvsp (crash).  pshv_prod_ASL checks the weights only for ranges
+with defined variables.
+  solvers2/eval2.c:  set ASL_need_funnel again when shared or
+single-function defined variables are computed, so hvcomp after a
+product for some of the functions does not use stale Hessian funnels.
+  solvers2/sphes.c:  sphes now does its own setup (no sphsetup, or a
+new workspace, such as one per thread) before evaluating, as the setup
+uses cells that evaluations fill; with an if expression, the first
+sparse Hessian was wrong.  sphsetup marks x as new, so the next sphes
+or hvcomp evaluates again, and sphsetup called after an evaluation
+error at the current x no longer ends the run.
+  solvers2/fg_read.c, solvers2/pfghread.c:  fix derivatives of min and
+max (operand links; the derivatives computed before a min or max whose
+operands have none, needed in pfgh_read when its block of derivatives
+overflows inside the operands and defensive in fg_read), of if (result
+cells; crash), of a defined variable shared by the objective and a
+constraint before a later min or max, and of funnels of kind 2 with a
+linear argument.
+  solvers2/degree.c:  degree_ASL took an element without derivative
+code that depends on variables, such as min(1, floor(z)), for a
+constant, so it called x*y + min(1, floor(z)) quadratic, which
+mqpcheckv rejected.  Such an element now makes the function general
+nonlinear.
+
+20261123
+  solvers2/asl.h:  with 64-bit MinGW-w64 GCC, setjmp is now
+_setjmp(buf, NULL), so longjmp does not unwind the stack through SEH.
+The unwind information GCC writes for eval2_ASL (a large function with
+a frame pointer) places its XMM register saves above the frame; an
+evaluation error near the top of the stack (e.g., log of a negative
+number in objval called almost directly from main) then crashed in the
+unwinder instead of returning through nerror, in about half the runs.
+Compile with -DASL_SEH_SETJMP to keep the default setjmp.
+
+20261124
+  pshvprod.c:  Hessian-vector products of the solvers library were
+wrong with defined variables in several cases, as in solvers2 before
+this year's fixes:
+ - hvcomp with ihd_limit = 0 (no Hessian kept): a defined variable used
+by both an objective and a constraint, or twice, contributed for only one
+of them (e.g., half the product for "minimize o: d; s.t. c: d <= 100;");
+and a split defined variable passed its contribution to its segments
+before receiving it.
+ - hvcompd and hvcomps (product for one function): they visited every
+shared defined variable, also those of other functions, for which no
+direction was set, and used Hessian funnels that could be stale for a
+function evaluated since; the same two defects as above also applied.
+They now visit only the defined variables of the function, in
+evaluation order, and use no funnels.
+  pfg_read.c and solvers2/pfghread.c:  pfgh_read cut chains of its
+hash table of linear arguments.  After a rehash, a new linear argument
+can head a chain; clearing its link dropped the rest of the chain, and
+a later equal linear argument became a duplicate (e.g., twice in one
+range).  In solvers2 the Hessian kept by hvcomp then counted that
+column twice; in solvers, gradients and Hessian-vector products were
+wrong.
+  pfg_read.c:  for a term of a split defined variable whose body is a
+bare variable, pfgh_read took the cell from varp[k-Ncom], an expr_v
+without a0, so comsubs remapped an unrelated cell, and a defined
+variable used in another split one lost derivatives (e.g., the
+objective gradient for "minimize o: d3 + d2;" with d1 = x1*x2,
+d2 = x3^2 + d1, d3 = d2^2 + d1).
+  misc.c, fg_read.c, fgh_read.c, pfg_read.c, solvers2/misc.c,
+solvers2/fg_read.c, solvers2/pfghread.c:  the readers check the
+variables in the linear parts of defined variables (new linvarno_ASL).
+AMPL (20261117 and earlier) can count as linear a variable that enters
+only through the linear part of a defined variable used nonlinearly;
+evaluations then used 0 for it.  x0len now covers such a variable, and
+new nlvhes_ASL lets sphes and the solvers2 workspaces cover it too.
+When the variable appears nowhere else, AMPL may drop it from the
+problem and keep its internal index in the V segment; the readers then
+read and wrote out of bounds.  Such files are now rejected
+(ASL_readerr_corrupt).
+
+20261125
+  Hessian evaluation errors (both libraries):  an undefined second
+derivative (e.g., of Q^1.852 at Q = 0) is now reported by sphes, duthes,
+fullhes and hvcomp (and their nerror variants) only for a function with
+a nonzero weight, also when the function was evaluated before the
+Hessian call; before, an error of a function with weight 0 could be
+reported, and one found while evaluating inside the Hessian call could
+be missed (the Hessian then lacked that term).  solvers2 checked an
+objective's errors under the index of a constraint.
+  sphes.c:  with nobj >= 0, sphes now applies the weight ow[nobj] to the
+whole objective, as duthes, fullhes and hvcomp did; it was applied only
+to the objective's group parts.  With nobj = -1, ow and
+y = NULL, sphsetup omitted the objectives' Hessian structure.
+  solvers2:  a constant base 0 (0^y) has derivatives 0 w.r.t. the
+exponent, as in solvers (an error was reported); with a negative
+constant base, pfgh evaluation returned the value of the power alone
+for the whole function after a deferred derivative error.
+  fg_read.c, fgh_read.c, pfg_read.c, solvers2/fg_read.c, pfghread.c:
+an NL file is rejected when a defined variable counted in the header
+has no V segment, or has two (the expression was left null, and
+evaluation or mqpcheckv crashed); fgh_read also rejects the use of a
+defined variable before its V segment.
+  WANT_INFNAN builds compile again; with them, the infinite derivatives
+of x^p and of a constant base 0 at the singular points have consistent
+signs in both libraries.
+  misc.c, mqpcheckv.c, solvers2/fg_read.c, pfghread.c:  no pointer
+arithmetic on a null pointer (reported by UBSan).
+
+20261208
+  solvers2/pshvprod.c:  new static function hv_elem for the code that
+hvcomp, hvcompd and hvcomps repeated for each element of a function
+(as hv_elem in solvers/pshvprod.c).  pshv_prod_ASL now also checks, as
+the others did, that an element without derivative code that returns
+a single value returns that of a cell, not a constant.  Behavior should
+not otherwise change.
+  asl.h, objval.c, x2check.c, xp1known.c, xp2known.c (solvers and
+solvers2), solvers2/eval1.c:  new x0kind bit ASL_redo_x, set while
+the shared defined variables are computed for a new x.  After an
+evaluation error there, x counted as evaluated: a second call at the
+same x (e.g., objval twice, or conval after xknowne) reported no error
+and used the values that the failed evaluation left.  Now the error
+is reported again.
+  solvers2/sphes.c:  after an evaluation error while sphsetup
+evaluates again at the current x, x stays marked as new; before, the
+next evaluation at x reported no error.
+  solvers2/xp2known.c:  hvinite (with or without nerror) evaluates the
+functions at x first if necessary, as hvinit does and as hvinite does
+in solvers; after xknown(x), hvinite followed by hvcomp used the
+Hessian of an earlier x or faulted.
+
+20261210
+  solvers2/pfghread.c, pshvprod.c, sphes.c:  x less y in pfgh_read:
+the reader numbered the aligned forms of the operation the wrong way
+round (x less c became OPLESS01align), the backward Hessian passes had
+no cases for the aligned forms, and heswork and hfg_fwd (Hessians of
+defined variables used nonlinearly in several places) stepped over the
+operation with a wrong length or not at all.  Gradients, Hessian-vector
+products and sphes were wrong, or the program stopped with "bad *o".
+  com2eval.c, conpval.c, pshvprod.c (solvers), solvers2/eval2.c,
+solvers2/pshvprod.c:  the Hessian routines (hvinit, hvinite, hvcomp,
+hvcompd, hvcomps, sphes, fullhes, duthes and their variants with
+nerror) did not test ASL_redo_x: after an evaluation error in the
+shared defined variables at x (e.g., in objval or hvinite), they
+computed with the values that the failed evaluation left and reported
+no error.  Now they evaluate at x again and report the error again.

@@ -54,7 +54,8 @@ xp_check_ASL(ASL_pfgh *asl, const real *x)
 		x0kind = 0;
 		return 0;
 		}
-	if (x0kind != ASL_first_x && !memcmp(Lastx, x, x0len))
+	if (x0kind != ASL_first_x && !(x0kind & ASL_redo_x)
+	 && !memcmp(Lastx, x, x0len))
 		return 0;
 
 	if (asl->i.Derrs)
@@ -64,7 +65,10 @@ xp_check_ASL(ASL_pfgh *asl, const real *x)
 	asl->i.nxval++;
 	if (asl->P.ihdcur)
 		ihd_clear_ASL(asl);
-	x0kind = asl->I.x0kind_init;
+	/* ASL_redo_x until the shared defined variables are */
+	/* computed: after an error there, a call at this x */
+	/* computes them again and reports the error again */
+	x0kind = asl->I.x0kind_init | ASL_redo_x;
 	xe = (real*)((char*)x + x0len);
 	v = v0 = var_e;
 	vscale = asl->i.vscale;
@@ -131,6 +135,7 @@ xp_check_ASL(ASL_pfgh *asl, const real *x)
 			}
 		cv_index = 0;
 		}
+	x0kind &= ~ASL_redo_x;
 	return 1;
 	}
 
@@ -294,6 +299,10 @@ hvpinite_ASL(ASL *a, int ndhmax, int nobj, const real *ow, const real *y, fint *
 
 	ASL_CHECK(a, ASL_read_pfgh, "hvpinite");
 	asl = (ASL_pfgh*)a;
+	if (!nerror) {	/* as without nerror: an error ends the run */
+		hvpinit_ASL(a, ndhmax, nobj, ow, y);
+		return;
+		}
 	Jp = !nerror || *nerror >= 0 ? &err_jmp : &err_jmp1;
 	Jsave = *Jp;
 	*Jp = &b;

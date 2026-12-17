@@ -466,6 +466,8 @@ hv2comp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	if (nobj >= 0 && nobj < n_obj) {
 		no = nobj;
@@ -552,6 +554,10 @@ hv2comp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 					yi *= *cscale++;
 				if (!(e = d0->ee)) {
 					if ((e = d0->e)->op != f_OPNUM) {
+						/* bare defined variable, zeroed by */
+						/* hv_fwd0: accumulate, as for the */
+						/* objectives, and pass it on to this */
+						/* constraint's own defined variables */
 						e->adO += yi;
 						if (d0->n_com1)
 							hv_back1(asl, d0);
@@ -603,6 +609,8 @@ hv2compd_ASL(ASL *a, real *hv, const real *p, int co)
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	n = n_var;
 	memset(hv, 0, n*sizeof(real));
@@ -758,6 +766,8 @@ hv2comps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 
 	ASL_CHECK(a, ASL_read_fgh, "hv2comp");
 	asl = (ASL_fgh*)a;
+	if (x0kind & ASL_redo_x)	/* an evaluation error at Lastx: */
+		x2_check_ASL(asl, Lastx);	/* report it again */
 
 	n = n_var;
 	memset(hv, 0, n*sizeof(real));
