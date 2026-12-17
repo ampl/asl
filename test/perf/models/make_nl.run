@@ -1,0 +1,20 @@
+# Writes the NL files of all seven generators with their default N into
+# the current directory: m1.nl, m2.nl, m3.nl, dv.nl, lin.nl, qp.nl, pl.nl
+# (3 to 8 MB each, about 40 MB in all).  Run it from this directory:
+#
+#   cd test/perf/models
+#   ampl make_nl.run
+#
+# Another size: edit N after "model" below (let N := ...;) or write one
+# file by hand as shown in ../README.md, section "Models".
+# presolve 0 keeps every row the generator writes, so that two ASL builds
+# read exactly the model the generator describes.  reset clears the
+# previous model and its options (pl.mod sets linelim and pl_linearize).
+
+reset; model m1.mod;  option presolve 0; write gm1;
+reset; model m2.mod;  option presolve 0; write gm2;
+reset; model m3.mod;  option presolve 0; write gm3;
+reset; model dv.mod;  option presolve 0; write gdv;
+reset; model lin.mod; option presolve 0; write glin;
+reset; model qp.mod;  option presolve 0; write gqp;
+reset; model pl.mod;  option presolve 0; write gpl;

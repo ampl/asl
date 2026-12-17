@@ -19,6 +19,7 @@ Files:
 | `CMakeLists.txt` | the drivers and smoke tests, inside the suite or as a project of its own |
 | `smoke.cmake` | the check of one smoke test |
 | `models/*.mod` | generators of large models (AMPL), size parameter `N` |
+| `models/make_nl.run` | writes the NL files of all generators with the default `N` |
 
 ## Building
 
@@ -183,7 +184,7 @@ the library's count in bytes; `-1` where there is no value.
 | `reps` | calls per batch after calibration |
 | `batches` | timed batches |
 | `min_us`, `med_us`, `max_us` | minimum, median and maximum over the batches of the time per call, microseconds (wall clock) |
-| `cpu_per_wall` | process CPU time over wall time for the timed batches: about 1 for serial code, above 1 when helper threads ran, well below 1 when the machine took the CPU away (process CPU time has the scheduler's resolution, on Windows about 15.6 ms) |
+| `cpu_per_wall` | process CPU time over wall time for the timed batches: about 1 for serial code, above 1 when helper threads ran, well below 1 when the machine took the CPU away (process CPU time has the scheduler's resolution, on Windows about 15.6 ms; -1 when the batches took no measurable wall time) |
 | `nerror` | the sum of the error counts (`*nerror`) of the timed calls (0 for `hvcomp` and `sphes`, which have none) |
 | `checksum` | `sum (1 + i mod 8) r[i]` over the result `r` of one more, untimed call at the start point and first direction (the objective value for `objval`), printed with 15 digits; compares results between builds. `r` of the ops of several calls: `conival` the values, `congrd` the gradients row by row, `cached` and `noderiv` the Jacobian (without constraints the gradient), `ipopt` the Hessian, `knitro` the last product |
 
@@ -253,7 +254,15 @@ The fixtures of the suite are small (microseconds per call, under 1 MB).
 The defaults give NL files of 3 to 8 MB, meant to be read in 0.1 to
 0.5 s (`m1`: about 0.2 s with solvers2 `pfgh`); three sizes of one generator give the scaling of time and
 memory with `N`, which is less sensitive to machine noise than single
-times. Write an NL file with AMPL (`pl.mod` sets its own options
+times. All seven NL files with the default sizes (about 40 MB, a few
+seconds):
+
+```sh
+cd test/perf/models
+ampl make_nl.run          # m1.nl m2.nl m3.nl dv.nl lin.nl qp.nl pl.nl
+```
+
+One file of another size with AMPL (`pl.mod` sets its own options
 `linelim 0, pl_linearize 0`):
 
 ```text
