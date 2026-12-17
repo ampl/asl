@@ -303,6 +303,8 @@ set(FUNC_NLB ${CMAKE_CURRENT_SOURCE_DIR}/../feat/func/nlb)
 set(DRV_ERR ${DRV_NL}/drv_err.nl ${DRV_NL}/drv_err.row ${DRV_NL}/drv_err.col)
 set(DRV_ERRDV ${DRV_NL}/drv_errdv.nl ${DRV_NL}/drv_errdv.row
   ${DRV_NL}/drv_errdv.col)
+set(DRV_ERRWD1 ${DRV_NL}/drv_err_wd1.nl ${DRV_NL}/drv_err_wd1.row
+  ${DRV_NL}/drv_err_wd1.col)
 
 # aslDrvRun(<name> <prog> <status> <message regex or ""> ARGS .. DATA ..)
 # Runs a checker in a scratch directory holding DATA; the exit status
@@ -357,7 +359,9 @@ endforeach()
 # the derivative routines are checked one by one.  From drv/: drv_err_wd*
 # (a derivative-only error in a defined variable shared by the objective
 # and a constraint, by the constraints only (c), by the objectives only
-# (o), and beside one the objective uses too (b)); drv_cpow_* (a power
+# (o), and beside one the objective uses too (b)); drv_err_wd1 and
+# drv_err_wd1o (one in a variable of one constraint, of one objective:
+# only that function reports it); drv_cpow_* (a power
 # with a constant base, whose partial values with want_deriv = 0 leave
 # 0).
 file(GLOB WANTDERIV_FIXTURES ${ASL_TEST_NL_DIR}/*.nl)
@@ -370,6 +374,7 @@ foreach(fx ${DRVSEQ_FIXTURES})
     ${CMAKE_CURRENT_SOURCE_DIR}/../${area}/nl/${fixture}.nl)
 endforeach()
 foreach(fixture drv_err_wd drv_err_wdc drv_err_wdo drv_err_wdb
+    drv_err_wd1 drv_err_wd1o
     drv_cpow_obj drv_cpow_con)
   list(APPEND WANTDERIV_FIXTURES ${DRV_NL}/${fixture}.nl)
 endforeach()
@@ -421,6 +426,11 @@ foreach(config ${ASL_TEST_CONFIGS})
   aslDrvRun(errctl.drv_errdv.${id}.exitneg-conval errctl-${lib} 1
     "can't evaluate log\\(0\\)"
     ARGS drv_errdv ${reader} exitneg conval 0 DATA ${DRV_ERRDV})
+  # the defined variable named by its number in the NL file: fg gave
+  # 3 (ncom0 added twice), fgh none
+  aslDrvRun(errctl.drv_err_wd1.${id}.exit-congrd errctl-${lib} 1
+    "\"var =\" definition 2: can't evaluate sqrt'\\(0\\)"
+    ARGS drv_err_wd1 ${reader} exit congrd 0 DATA ${DRV_ERRWD1})
 endforeach()
 
 # Objective replacement (objrep.c): the problem read with

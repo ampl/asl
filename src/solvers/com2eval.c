@@ -30,6 +30,7 @@ com2eval_ASL(ASL_fgh *asl, int i, int ie)
 	c = cexps + i;
 	ce = cexps + ie;
 	do {
+		cv_index = ++i;	/* identify var in case of error */
 		e = c->e;
 		t = (*e->op)(e C_ASL);
 		if ((L = c->L))
@@ -38,6 +39,7 @@ com2eval_ASL(ASL_fgh *asl, int i, int ie)
 		(*V++).v = t;
 		}
 		while(++c < ce);
+	cv_index = 0;
 	}
 
  void
@@ -52,7 +54,9 @@ com1eval(ASL_fgh *asl, int i, int n)
 	V = var_ex1 + i;
 	c = cexps1 + i;
 	ce = c + n;
+	i += ncom0;
 	do {
+		cv_index = ++i;	/* identify var in case of error */
 		e = c->e;
 		t = (*e->op)(e C_ASL);
 		if ((L = c->L))
@@ -61,6 +65,7 @@ com1eval(ASL_fgh *asl, int i, int n)
 		(*V++).v = t;
 		}
 		while(++c < ce);
+	cv_index = 0;
 	}
 
  void
