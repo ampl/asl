@@ -1,0 +1,228 @@
+# Speed and memory driver `aslperf`
+
+`aslperf` times repeated ASL evaluations on one model and reports the
+memory the process and the library use. One source file is compiled
+against each library: `aslperf-asl` (solvers), `aslperf-asl2`
+(solvers2) and `aslperf-asl2-mt` (solvers2 with OpenMP). The driver
+prints `key=value` lines; a separate runner starts one process per
+build, library, reader and model, repeats and interleaves them, and
+compares the results. Timing is not part of CI: times on shared machines
+vary by far more than the differences worth detecting (see "Comparing
+builds").
+
+Files:
+
+| File | Content |
+|---|---|
+| `aslperf.c` | the driver |
+| `perfmeter.c`, `perfmeter.h` | portable clocks and memory counters (Windows, Linux, macOS) |
+| `CMakeLists.txt` | the drivers and smoke tests, inside the suite or as a project of its own |
+| `smoke.cmake` | the check of one smoke test |
+| `models/*.mod` | generators of large models (AMPL), size parameter `N` |
+
+## Building
+
+Inside the test suite (adds the drivers and the smoke tests; with the
+option off, which is the default, nothing changes):
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_ASL_TESTS=ON \
+      -DBUILD_MT_LIBS=ON -DASL_TEST_PERF=ON
+cmake --build build --config Release --target aslperf-asl aslperf-asl2 \
+      aslperf-asl2-mt
+ctest --test-dir build -C Release -L perf
+```
+
+`aslperf-asl2-mt` is built when the multithreaded library `asl2-mt` is
+(`BUILD_MT_LIBS=ON`).
+
+Against another ASL build tree, for example an earlier release whose
+source has no `test/perf`, with this directory as the project:
+
+```sh
+cmake -S <other> -B <other-build> -DBUILD_MT_LIBS=ON
+cmake --build <other-build> --config Release --target asl asl2 asl2-mt
+cmake -S test/perf -B build-perf -DASL_SRC=<other> \
+      -DASL_BUILD=<other-build> [-DASL_CONFIG=Release]
+cmake --build build-perf --config Release
+ctest --test-dir build-perf -C Release
+```
+
+The headers come from `ASL_SRC/src/solvers` and `src/solvers2` and from
+`ASL_BUILD/include` (the generated `arith.h`), the libraries from
+`ASL_BUILD/lib/<ASL_CONFIG>` (multi-configuration generators such as
+Visual Studio) or `ASL_BUILD/lib`. A driver is built for each library
+found there (`asl`, `asl2`, `asl2-mt`). The drivers of both settings
+use the C runtime of the libraries (on Windows the static one), so that
+they can be compared. The API the driver uses (readers, `hesvecth`,
+`tot_M1z_bytes`) is the same in the releases 1.0.x and later.
+
+## Usage
+
+```text
+aslperf-<lib> stub reader ops [batches [min_ms [threads]]]
+```
+
+| Argument | Meaning |
+|---|---|
+| `stub` | the model, `stub.nl` |
+| `reader` | `fg`, `fgh`, `pfg` or `pfgh`; solvers2 implements `fg` and `pfgh` |
+| `ops` | letters, each op timed separately, in this order (`r` last) |
+| `batches` | timed batches per op, 1 to 64 (default 7) |
+| `min_ms` | a batch repeats the call until it takes at least this many milliseconds (default 50); 0 gives one call per batch |
+| `threads` | `hesvecth` for `h`: helper threads of `hvcomp` (solvers2 `pfgh`; default 0, serial) |
+
+Environment: `ASLPERF_IHD` sets `ihd_limit` before `pfgh_read` (default
+12): ranges with more variables get no stored Hessian, and `hvcomp`
+then works without one.
+
+| Op | Name in the output | One timed call |
+|---|---|---|
+| `r` | `read` | `ASL_alloc`, `jac0dim`, the reader, `ASL_free`; three times, the minimum |
+| `o` | `objval` | objective 0 at a new point |
+| `g` | `objgrd` | gradient of objective 0 at a new point (includes the value) |
+| `c` | `conval` | all constraint bodies at a new point |
+| `j` | `jacval` | the Jacobian at a new point (includes the values) |
+| `h` | `hvinit`, `hvcomp` | `hvinit` at a point, timed once per batch at alternating points; then `hvcomp` per call with alternating directions at one point |
+| `s` | `sphes` | `sphsetup` once (not timed), then `sphes` per call |
+
+"A new point": two points alternate call by call, the start point (or
+0.1) inside the bounds and a point moved by `1e-3*(1+|x|)`, so that the
+library's caching of the last point never turns a call into a no-op.
+`o` and `g` are skipped without an objective, `c` and `j` without
+constraints. The Hessian ops use objective 0 (none if there is no
+objective) and multipliers `1 + 0.25*(i mod 4)`.
+`h` needs a reader with Hessians (`fgh`, `pfgh`) and `s` `pfgh` (or
+solvers2 `fg`); the driver does not check this, and the library ends the
+program otherwise.
+
+Each op first doubles the calls per batch from 1 until a batch takes
+`min_ms` (these batches are the warm-up), then times `batches` batches
+of that many calls.
+
+## Output
+
+One line per item, `KEY key=value ...`, in this order: `MEM phase=start`,
+`PERF`, `MEM phase=read`, one or two `OP` lines per op of `ops`
+(`r` excepted), `MEM phase=end`, `OP op=read` (if `r` is given),
+`DONE rc=0`. Keys may be added at the end of a line in later versions;
+a parser should look keys up by name. Errors go to stderr; a missing
+`DONE` line means the program ended early.
+
+`PERF`: the model and configuration.
+
+| Key | Value |
+|---|---|
+| `platform` | `windows`, `linux` or `macos` |
+| `lib` | `asl` (solvers) or `asl2` (solvers2, also for `aslperf-asl2-mt`) |
+| `reader` | the reader argument |
+| `nvar`, `ncon`, `nobj` | `n_var`, `n_con`, `n_obj` |
+| `nzc` | Jacobian nonzeros |
+| `threads` | the `threads` argument |
+
+`MEM`: memory at a checkpoint, in MB (2^20 bytes); -1 where the platform
+gives no value.
+
+| Key | Value |
+|---|---|
+| `phase` | `start` (before reading), `read` (after reading), `end` (after the ops, before `ASL_free`) |
+| `peak_rss_mb` | peak resident set of the process (Windows: peak working set; Linux, macOS: `ru_maxrss`); only grows |
+| `peak_commit_mb` | peak private commit (Windows only); only grows |
+| `private_mb` | current private commit (Windows), resident set (Linux: `VmRSS`; macOS: `task_info`) |
+| `heap_live_mb` | bytes in live C heap blocks (Windows: walk of the process heap; Linux: `mallinfo2`, glibc 2.33+; macOS: `malloc_zone_statistics`) |
+| `asl_m1_mb` | the library's own count of the bytes it allocated with `M1alloc` and `mem` (`asl->i.tot_M1z_bytes`); -1 before reading. Deterministic for a platform and bitness: a difference between builds is a real change |
+
+`OP` for `objval`, `objgrd`, `conval`, `jacval`, `hvcomp`, `sphes`:
+
+| Key | Value |
+|---|---|
+| `op` | the name |
+| `reps` | calls per batch after calibration |
+| `batches` | timed batches |
+| `min_us`, `med_us`, `max_us` | minimum, median and maximum over the batches of the time per call, microseconds (wall clock) |
+| `cpu_per_wall` | process CPU time over wall time for the timed batches: about 1 for serial code, above 1 when helper threads ran, well below 1 when the machine took the CPU away (process CPU time has the scheduler's resolution, on Windows about 15.6 ms) |
+| `nerror` | the error count (`*nerror`) of the last timed call (0 for `hvcomp` and `sphes`, which have none) |
+| `checksum` | `sum (1 + i mod 8) r[i]` over the result `r` of one more, untimed call at the start point and first direction (the objective value for `objval`), printed with 15 digits; compares results between builds |
+
+`OP op=hvinit`: `reps=1`, `batches`, `min_us`, `med_us`, `max_us` (one
+`hvinit` per batch, after the values at the batch's point).
+
+`OP op=read`: `reps=1 batches=3`, `min_us` (the fastest of the three
+reads, including `ASL_free`) and `cpu_s` (process CPU seconds of the
+three).
+
+`DONE rc=0`: the last line of a complete run.
+
+Example (solvers2 `pfgh` on `m1` with `N = 50000`, abridged):
+
+```text
+PERF platform=windows lib=asl2 reader=pfgh nvar=50003 ncon=50000 nobj=1 nzc=200000 threads=0
+MEM phase=read peak_rss_mb=75.7 peak_commit_mb=92.9 private_mb=92.9 heap_live_mb=91.4 asl_m1_mb=91.3
+OP op=jacval reps=16 batches=7 min_us=3326.694 med_us=4184.950 max_us=4660.637 cpu_per_wall=0.99 nerror=0 checksum=51095.0060000858
+OP op=hvinit reps=1 batches=7 min_us=6660.500 med_us=7022.600 max_us=10880.000
+OP op=read reps=1 batches=3 min_us=206103.9 cpu_s=0.641
+DONE rc=0
+```
+
+## Smoke tests
+
+`perf.<fixture>.<lib>-<reader>` (label `perf`, run one at a time): every
+op that the reader supports on `ind_gasbig`, `ind_chain` and
+`ind_plcost` of `feat/nl`, with one batch of one call. `smoke.cmake`
+checks that the program ends with status 0 and the line `DONE rc=0`, that
+every line has the keys above, that the `MEM` phases and the `OP` lines
+of the requested ops all appear, in order, and that `nerror` is 0. They
+show that the driver works with the library, not how fast it is.
+
+## Models
+
+The fixtures of the suite are small (microseconds per call, under 1 MB).
+`models/` holds AMPL generators of large models that scale with `N`:
+
+| Model | Structure | Sizes `N` | Default |
+|---|---|---|---|
+| `m1` | `exp(x[i]-x[i+1]) + (x[i+2]*x[i+3])^2` per row: many small ranges | 1e3 - 1e5 | 50000 |
+| `m2` | `sin` of a product of 16 factors per row: ranges above `ihd_limit` 12 | 2e3 - 2e4 | 10000 |
+| `m3` | 100 terms `sin(k*x[i] + x[i+1]*x[i+2])` per row: large trees on small ranges | 400 - 4000 | 2000 |
+| `dv` | chains of 8 defined variables per block, shared by two constraints and the objective | 1e3 - 1e5 | 8000 |
+| `lin` | 20 linear terms per row, an `exp` term in every tenth row | 1e4 - 1e5 | 30000 |
+| `qp` | quadratic objective with bandwidth 10, sparse linear rows | 1e3 - 1e4 | 20000 |
+| `pl` | piecewise-linear terms of linear defined variables | 1e3 - 1e4 | 10000 |
+
+The defaults give NL files of 3 to 8 MB, meant to be read in 0.1 to
+0.5 s (`m1`: about 0.2 s with solvers2 `pfgh`); three sizes of one generator give the scaling of time and
+memory with `N`, which is less sensitive to machine noise than single
+times. Write an NL file with AMPL (`pl.mod` sets its own options
+`linelim 0, pl_linearize 0`):
+
+```text
+ampl: model m1.mod;
+ampl: let N := 100000;       # or keep the default
+ampl: option presolve 0;
+ampl: write gm1_1e5;         # m1_1e5.nl
+```
+
+Generated NL files are not committed (`m1` with `N = 1e5` is 14 MB).
+
+## Comparing builds
+
+Measure on a machine that runs nothing else, and compare builds measured
+in the same session, never against stored times:
+
+- one process per build, library, reader and model (process peaks only
+  grow, so each belongs to one reader and model); interleave the builds,
+  for example `R` rounds of all builds in shuffled order, and discard a
+  first process per build (file cache, page-in);
+- per process take the minimum over the batches, then the median over
+  the processes; report the ratio of two builds with a confidence
+  interval, and treat differences under about 5 % as no change (code
+  layout alone can cause them);
+- for threaded runs report `threads` and `cpu_per_wall`, and medians
+  rather than minima;
+- compare `asl_m1_mb` exactly, `heap_live_mb` and `peak_commit_mb`
+  with a small tolerance;
+- compare `checksum` between builds: a build that is faster but returns
+  different values is flagged (a deliberate change of results also
+  changes it);
+- compile the driver from one source against every build, with the
+  same compiler, flags and runtime.
