@@ -423,7 +423,12 @@ release tag:
    repeatable) and the peak memory of the process. The driver `aslperf`
    (`-DASL_TEST_PERF=ON`) does both; [perf/README.md](perf/README.md)
    describes it and how to compare two builds.
-7. **Changelog.** List the user-visible changes and the defects fixed,
+7. **Comments.** Review the comments of all library changes since the
+   last release tag (`git diff <tag> -- src`): missing comments on
+   intent, invariants and non-obvious decisions, and stale or
+   misleading ones that the changes left behind. Fix them before
+   tagging.
+8. **Changelog.** List the user-visible changes and the defects fixed,
    with the issues they close.
 
 ## Known failures
