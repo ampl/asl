@@ -3803,9 +3803,10 @@ objective, so that a derivative error in them is reported only for
 functions that use them.  An objective or constraint whose value was
 computed with want_deriv = 0 is evaluated again by its derivative
 routine.  Only evaluations that skipped some partial derivative (of
-pow, signpow, an elementary or imported function) are repeated: those
-of products, sums, quotients, abs, piecewise-linear terms and the
-like hold their partials anyway and are reused, so that, e.g., a
+pow other than a square, signpow, an elementary function other than
+exp, or an imported function) are repeated: those of products, sums,
+quotients, abs, squares, exp, piecewise-linear terms and the like
+hold their partials anyway and are reused, so that, e.g., a
 quadratic objective costs no second evaluation.  For jacval this
 holds for the conval call as a whole:  if one of its rows skipped
 partials, jacval evaluates all rows of n_conjac again; congrd
@@ -3815,7 +3816,11 @@ costs at most one more evaluation of the shared defined variables
 and of the functions, the price of correct derivatives; alternating
 conival with want_deriv = 0 and congrd row by row evaluates such a
 row twice.  Call sequences that do not set want_deriv = 0 cost the
-same as before.
+same as before.  As before, objgrd, congrd and jacval need
+want_deriv nonzero when they are called:  with want_deriv still 0,
+their own evaluation (at a new x, or again at x) skips the same
+partial derivatives, and they return wrong derivatives without an
+error.
   solvers2/eval1.c:  fg_read, conval with want_deriv = 0 ended by an
 evaluation error in a row at a point where an earlier conval of fewer
 rows (n_conjac) had succeeded with derivatives:  a row before the

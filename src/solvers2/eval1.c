@@ -105,10 +105,12 @@ rcompj(const void *a, const void *b, void *v)
 #define introuble2(who, a, b, jv) introuble2_ASL(ew, who, a, b, jv)
 #define zero_div(L,s) zero_div_ASL(ew, L, s)
 
-/* With want_deriv = 0, eval1 skips the partial derivatives of the
- * pow, signpow, the elementary functions and imported functions (those
- * that compute them under Partials); the other operations store theirs
- * anyway.  Partials says whether to compute them and, when it says no,
+/* With want_deriv = 0, eval1 skips the partial derivatives of pow
+ * other than a square, signpow, the elementary functions other than
+ * exp, and imported functions (those that compute them under
+ * Partials); the other operations store theirs anyway (exp's is its
+ * value, saturated tanh stores 0) or need none (sums, products).
+ * Partials says whether to compute them and, when it says no,
  * records in x0kind that some were skipped (ASL_partials_skipped).  The
  * value routines clear that bit before an evaluation and test it after:
  * an evaluation that skipped nothing left in w what one with partials
@@ -1676,6 +1678,9 @@ comeval(EvalWorkspace *ew, int i, int ie)
 	if (!ew->wantderiv) {	/* partials may be skipped: see derivs_again() */
 		r = i < comb ? ASL_noderiv_x
 			: i < combc ? ASL_noderiv_c : ASL_noderiv_o;
+		/* had: the range was already marked at this x (an */
+		/* earlier evaluation of it skipped partials or ended */
+		/* by an error); this one cannot take that mark away */
 		had = ew->x0kind & r;
 		/* r set before the loop: kept if an error ends it */
 		ew->x0kind = (ew->x0kind | r) & ~ASL_partials_skipped;
@@ -1888,18 +1893,24 @@ x0_check1(EvalWorkspace *ew, const real *X)
  * partials, at most once per x: the comb range and the caller's own
  * side (obj nonzero: the objectives'), each if marked; the other side
  * is left for its own derivative routines, so that an error there is
- * not reported by a function that does not use it.  The funnels follow.  w holds x, so the caller's X
- * is not used.  The caller sets ew->co_index to the function it
- * serves, under which a derivative error in a shared variable is
- * recorded.  After an error here, the bits stay set and the next call
- * at x computes them again.  Objectives and constraints whose
- * evaluation with want_deriv = 0 skipped partials are not recorded as
- * evaluated (noxval, ncxval, ASL_have_conval), so the derivative
- * routines evaluate them again; the others are, as with want_deriv
- * nonzero, since w then holds all their partials.  ASL_have_conval
+ * not reported by a function that does not use it.  The funnels
+ * follow.  w holds x, so the caller's X is not used.  The caller
+ * sets ew->co_index to the function it serves, under which a
+ * derivative error in a shared variable is recorded.  After an error
+ * here, the bits stay set and the next call at x computes them
+ * again.  Objectives and constraints whose evaluation with
+ * want_deriv = 0 skipped partials are not recorded as evaluated
+ * (noxval, ncxval, ASL_have_conval), so the derivative routines
+ * evaluate them again; the others are, as with want_deriv nonzero,
+ * since w then holds all their partials.  ASL_have_conval
  * covers all rows of a conval call: if one row skipped partials,
  * jac1val evaluates every row of n_conjac again, while con1grd
- * evaluates only a row that skipped some (ncxval). */
+ * evaluates only a row that skipped some (ncxval).
+ * All of this assumes want_deriv nonzero at the derivative call, as
+ * the derivative routines require: called with want_deriv = 0, they
+ * do not come here, and an evaluation of their own (at a new x, or
+ * again after a value call that skipped partials) skips the same
+ * partials, so their results are wrong and no error is reported. */
  static void
 derivs_again(EvalWorkspace *ew, int obj)
 {
