@@ -296,6 +296,7 @@ hvpinite_ASL(ASL *a, int ndhmax, int nobj, const real *ow, const real *y, fint *
 {
 	ASL_pfgh *asl;
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	ASL_CHECK(a, ASL_read_pfgh, "hvpinite");
 	asl = (ASL_pfgh*)a;
@@ -307,8 +308,12 @@ hvpinite_ASL(ASL *a, int ndhmax, int nobj, const real *ow, const real *y, fint *
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		hvpinit_ASL(a, ndhmax, nobj, ow, y);
 	*Jp = Jsave;

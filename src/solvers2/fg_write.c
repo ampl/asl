@@ -384,11 +384,19 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 	  case nOPsignpow4:
 		op = OPsignpow;
 		goto bin;
-	  Opalign(OPLESSalign)
 	  case nOPLESS0:
-	  case nOPLESS1:
 		op = OPLESS;
 		goto bin;
+	  Opalign(OPLESSalign)
+	  case nOPLESS1:	/* rv, L, R, then two derpblock pointers */
+		e = Ealloc(S, sizeof(expr));
+		e->opno = OPLESS;
+		e->opcl = Binop;
+		e->L = w[o[2]];
+		e->R = w[o[3]];
+		w[o[1]] = e;
+		o = (int*)((derpblock**)(o + 4) + 2);
+		goto top;
 	  Opalign(OPMINLIST1align)
 	  case nOPMINLIST0:
 	  case nOPMINLIST1:
@@ -710,7 +718,9 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 		en->opno = OPNUM;
 		en->opcl = Enum;
 		en->v = rp[0];
-		w[o[1]] = e = Ealloc(S, sizeof(expr));
+		/* the result is o[6], as in eval1.c (o[1] is part of */
+		/* the constant or, aligned, the exponent) */
+		w[o[6]] = e = Ealloc(S, sizeof(expr));
 		e->opno = OPPOW;
 		e->opcl = Binop;
 		e->L = (expr*)en;
@@ -726,7 +736,9 @@ ewalk1(Staticfgw *S, int *o, int *ostop)
 		en->opno = OPNUM;
 		en->opcl = Enum;
 		en->v = rp[0];
-		w[o[1]] = e = Ealloc(S, sizeof(expr));
+		/* the result is o[6], as in eval1.c (o[1] is part of */
+		/* the constant or, aligned, the exponent) */
+		w[o[6]] = e = Ealloc(S, sizeof(expr));
 		e->opno = OPsignpow;
 		e->opcl = Binop;
 		e->L = (expr*)en;

@@ -24,15 +24,6 @@
 # its value by one when the same point is evaluated again.
 ^scale\.num_numberof_min\.asl2-pfgh\.lag2$
 
-# implies-else (==> ... else) in the condition of an if: the solvers
-# pfgh_read (derpadjust) follows a wild pointer; under AddressSanitizer
-# every read fails, in other builds the outcome depends on memory
-# contents (here the second problem instance of sphes2 crashes; also in
-# the shifted copies).  On MS Windows (MSVC and MSYS2) the derivative,
-# Hessian-vector, quadratic and both Hessian structure checks crash now
-# and then, a different test in each run.
-^(deriv|hvseq|qp|sphes[12])\.if_impelse(_s[12])?\.asl-(pfgh|qp)([.-][A-Za-z0-9]+)?$
-
 # less: solvers2 fg_read evaluates the operation from a layout it did not
 # write (see known_failures.txt); the identity and scaling checks compare
 # two such evaluations and pass now and then.
@@ -45,28 +36,10 @@
 # these tests fail there only now and then, or not at all, and fail on
 # Linux or MS Windows.
 
-# round, trunc, precision, div: the solvers fgh_read leaves the node's
-# index unset and its parent adds a derivative from garbage (see
-# known_failures.txt); on MS Windows the identity, scaling and value
-# checks crash or fail, and the derivative checks pass now and then.
-^(deriv|rtrip|ident|scale|value)\.op_(intdiv|round[01]|trunc[01]|precision)[a-z0-9_]*\.asl-fgh\.[a-z0-9]+$
-
-# precision(x, n) with n of about 25 or more: the digits overrun a
-# buffer on the stack; every reader aborts, crashes or passes by
-# platform and memory content.
-^[a-z0-9]+\.op_precision_n(40|300)\..*$
-
 # The .row and .col names are read in text mode: on MS Windows the C
 # library drops the CR of a CR LF line end, so the CR LF test passes
 # there (the long name of the same test is still cut).
 ^names2\.crlf\.asl2?$
-
-# numberof as a number: the solvers2 evaluators compare the target with
-# one operand too many and then skip the first int of the following
-# operation, so the count is wrong or the program crashes, by what
-# follows (Issue #41); seen with fg_read on Linux and MS Windows, and
-# with pfgh_read (a Hessian-vector check crashed on MS Windows).
-^[a-z0-9]+\.num_numberof(_min)?\.asl2-(fg|pfgh)([.-][A-Za-z0-9]+)?$
 
 # numberof in the condition of an if, solvers2 fg_read (see above): the
 # identity check crashes on MS Windows (MSYS2 UCRT64).
@@ -76,25 +49,7 @@
 # Hessian (Issue #41); the Hessian structure check fails on MS Windows.
 ^sphes2\.num_(count|numberof)\.asl-pfgh$
 
-# solvers2 nqpcheck leaves its pointer arguments unset for a linear
-# function (Issue #48); the example frees one of them and aborts on
-# Linux and MS Windows.
-^example\.qtest-ch3\.asl2$
-
-# mod: the solvers2 pfgh_read Hessians (see known_failures.txt); the
-# Hessian structure check of op_mod_ve fails on MS Windows (MSYS2
-# UCRT64).
-^sphes2\.op_mod_ve\.asl2-pfgh$
-
-# An imported function with a variable argument: solvers2 fg_read
-# gradient (see known_failures.txt); crashes on Ubuntu 22.04.
-^func\.func_dv\.asl2-fg$
-
 # A missing imported function: the read-error checks of the solvers
 # readers crash now and then on MS Windows (MSYS2 UCRT64); not
 # reproduced elsewhere.
 ^func\.func_missing\.asl-(fg|fgh|pfgh)\.readerr$
-
-# fgh_read with A_vals: the column starts differ on MS Windows (MSVC);
-# not reproduced elsewhere.
-^drvseq\.[a-z0-9_]+\.asl-fgh\.avals$

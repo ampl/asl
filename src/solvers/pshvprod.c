@@ -937,6 +937,7 @@ hvpcomp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 hvpcompe_ASL(ASL *asl, real *hv, const real *p, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcomp_ASL(asl, hv, p, nobj, ow, y);
@@ -946,8 +947,12 @@ hvpcompe_ASL(ASL *asl, real *hv, const real *p, int nobj, const real *ow, const 
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		hvpcomp_ASL(asl, hv, p, nobj, ow, y);
 	*Jp = Jsave;
@@ -1268,8 +1273,10 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		x->aO = x->adO = 0;
 		}
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			asl->i.x_known = oxk;
 			return;
+			}
 		f = asl->P.cps + co;
 		if (asl->i.ncxval[co] != nx)
 			conpival_ASL(a, co, Lastx, 0);
@@ -1300,8 +1307,10 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		}
 	else {
 		no = -1 - co;
-		if (no >= nlo)
+		if (no >= nlo) {
+			asl->i.x_known = oxk;
 			return;
+			}
 		f = asl->P.ops + no;
 		if (asl->i.noxval[no] != nx)
 			objpval_ASL(a, no, Lastx, 0);
@@ -1369,6 +1378,7 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 		}
 	if (p0)
 		del_mblk(kp, p0);
+	asl->i.x_known = oxk;	/* x was not known to the caller */
 	}
 
 /* Variant of hvpcompd_ASL that has a final nerror argument, working
@@ -1378,6 +1388,7 @@ hvpcompd_ASL(ASL *a, real *hv, const real *p, int co)
 hvpcompde_ASL(ASL *asl, real *hv, const real *p, int co, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		hvpcompd_ASL(asl, hv, p, co);
@@ -1387,8 +1398,12 @@ hvpcompde_ASL(ASL *asl, real *hv, const real *p, int co, fint *nerror)
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		hvpcompd_ASL(asl, hv, p, co);
 	*Jp = Jsave;
@@ -1445,8 +1460,10 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 		}
 	no = -1 - co;
 	if (co >= 0) {
-		if (co >= nlc)
+		if (co >= nlc) {
+			asl->i.x_known = oxk;
 			return 0;
+			}
 		f = asl->P.cps + co;
 		if (asl->i.ncxval[co] != nx)
 			conpival_ASL(a, co, Lastx, 0);
@@ -1476,8 +1493,10 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 			}
 		}
 	else {
-		if (no >= nlo)
+		if (no >= nlo) {
+			asl->i.x_known = oxk;
 			return 0;
+			}
 		f = asl->P.ops + no;
 		if (asl->i.noxval[no] != nx)
 			objpval_ASL(a, no, Lastx, 0);
@@ -1583,6 +1602,7 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 		}
 	if (p0)
 		del_mblk(kp, p0);
+	asl->i.x_known = oxk;	/* x was not known to the caller */
 	return rv;
 	}
 
@@ -1593,6 +1613,7 @@ hvpcomps_ASL(ASL *a, real *hv, const real *p, int co, varno_t nz, varno_t *z)
 hvpcompse_ASL(ASL *asl, real *hv, const real *p, int co, varno_t nz, varno_t *z, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 	varno_t rv;
 
 	if (!nerror)	/* as without nerror: an error ends the run */
@@ -1602,8 +1623,12 @@ hvpcompse_ASL(ASL *asl, real *hv, const real *p, int co, varno_t nz, varno_t *z,
 	*Jp = &b;
 	*nerror = 0;
 	rv = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		rv = hvpcomps_ASL(asl, hv, p, co, nz, z);
 	*Jp = Jsave;

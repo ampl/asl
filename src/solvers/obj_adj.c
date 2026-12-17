@@ -491,6 +491,7 @@ hvcomp_adj(ASL *asl, real *hv, const real *p, int no, const real *ow, const real
 hvcompe_adj(ASL *asl, real *hv, const real *p, int no, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	paradj(asl, &no, &ow, &y);
 	if (!nerror) {	/* as without nerror: an error ends the run */
@@ -501,8 +502,12 @@ hvcompe_adj(ASL *asl, real *hv, const real *p, int no, const real *ow, const rea
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		asl->p.Hvcomp_nomap(asl, hv, p, no, ow, y);
 	*Jp = Jsave;
@@ -519,6 +524,7 @@ hvinit_adj(ASL *asl, int hid_limit, int no, const real *ow, const real *y)
 hvinite_adj(ASL *asl, int hid_limit, int no, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	paradj(asl, &no, &ow, &y);
 	if (!nerror) {	/* as without nerror: an error ends the run */
@@ -529,8 +535,12 @@ hvinite_adj(ASL *asl, int hid_limit, int no, const real *ow, const real *y, fint
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		asl->p.Hvinit_nomap(asl, hid_limit, no, ow, y);
 	*Jp = Jsave;
@@ -547,6 +557,7 @@ duthes_adj(ASL *asl, real *H, int no, const real *ow, const real *y)
 duthese_adj(ASL *asl, real *H, int no, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	paradj(asl, &no, &ow, &y);
 	if (!nerror) {	/* as without nerror: an error ends the run */
@@ -557,8 +568,12 @@ duthese_adj(ASL *asl, real *H, int no, const real *ow, const real *y, fint *nerr
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		asl->p.Duthes_nomap(asl, H, no, ow, y);
 	*Jp = Jsave;
@@ -575,6 +590,7 @@ fulhes_adj(ASL *asl, real *H, fint LH, int no, const real *ow, const real *y)
 fulhese_adj(ASL *asl, real *H, fint LH, int no, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	paradj(asl, &no, &ow, &y);
 	if (!nerror) {	/* as without nerror: an error ends the run */
@@ -585,8 +601,12 @@ fulhese_adj(ASL *asl, real *H, fint LH, int no, const real *ow, const real *y, f
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		asl->p.Fulhes_nomap(asl, H, LH, no, ow, y);
 	*Jp = Jsave;
@@ -603,6 +623,7 @@ sphes_adj(ASL *asl, SputInfo **spi, real *H, int no, const real *ow, const real 
 sphese_adj(ASL *asl, SputInfo **spi, real *H, int no, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	paradj(asl, &no, &ow, &y);
 	if (!nerror) {	/* as without nerror: an error ends the run */
@@ -613,8 +634,12 @@ sphese_adj(ASL *asl, SputInfo **spi, real *H, int no, const real *ow, const real
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		asl->p.Sphes_nomap(asl, spi, H, no, ow, y);
 	*Jp = Jsave;

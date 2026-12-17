@@ -3,5 +3,7 @@
 #define MULT	2
 #define DIV	3
 #define UMINUS	16
-#define OPatan201 77
-#define OPatan210 78
+/* atan2 with one constant operand: the two entries after N_OPS */
+/* (opcode.hd) at the end of op_type.hd; 77 and 78 are unused (0) */
+#define OPatan201 91
+#define OPatan210 92

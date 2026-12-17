@@ -2784,8 +2784,16 @@ ewalk(Static *S, expr *e, int deriv)
 		case 2:	/* binary */
 			e->dL = 1.;
 			e->dR = dvalue[k];	/* for PLUS, MINUS, REM */
-			if (dvalue[k] == 11)
-				return;
+			if (dvalue[k] == 11) {
+				/* round, trunc, precision, div: piecewise constant, */
+				/* derivatives 0 as for FLOOR and CEIL; the operands */
+				/* are walked as usual, so that they get their */
+				/* evaluation routines (set at the end of ewalk) */
+				e->dL = e->dR = 0.;
+#ifdef PSHVREAD
+				e->dL2 = 0.;
+#endif
+				}
 			ewalk(S, e->L.e, deriv);
 			ewalk(S, e->R.e, deriv);
 			if (deriv)
@@ -2873,7 +2881,10 @@ ewalk(Static *S, expr *e, int deriv)
 			ewalk(S, L, deriv);
 			PSHV(rvif->Te = last_e;)
 			j = 0;
-			if (op == f_OPNUM || L->a == noa) {
+			/* Without deriv (an if inside a condition) the branch gets no
+			 * relo either; derpadjust still remaps Tv and Fv of every if
+			 * on if2list, so they must not be left unset. */
+			if (op == f_OPNUM || L->a == noa || !deriv) {
 				rvif->dT = dsave;
 				rvif->Tv.i = noa;
 				}
@@ -2887,7 +2898,7 @@ ewalk(Static *S, expr *e, int deriv)
 			PSHV(last_e = 0;)
 			ewalk(S, L, deriv);
 			PSHV(rvif->Fe = last_e;)
-			if (op == f_OPNUM || L->a == noa) {
+			if (op == f_OPNUM || L->a == noa || !deriv) {
 				rvif->dF = dsave;
 				rvif->Fv.i = noa;
 				}

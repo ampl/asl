@@ -1327,6 +1327,7 @@ sphes_ASL(ASL *a, SputInfo **pspi, real *H, int nobj, const real *ow, const real
 sphese_ASL(ASL *asl, SputInfo **spi, real *H, int nobj, const real *ow, const real *y, fint *nerror)
 {
 	Jmp_buf **Jp, *Jsave, b;
+	int xk;
 
 	if (!nerror) {	/* as without nerror: an error ends the run */
 		sphes_ASL(asl, spi, H, nobj, ow, y);
@@ -1336,8 +1337,12 @@ sphese_ASL(ASL *asl, SputInfo **spi, real *H, int nobj, const real *ow, const re
 	Jsave = *Jp;
 	*Jp = &b;
 	*nerror = 0;
-	if (setjmp(b.jb))
+	xk = asl->i.x_known;	/* the caller's x-known state */
+	if (setjmp(b.jb)) {
 		*nerror = 1;
+		if (!xk)	/* x not left known by the interrupted call */
+			asl->i.x_known = 0;
+		}
 	else
 		sphes_ASL(asl, spi, H, nobj, ow, y);
 	*Jp = Jsave;

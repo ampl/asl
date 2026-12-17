@@ -181,9 +181,13 @@ new_expr(int opcode, expr *L, expr *R, int deriv)
 	rv->op = o;
 	rv->L.e = L;
 	rv->R.e = R;
+	/* as in fg_read.c: a node read without derivatives (deriv = 0, */
+	/* e.g. the operands of round, trunc, precision, div) has a = nv1, */
+	/* and its parent adds no derp for it */
+	rv->a = nv1;
 	if (deriv) {
-		L1 = L && L->op != f_OPNUM;
-		R1 = R && R->op != f_OPNUM;
+		L1 = L && L->op != f_OPNUM && L->a != nv1;
+		R1 = R && R->op != f_OPNUM && R->a != nv1;
 		if (L1 | R1) {
 			rv->a = lasta++;
 			if (L1)
@@ -452,12 +456,15 @@ eread(EdRead *R, int deriv)
 			return rv;
 
 		case 2:	/* binary */
-			if (dvalue[k] == 11)
-				deriv = 0;
 			L = eread(R, deriv);
 			rv = new_expr(k, L, eread(R, deriv), deriv);
 			rv->dL = 1.;
 			rv->dR = dvalue[k];	/* for PLUS, MINUS, REM */
+			if (dvalue[k] == 11)
+				/* round, trunc, precision, div: piecewise */
+				/* constant, derivatives 0 as for FLOOR, CEIL */
+				/* (new_expr set the second ones to 0) */
+				rv->dL = rv->dR = 0.;
 			if (rv->op == f_OP1POW)
 				/* f_OP1POW (rops2.c) takes its constant exponent from dR */
 				rv->dR = ((expr_n *)rv->R.e)->v;
@@ -1409,7 +1416,7 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 	char fname[128];
 	expr_v *e;
 	func_info *fi;
-	int i, j, k, *ka, maxfwd1, nc, nc0, nc1, nco, ncom, nlcon, nlin;
+	int i, i1, j, k, *ka, maxfwd1, nc, nc0, nc1, nco, ncom, nlcon, nlin;
 	int nVread = 0;
 	char *Vseen = 0;	/* defined variables read */
 	int no, nv, nvc, nvo, nvr, nxv, readall;
@@ -1625,9 +1632,9 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 							if (Xscanf(R, "%d %lf",
 								&i, &t) != 2)
 								badline(R);
-							i = ka[i]++;
-							A_vals[i] = t;
-							A_rownos[i] = j;
+							i1 = ka[i]++;
+							A_vals[i1] = t;
+							A_rownos[i1] = j;
 							}
 						}
 					else {
@@ -1635,9 +1642,9 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 							if (Xscanf(R, "%d %lf",
 								&i, &t) != 2)
 								badline(R);
-							i = kaz[i]++;
-							A_vals[i] = t;
-							A_rownos[i] = j;
+							i1 = kaz[i]++;
+							A_vals[i1] = t;
+							A_rownos[i1] = j;
 							}
 						}
 					break;

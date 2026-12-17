@@ -478,7 +478,7 @@ getstub_ASL(ASL *asl, char ***pargv, Option_Info *oi)
 						oi->wantsol = 1;
 					continue;
 				case 'u':
-					if (!oi || !(oi->flags && ASL_OI_want_funcadd))
+					if (!oi || !(oi->flags & ASL_OI_want_funcadd))
 						break;
 					func_add(asl);
 					show_funcs();
