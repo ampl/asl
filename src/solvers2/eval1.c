@@ -1045,6 +1045,9 @@ eval1(int *o, EvalWorkspace *ew)
 		goto top;
 	  case nOPNUMBEROF:
 	  case nOPNUMBEROFs:	/* TEMPORARY */
+		/* o[1] result, o[2] = n operands in o[3] .. o[n+2]: */
+		/* count those after the first equal to the first; */
+		/* the operation takes n + 3 ints */
 		n = o[2];
 		t = w[o[3]];
 		j = 4;
@@ -2474,6 +2477,8 @@ jac1val_ew_ASL(EvalWorkspace *ew, const real *X, real *G, fint *nerror)
 	cm = asl->i.cmap;
 	j = n_conjac[0];
 	ew->co_index = cm ? cm[j] : j;
+	/* i: X is new.  x0_check1 comes first: it takes X and resets */
+	/* x0kind, and derivs_again works at the point it leaves in w. */
 	i = !(ew->x0kind & ASL_x_known) && x0_check1(ew,X);
 	if ((ew->x0kind & (ASL_noderiv_x | ASL_noderiv_c)) && ew->wantderiv)
 		derivs_again(ew, 0);

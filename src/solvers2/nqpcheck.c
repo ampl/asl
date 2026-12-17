@@ -1170,6 +1170,8 @@ mqpcheck_ASL(ASL *a, int co, fint **rowqp, Fint **colqp, real **delsqp)
 			free(SS._cterms);
 		free_blocks(S);
 		free(x);
+		/* -2 only for a division by zero: T may hold the terms */
+		/* of earlier elements when a later one is not quadratic */
 		return T && zerodiv ? -2L : -1L;
 		}
 

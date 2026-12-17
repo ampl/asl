@@ -306,7 +306,7 @@ deriv2_errchkw_ASL(EvalWorkspace *ew, int jv, int nobj, const real *ow, const re
 			if (ew == asl->i.Ew0)
 				jmp_check(asl->i.err_jmp_, R->jv);
 			if ((coi = k) >= nlc)
-				coi = nlc - k - 1;
+				coi = nlc - k - 1;	/* objective k - nlc: -(k - nlc) - 1 */
 			ew->co_index = coi;
 			ew->cv_index = R->dv;
 			repwhere_ASL(ew, R->jv);
