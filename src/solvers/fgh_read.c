@@ -1708,6 +1708,9 @@ fgh_read_ASL(ASL *a, FILE *nl, int flags)
 				/* for a variable counted as used by one constraint */
 				/* or objective (or the converse) would select the */
 				/* wrong expression array. */
+				/* Defined variables follow the n_var0 variables in */
+				/* the header's order comb, comc, como, comc1, como1: */
+				/* k >= n_var0 + combc + como is a comc1 or como1. */
 				if ((k >= a->i.n_var0 + combc + como) != (j != 0))
 					scream(R, ASL_readerr_corrupt,
 		"defined variable %d has owner %d, contrary to the header's common expression counts\n",

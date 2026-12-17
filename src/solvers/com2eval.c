@@ -261,7 +261,7 @@ hv_back(expr *e)
 				}
 			break;
 
-		case Hv_plterm:
+		case Hv_plterm:	/* second derivative 0: adO passes as aO */
 			e->R.e->aO += e->dL * e->aO;
 			e->R.e->adO += e->dL * e->adO;
 			break;
@@ -574,6 +574,10 @@ hv2comp_ASL(ASL *a, real *hv, const real *p, int nobj, const real *ow, const rea
 					yi *= *cscale++;
 				if (!(e = d0->ee)) {
 					if ((e = d0->e)->op != f_OPNUM) {
+						/* bare defined variable, zeroed by */
+						/* hv_fwd0: accumulate, as for the */
+						/* objectives, and pass it on to this */
+						/* constraint's own defined variables */
 						e->adO += yi;
 						if (d0->n_com1)
 							hv_back1(asl, d0);

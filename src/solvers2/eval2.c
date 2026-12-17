@@ -1610,6 +1610,9 @@ alignarg(more_if:)
 		goto top;
 	  case n_OPNUMBEROF:
 	  case n_OPNUMBEROFs:	/* TEMPORARY */
+		/* o[1] result, o[2] = n operands in o[3] .. o[n+2]: */
+		/* count those after the first equal to the first; */
+		/* the operation takes n + 3 ints */
 		n = o[2];
 		t = w[o[3]];
 		j = 4;

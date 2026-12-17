@@ -2194,7 +2194,7 @@ termwalk(Static *S, expr **ep, PSfind *p)
 	/* not counted in its size.  zc1 must stay zero (getgroup()). */
 	ncp = nzc - k;
 	r = r0 = (range *)rnz;
-	kr = -1;
+	kr = -1;	/* >= 0: r0 is new_mblk(kr), freed at done */
 	len = sizeof(range) + (ncp + nv0x + 2)*sizeof(int);
 	if ((char*)r0 + len > (char*)S->zc1)
 		r = r0 = (range *)new_mblk(kr = htcl(len));
@@ -4623,6 +4623,10 @@ pfg_read_ASL(ASL *a, FILE *nl, int flags)
 				if (Vseen[k - nvr]++)
 					scream(R, ASL_readerr_corrupt,
 						"defined variable %d is defined twice\n", k);
+				/* The owner j is not checked as in fg_read: */
+				/* pfg_read reads every defined variable alike */
+				/* and finds its users itself, so an owner that */
+				/* contradicts the header does no harm. */
 				cexp_read(R, k, nlin);
 				break;
 			case 'G':
