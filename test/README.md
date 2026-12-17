@@ -386,6 +386,42 @@ An infinity agrees only with the same infinity, and a NaN with nothing
 dumps hold 17 significant digits, so a reference read back is the value
 that was computed.
 
+## Before a release
+
+CI builds the libraries and runs this suite on every push. Before a
+release, check more, in proportion to what changed since the last
+release tag:
+
+1. **Full suite, more configurations.** Release and Debug, with
+   `-DBUILD_MT_LIBS=ON`, on Linux (GCC and Clang), Windows (MSVC and
+   MinGW) and macOS (with and without `-DUSE_OPENMP_MACOS=ON`). Only
+   tests labelled `known-failure` may fail. A known failure that now
+   passes means that its defect is fixed: remove its entry.
+2. **Sanitizers.** AddressSanitizer and UndefinedBehaviorSanitizer
+   (Clang or GCC; MSVC `/fsanitize=address`), and MemorySanitizer
+   where available. Treat every report as a defect unless it is
+   documented as known.
+3. **Variants a change touches**, even if no default build uses them:
+   `WANT_INFNAN`, threads without OpenMP (`MULTIPLE_THREADS`),
+   `ASL_OLD_DERIV_CHECK`.
+4. **Against the last release.** Build the release tag and the
+   candidate with the same compiler and run both suites. Every test that
+   the tag passes must pass with the candidate. Read the tests added
+   since the tag for the defects they fix.
+5. **Solvers.** Build a few solvers that use ASL with the candidate and
+   with the tag, run them on nonlinear models (also through any NL
+   writer you rely on), and compare statuses, objectives and solve
+   counts.
+6. **Speed and memory**, when readers or evaluators changed: time many
+   repeated evaluations (values, gradients, Jacobians, Hessians or
+   Hessian-vector products, threaded and serial) on large models with
+   both builds on a quiet machine, alternating the builds, and compare
+   ratios rather than absolute times. For memory, compare ASL's own
+   count of reader memory (`tot_M1z_bytes` after reading, exact and
+   repeatable) and the peak memory of the process.
+7. **Changelog.** List the user-visible changes and the defects fixed,
+   with the issues they close.
+
 ## Known failures
 
 A test that fails because of a library defect stays in the suite, with
