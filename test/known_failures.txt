@@ -363,6 +363,10 @@ scale.ind_acpf.asl-fg.conival
 scale.ind_acpf.asl-fgh.conival
 scale.ind_acpf.asl-pfgh.conival
 scale.ind_acpf.asl2-pfgh.conival
+scale.ind_barevar.asl-fg.conival
+scale.ind_barevar.asl-fgh.conival
+scale.ind_barevar.asl-pfgh.conival
+scale.ind_barevar.asl2-pfgh.conival
 scale.ind_cancel.asl-fg.conival
 scale.ind_cancel.asl-fgh.conival
 scale.ind_cancel.asl-pfgh.conival
@@ -1095,6 +1099,9 @@ scale.if_or_s2.asl2-pfgh.lag2
 scale.ind_acpf.asl-fgh.lag2
 scale.ind_acpf.asl-pfgh.lag2
 scale.ind_acpf.asl2-pfgh.lag2
+scale.ind_barevar.asl-fgh.lag2
+scale.ind_barevar.asl-pfgh.lag2
+scale.ind_barevar.asl2-pfgh.lag2
 scale.ind_cancel.asl-fgh.lag2
 scale.ind_cancel.asl-pfgh.lag2
 scale.ind_cancel.asl2-pfgh.lag2

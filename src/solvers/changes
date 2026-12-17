@@ -4000,3 +4000,10 @@ signpow(c,x), atan2(x,c) or atan2(c,x) with a constant c in an
 expression read without derivatives, such as the condition of an if
 or the argument of floor:  it took the constant operand, which these
 forms keep apart, for a second expression.
+
+20261218
+  fg_read.c, fgh_read.c:  a constraint or objective whose nonlinear
+part is a single variable (as AMPL writes x*exp(y*0) with presolve 0)
+got no derivative for that variable:  jacval, congrd and objgrd gave
+its linear coefficient (often 0) instead of that coefficient plus 1.
+The pfg and pfgh readers and the solvers2 readers were right.

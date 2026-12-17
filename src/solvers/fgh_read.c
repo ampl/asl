@@ -960,6 +960,13 @@ co_read(EdRead *R, cde *d, int wd)
 	last_e = 0;
 	d->e = eread(R, wd);
 	d->ee = last_e;
+	/* A nonlinear part that is a bare variable (e.g. x*exp(0*y) */
+	/* written with presolve 0) has no operation that would make */
+	/* a derp: give it one with derivative 1, as cexp_read does. */
+	/* e->a < nv1 excludes defined variables, whose derps exist. */
+	/* The Hessian walks d->ee, which stays empty: no 2nd derivs. */
+	if (wd && d->e->op == f_OPVARVAL && d->e->a < nv1)
+		new_derp(d->e->a, lasta++, &edagread_one);
 	alen = lasta - lasta0;
 	if (imap_len < lasta)
 		imap_alloc();
