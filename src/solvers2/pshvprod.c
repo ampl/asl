@@ -1067,7 +1067,7 @@ hfg_fwd(Ops *O, real *w)
 		case OPMAXLISTalign:
 #endif
 			r = (Eresult*)&w[o[2]];
-			r->aO = 0.;
+			r->aO = 0.;	/* continue skips the clearing below */
 			if (!(mmp = *(Minmaxptrs**)&w[o[2]+4]))
 				return 1;	/* never evaluated */
 			if (!(o = mmp->f))
@@ -1136,8 +1136,8 @@ alignarg(more_func:)
 
 		case OPGOTOF2:
 		case OPGOTOF2n:
-			if (!(o = *(int**)(o+1)))
-				return 0;
+			if (!(o = *(int**)(o+1)))	/* as in hv_fwd: */
+				return 0;	/* a null link ends the chain */
 			continue;
 
 		case OPVARREF:	/* plain-variable operand of min/max */
@@ -1160,8 +1160,8 @@ alignarg(more_func:)
 
 		case OPGOTOF2align:
 		case OPGOTOF2nalign:
-			if (!(o = *(int**)(o+2)))
-				return 0;
+			if (!(o = *(int**)(o+2)))	/* as in hv_fwd: */
+				return 0;	/* a null link ends the chain */
 			continue;
 
 		case OP_NEXTBLKalign:
@@ -2978,7 +2978,7 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		}
 	if (co >= 0) {
 		if (co >= nlc) {
-			if (!(oxk & ASL_x_known))
+			if (!(oxk & ASL_x_known))	/* as at the end */
 				ew->x0kind &= ~ASL_x_known;
 			return;
 			}
@@ -3009,7 +3009,7 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 	else {
 		no = -1 - co;
 		if (no >= nlo) {
-			if (!(oxk & ASL_x_known))
+			if (!(oxk & ASL_x_known))	/* as at the end */
 				ew->x0kind &= ~ASL_x_known;
 			return;
 			}
@@ -3155,8 +3155,8 @@ hvpcompd_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co)
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
-	if (!(oxk & ASL_x_known))
-		ew->x0kind &= ~ASL_x_known;
+	if (!(oxk & ASL_x_known))	/* x was not known to the caller: */
+		ew->x0kind &= ~ASL_x_known;	/* do not leave it known */
 	}
 
 /* Variant of hvpcompd_ew_ASL that has a final nerror argument, working
@@ -3258,7 +3258,7 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 	no = -1 - co;
 	if (co >= 0) {
 		if (co >= nlc) {
-			if (!(oxk & ASL_x_known))
+			if (!(oxk & ASL_x_known))	/* as at the end */
 				ew->x0kind &= ~ASL_x_known;
 			return 0;
 			}
@@ -3288,7 +3288,7 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		}
 	else {
 		if (no >= nlo) {
-			if (!(oxk & ASL_x_known))
+			if (!(oxk & ASL_x_known))	/* as at the end */
 				ew->x0kind &= ~ASL_x_known;
 			return 0;
 			}
@@ -3471,8 +3471,8 @@ hvpcomps_ew_ASL(EvalWorkspace *ew, real *hv, const real *p, int co, varno_t nz, 
 		del_mblk(p0);
 	if (dlfree)
 		del_mblk(dl);
-	if (!(oxk & ASL_x_known))
-		ew->x0kind &= ~ASL_x_known;
+	if (!(oxk & ASL_x_known))	/* x was not known to the caller: */
+		ew->x0kind &= ~ASL_x_known;	/* do not leave it known */
 	return rv;
 	}
 
