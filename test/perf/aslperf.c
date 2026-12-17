@@ -49,6 +49,29 @@
  * point.  Memory: process peaks (they only grow) and live heap after
  * read and at the end, in MB; asl_m1_bytes is the library's own count
  * of M1alloc bytes (tot_M1z_bytes), exact.
+ *
+ * Design (what a reader of the numbers relies on):
+ * - One process measures one library, reader and model.  Process peaks
+ *   only grow, and the library keeps state between calls (the last
+ *   point, Hessian structures), so a second model or reader in the same
+ *   process would change both.  A runner starts one process per case
+ *   and interleaves the builds; times are compared only between two
+ *   builds of the same case (library, reader, model, op, threads), not
+ *   between readers or libraries, which do different work.
+ * - Calls alternate two points x0 and x1 (and two directions and sets
+ *   of weights).  ASL keeps the results at the last point, so a call
+ *   that repeats it would time a lookup; the alternation runs on across
+ *   batches, so that also one call per batch computes.  Op x times the
+ *   reuse on purpose: every call is at x0.
+ * - Calibration: the calls per batch double from 1 until a batch takes
+ *   min_ms, so that the clock's resolution and the loop are small
+ *   against a batch.  These batches are the warm-up (page faults, work
+ *   arrays allocated at the first call).  ASLPERF_REPS replaces them, so
+ *   that two builds can time the same calls.
+ * - Per op the minimum over the batches is the least disturbed time;
+ *   the median and maximum show how noisy the machine was.
+ * - The checksum comes from one more, untimed call at x0: a build that
+ *   is faster but computes something else shows a different checksum.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -135,6 +158,8 @@ print_mb(const char *key, double bytes)
 		printf(" %s=%.1f", key, bytes/1048576.);
 	}
 
+/* MEM line; only between ops, never in a timed section: the heap walk */
+/* takes milliseconds on large models */
  static void
 print_mem(ASL *asl, const char *phase)
 {
@@ -271,7 +296,9 @@ per_row(ASL *asl, int op, real *x)
 
 /* one call of op number k: odd k at x1 (direction p1, weights ya and */
 /* ow1), even k at x0 (p0, y, ow0); returns the objective value for o, */
-/* else 0 */
+/* else 0.  x stays at x0 by intent: it times the reuse of the results */
+/* at the last point.  h keeps the point of hvinit and alternates only */
+/* the direction: hvcomp works at the point of the last hvinit. */
  static real
 call_op(ASL *asl, int op, long k)
 {
@@ -404,7 +431,10 @@ cmpd(const void *a, const void *b)
 	return x < z ? -1 : x > z;
 	}
 
-/* calibrate reps (warm-up), then nbatch batches; print one OP line */
+/* calibrate reps (warm-up; capped at 2^30 calls for ops too fast to */
+/* reach min_ms), then nbatch batches; print one OP line.  CPU time is */
+/* taken over all timed batches together: its resolution is coarse */
+/* (about 15.6 ms on Windows). */
  static void
 time_op(ASL *asl, int op, const char *name)
 {
@@ -516,6 +546,9 @@ check_ihd0(ASL *asl)
 		"rdiff=%.3g\n", lim, s0, s1, d/m);
 	}
 
+/* r: three complete reads, the fastest one reported.  It runs after */
+/* MEM phase=end, so that the extra reads do not change the memory */
+/* reported for the model read once. */
  static void
 time_read(void)
 {
@@ -569,6 +602,10 @@ op_applies(ASL *asl, int op)
 	return 1;
 	}
 
+/* time the ops in the order given; nm maps a letter to the name in */
+/* the OP line ("o" "objval\0" ...).  r is left to main (after MEM */
+/* end), S has its own timing, unknown letters and ops without what */
+/* they evaluate are skipped. */
  static void
 run_ops(ASL *asl, const char *ops)
 {

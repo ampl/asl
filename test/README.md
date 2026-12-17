@@ -420,7 +420,9 @@ release tag:
    both builds on a quiet machine, alternating the builds, and compare
    ratios rather than absolute times. For memory, compare ASL's own
    count of reader memory (`tot_M1z_bytes` after reading, exact and
-   repeatable) and the peak memory of the process.
+   repeatable) and the peak memory of the process. The driver `aslperf`
+   (`-DASL_TEST_PERF=ON`) does both; [perf/README.md](perf/README.md)
+   describes it and how to compare two builds.
 7. **Changelog.** List the user-visible changes and the defects fixed,
    with the issues they close.
 

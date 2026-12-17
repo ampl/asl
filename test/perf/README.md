@@ -208,7 +208,8 @@ three).
 
 `DONE rc=0`: the last line of a complete run.
 
-Example (solvers2 `pfgh` on `m1` with `N = 50000`, abridged):
+Example (solvers2 `pfgh` on `m1` with `N = 50000`, abridged: lines of
+other ops and the later keys of `PERF` left out):
 
 ```text
 PERF platform=windows lib=asl2 reader=pfgh nvar=50003 ncon=50000 nobj=1 nzc=200000 threads=0
@@ -265,6 +266,29 @@ ampl: write gm1_1e5;         # m1_1e5.nl
 Generated NL files are not committed (`m1` with `N = 1e5` is 14 MB).
 
 ## Comparing builds
+
+What is compared: one case, the same library, reader, model, op and
+thread settings, in two builds of ASL (a candidate and a reference such
+as the last release), each with a driver compiled from the same
+`aslperf.c`. Readers and libraries are not compared with each other:
+they do different work (`pfgh` sets up partially separable structures
+that `fg` does not), so each is compared only with itself in the other
+build. The checksums and `asl_m1_bytes` tell whether the two builds
+computed and allocated the same; the times, whether they took as long.
+
+A comparison by hand, one case (with `REF` and `CAND` the two driver
+directories; a runner that follows the rules below automates this):
+
+```sh
+$REF/aslperf-asl2 m1 pfgh ogcjh 7 50 > ref.1   # note reps= of each OP line
+ASLPERF_REPS=o=32,g=32,c=16,j=16,h=8 $CAND/aslperf-asl2 m1 pfgh ogcjh 7 50 > cand.1
+# repeat both, alternating which goes first, 5 or more times
+```
+
+Then compare per op the `min_us` of the pairs, `asl_m1_bytes` and
+`nerror` exactly, and `checksum` exactly for serial runs (threaded sums
+may differ in the last digits). The `reps` values above are only an
+example: use those the reference printed.
 
 Measure on a machine that runs nothing else, and compare builds measured
 in the same session, never against stored times:

@@ -6,6 +6,20 @@
  * process gives that reader's peak), the current private usage, and the
  * bytes the C heap holds now (live allocations), in bytes.  A value the
  * platform does not provide is reported as -1.
+ *
+ * Caveats, so that values are compared only within one platform:
+ * - process CPU time on Windows has the scheduler's resolution (about
+ *   15.6 ms), so it suits whole timed sections, not single calls;
+ * - peak_rss and cur_private depend on what the system trims or shares
+ *   (Linux and macOS: resident set, shared pages included); the heap
+ *   and commit counts are steadier;
+ * - heap_live counts what the C library's malloc holds: on Windows the
+ *   blocks of the process heap (the UCRT heap; other heaps are not
+ *   counted), on Linux mallinfo2 (glibc 2.33 and later, else -1), on
+ *   macOS all malloc zones.  Each counts its own overhead, so
+ *   the values differ between platforms for the same allocations;
+ * - perf_mem with walk_heap walks the heap (Windows) and takes
+ *   milliseconds on large models: call it outside timed sections.
  */
 #ifndef PERFMETER_H
 #define PERFMETER_H
