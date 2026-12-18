@@ -105,6 +105,27 @@ rcompj(const void *a, const void *b, void *v)
 #define introuble2(who, a, b, jv) introuble2_ASL(ew, who, a, b, jv)
 #define zero_div(L,s) zero_div_ASL(ew, L, s)
 
+/* With want_deriv = 0, eval1 skips the partial derivatives of pow
+ * and signpow other than a square, the elementary functions other
+ * than exp, and imported functions (those that compute them under
+ * Partials); the other operations store theirs anyway (squares, also
+ * signpow(x,2), exp, whose partial is its value, saturated tanh,
+ * which stores 0) or need none (sums, products).
+ * Partials says whether to compute them and, when it says no,
+ * records in x0kind that some were skipped (ASL_partials_skipped).  The
+ * value routines clear that bit before an evaluation and test it after:
+ * an evaluation that skipped nothing left in w what one with partials
+ * would, so the derivative routines may reuse it (see derivs_again). */
+#define Partials (wd || skipped_partials(ew))
+
+ static int
+skipped_partials(EvalWorkspace *ew)
+{
+	ew->x0kind |= ASL_partials_skipped;
+	return 0;
+	}
+
+
  static real
 eval1(int *o, EvalWorkspace *ew)
 {
@@ -228,14 +249,14 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 			if (!L && R < 0.) {
 				errno_set(0);
-				if (wd)
+				if (Partials)
 					w[i] = w[i+1] = w[i+2] = Infinity;
 				return w[i] = Infinity;
 				}
 #endif
 			introuble2("pow",L,R,1);
 			}
-		if (wd) {
+		if (Partials) {
 			if (L > 0.)
 				w[i+1] = R * (rv.d/L);
 			else if (L != 0.) {
@@ -264,14 +285,14 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 			if (!L && R < 0.) {
 				errno_set(0);
-				if (wd)
+				if (Partials)
 					w[i] = w[i+1] = Infinity;
 				return w[i] = Infinity;
 				}
 #endif
 			goto bad;
 			}
-		if (wd) {
+		if (Partials) {
 			if (L > 0.)
 				w[i+1] = log(L) * rv.d;
 			else if (L != 0.)
@@ -297,14 +318,14 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 			if (!L && R < 0.) {
 				errno_set(0);
-				if (wd)
+				if (Partials)
 					w[i] = w[i+1] = w[i+2] = Infinity;
 				return w[i] = Infinity;
 				}
 #endif
 			introuble2("pow",L,R,1);
 			}
-		if (wd) {
+		if (Partials) {
 			if (L > 0.) {
 				w[i+1] = R * (rv.d/L);
 				w[i+2] = log(L) * rv.d;
@@ -338,14 +359,14 @@ eval1(int *o, EvalWorkspace *ew)
 #ifdef WANT_INFNAN
 			if (!L && R < 0.) {
 				errno_set(0);
-				if (wd)
+				if (Partials)
 					w[i] = w[i+1] = w[i+2] = Infinity;
 				return w[i] = Infinity;
 				}
 #endif
 			introuble2("pow",L,R,1);
 			}
-		if (wd) {
+		if (Partials) {
 			if (L != 0.)
 				w[i+1] = R * (rv.d/L);
 			else {
@@ -575,7 +596,7 @@ eval1(int *o, EvalWorkspace *ew)
 			rv.d = tanh(t);
 			if (errchk(rv))
 				introuble("tanh",t,1);
-			if (wd) {
+			if (Partials) {
 				tv.d = cosh(t);
 				if (errchk(tv))
 					introuble("tanh'", t, 2);
@@ -600,7 +621,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("tan",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			tv.d = cos(t);
 			if (errchk(tv) || !tv.d)
 				introuble("tan'", t, 2);
@@ -632,7 +653,7 @@ eval1(int *o, EvalWorkspace *ew)
 		rv.d = sqrt(t);
 		if (errchk(rv))
 			goto badsqrt;
-		if (wd) {
+		if (Partials) {
 			if (rv.d <= 0.)
 				introuble("sqrt'",t,2);
 			else
@@ -653,7 +674,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("sinh",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			tv.d = cosh(t);
 			if (errchk(tv))
 				introuble("sinh'", t, 2);
@@ -674,7 +695,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("sin",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			tv.d = cos(t);
 			if (errchk(tv))
 				introuble("sin'", t, 2);
@@ -695,7 +716,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("log10",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			if (!Le10)
 				Le10 = 1. / log(10.);
 			w[i+1] = Le10 / t;
@@ -715,7 +736,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("log",t,1);
 		i = o[1];
-		if (wd)
+		if (Partials)
 			w[i+1] = 1. / t;
 		w[i] = rv.d;
 		o += 3;
@@ -745,7 +766,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("cosh",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			tv.d = sinh(t);
 			if (errchk(tv))
 				introuble("cosh'", t, 2);
@@ -766,7 +787,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("cos",t,1);
 		i = o[1];
-		if (wd) {
+		if (Partials) {
 			tv.d = sin(t);
 			if (errchk(tv))
 				introuble("cos'", t, 2);
@@ -797,7 +818,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			goto bad_atan;
 		w[i = o[1]] = rv.d;
-		if (wd)
+		if (Partials)
 			w[i+1] = 1. / (1. - t*t);
 		o += 3;
 		goto top;
@@ -813,7 +834,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if ((t = L) < 0.)
 				t = -t;
 			if ((t1 = R) < 0.)
@@ -836,7 +857,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if ((t = L) < 0.)
 				t = -t;
 			if ((t1 = R) < 0.)
@@ -859,7 +880,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("atan2",L,R,1);
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if ((t = L) < 0.)
 				t = -t;
 			if ((t1 = R) < 0.)
@@ -891,7 +912,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("atan",t,1);
 		i = o[1];
-		if (wd)
+		if (Partials)
 			w[i+1] = 1. / (1. + t*t);
 		w[i] = rv.d;
 		o += 3;
@@ -918,7 +939,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (sign)
 			rv.d = -rv.d;
 		w[i = o[1]] = rv.d;
-		if (wd)
+		if (Partials)
 			w[i+1] = 1. / t1;
 		o += 3;
 		goto top;
@@ -934,7 +955,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("asin",t,1);
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if ((t1 = 1. - t*t) <= 0.)
 				introuble("asin'",t,2);
 			w[i+1] = 1. / sqrt(t1);
@@ -961,7 +982,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			goto bad_acosh;
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if (t1 <= 0.)
 				introuble("acosh'",t,2);
 			w[i+1] = 1. / t1;
@@ -980,7 +1001,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble("acos",t,1);
 		w[i = o[1]] = rv.d;
-		if (wd) {
+		if (Partials) {
 			if ((t1 = 1. - t*t) <= 0.)
 				introuble("acos'",t,2);
 			w[i+1] = -1. / sqrt(t1);
@@ -1218,7 +1239,7 @@ eval1(int *o, EvalWorkspace *ew)
 #endif
 			introuble2("pow",L,R,1);
 			}
-		if (wd) {
+		if (Partials) {
 			t = rp[1];
 			if (L > 0.)
 				t *= rv.d;
@@ -1286,7 +1307,7 @@ eval1(int *o, EvalWorkspace *ew)
 			}
 		if (L < 0.)
 			rv.d = -rv.d;
-		if (wd)
+		if (Partials)
 			t = rp[1] * rv.d;
 #ifdef WANT_INFNAN
  csignpow_store:
@@ -1301,7 +1322,7 @@ eval1(int *o, EvalWorkspace *ew)
 		goto more_func;
 
 	  case OPFUNCALL1:
-		wdf = wd;
+		wdf = Partials;
  more_func:
 		k = o[1];
 		al = ew->al + o[2];
@@ -1390,7 +1411,7 @@ eval1(int *o, EvalWorkspace *ew)
 		else
 			t = 1. / (1. + t1);
 		i = o[1];
-		if (wd)
+		if (Partials)
 			w[i+1] = (t*t1) * t;
 		w[i] = t;
 		o += 3;
@@ -1457,7 +1478,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
  spz2:	/* zero base: no return, the rest of the expression follows */
-		if (wd) {
+		if (Partials) {
 			if (t0 > 0.)
 				w[i+1] = R * (rv.d/L);
 			else if (L != 0.)
@@ -1505,7 +1526,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
  spz3:	/* zero base: no return, the rest of the expression follows */
-		if (wd) {
+		if (Partials) {
 			if (t0 > 0.) {
 				t1 = log(t0);
 				w[i+1] = t1 * rv.d;
@@ -1554,7 +1575,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
  spz4:	/* zero base: no return, the rest of the expression follows */
-		if (wd) {
+		if (Partials) {
 			if (t0 > 0.) {
 				t1 = log(t0);
 				w[i+1] = R * (rv.d/L);
@@ -1610,7 +1631,7 @@ eval1(int *o, EvalWorkspace *ew)
 		if (errchk(rv))
 			introuble2("signpow",L,R,1);
  spz5:	/* zero base: no return, the rest of the expression follows */
-		if (wd) {
+		if (Partials) {
 			if (L != 0.)
 				w[i+1] = R * (rv.d/L);
 			else {
@@ -1645,6 +1666,7 @@ comeval(EvalWorkspace *ew, int i, int ie)
 	ASL_fg *asl;
 	cexp *ce, *cx0;
 	int *o;
+	int had, r;
 	lincoef *lc, *lce;
 	linpart *lp;
 	real *dv, t, *w;
@@ -1653,9 +1675,17 @@ comeval(EvalWorkspace *ew, int i, int ie)
 	cx0 = cexps;
 	w = ew->w;
 	dv = (real*)ew->dv;
-	if (!ew->wantderiv)	/* no partials: see derivs_again() */
-		ew->x0kind |= i < comb ? ASL_noderiv_x
+	r = had = 0;
+	if (!ew->wantderiv) {	/* partials may be skipped: see derivs_again() */
+		r = i < comb ? ASL_noderiv_x
 			: i < combc ? ASL_noderiv_c : ASL_noderiv_o;
+		/* had: the range was already marked at this x (an */
+		/* earlier evaluation of it skipped partials or ended */
+		/* by an error); this one cannot take that mark away */
+		had = ew->x0kind & r;
+		/* r set before the loop: kept if an error ends it */
+		ew->x0kind = (ew->x0kind | r) & ~ASL_partials_skipped;
+		}
 	do {
 		ce = cx0 + i;
 		o = ce->o.e;
@@ -1674,6 +1704,8 @@ comeval(EvalWorkspace *ew, int i, int ie)
 		dv[i] = t;
 		} while(++i < ie);
 	ew->cv_index = 0;
+	if (r && !had && !(ew->x0kind & ASL_partials_skipped))
+		ew->x0kind &= ~r;	/* nothing skipped: partials complete */
 	}
 
  static void
@@ -1852,22 +1884,34 @@ x0_check1(EvalWorkspace *ew, const real *X)
 
 /* Called by the derivative routines when shared defined variables at
  * Lastx were computed with want_deriv = 0 and want_deriv is now
- * nonzero: their partial derivatives are missing.  comeval records
- * this per range (set by a value call in a solver's function-only
- * step): ASL_noderiv_x for those used by all functions (comb),
- * ASL_noderiv_c for those used only by the constraints (comb to combc),
- * ASL_noderiv_o for those used only by the objectives (combc to
- * ncom0).  Compute them again with partials, at most once per x: the
- * comb range and the caller's own side (obj nonzero: the objectives'),
- * each if marked; the other side is left for its own derivative
- * routines, so that an error there is not reported by a function that
- * does not use it.  The funnels follow.  w holds x, so the caller's X
- * is not used.  The caller sets ew->co_index to the function it
- * serves, under which a derivative error in a shared variable is
- * recorded.  After an error here, the bits stay set and the next call
- * at x computes them again.  Objectives and constraints evaluated with
- * want_deriv = 0 are not recorded as evaluated (noxval, ncxval,
- * ASL_have_conval), so the derivative routines evaluate them again. */
+ * nonzero, and that evaluation skipped partial derivatives (see
+ * Partials): they are missing.  comeval records this per range (set
+ * by a value call in a solver's function-only step; a range whose
+ * evaluation skipped nothing is not marked): ASL_noderiv_x for those
+ * used by all functions (comb), ASL_noderiv_c for those used only by
+ * the constraints (comb to combc), ASL_noderiv_o for those used only
+ * by the objectives (combc to ncom0).  Compute them again with
+ * partials, at most once per x: the comb range and the caller's own
+ * side (obj nonzero: the objectives'), each if marked; the other side
+ * is left for its own derivative routines, so that an error there is
+ * not reported by a function that does not use it.  The funnels
+ * follow.  w holds x, so the caller's X is not used.  The caller
+ * sets ew->co_index to the function it serves, under which a
+ * derivative error in a shared variable is recorded.  After an error
+ * here, the bits stay set and the next call at x computes them
+ * again.  Objectives and constraints whose evaluation with
+ * want_deriv = 0 skipped partials are not recorded as evaluated
+ * (noxval, ncxval, ASL_have_conval), so the derivative routines
+ * evaluate them again; the others are, as with want_deriv nonzero,
+ * since w then holds all their partials.  ASL_have_conval
+ * covers all rows of a conval call: if one row skipped partials,
+ * jac1val evaluates every row of n_conjac again, while con1grd
+ * evaluates only a row that skipped some (ncxval).
+ * All of this assumes want_deriv nonzero at the derivative call, as
+ * the derivative routines require: called with want_deriv = 0, they
+ * do not come here, and an evaluation of their own (at a new x, or
+ * again after a value call that skipped partials) skips the same
+ * partials, so their results are wrong and no error is reported. */
  static void
 derivs_again(EvalWorkspace *ew, int obj)
 {
@@ -1947,6 +1991,7 @@ obj1val_ew_ASL(EvalWorkspace *ew, int nobj, const real *X, fint *nerror)
 			comeval(ew, combc, ncom0);
 		ew->x0kind &= ~ASL_need_objcom;
 		}
+	ew->x0kind &= ~ASL_partials_skipped;
 	if ((c1 = asl->i.o_cexp1st_) && (nc1 = c1[nobj+1] - c1[nobj]))
 		com1eval(ew, c1[nobj], nc1);
 	d = obj_de + nobj;
@@ -1956,7 +2001,7 @@ obj1val_ew_ASL(EvalWorkspace *ew, int nobj, const real *X, fint *nerror)
 	else
 		f = eval1(o, ew);
 	ew->noxval[nobj] = ew->nxval;
-	if (!ew->wantderiv)	/* no partials: not evaluated for obj1grd */
+	if (ew->x0kind & ASL_partials_skipped)	/* not evaluated for obj1grd */
 		ew->noxval[nobj] = ew->nxval - 1;
 	kv = 0;
 	vmi = 0;
@@ -2023,6 +2068,7 @@ con1ival_ew_ASL(EvalWorkspace *ew, int ncon, const real *X, fint *nerror)
 			comeval(ew, comb, combc);
 		ew->x0kind &= ~ASL_need_concom;
 		}
+	ew->x0kind &= ~ASL_partials_skipped;
 	if ((c1 = asl->i.c_cexp1st_) && (nc1 = c1[ncon+1] - c1[ncon]))
 		com1eval(ew, c1[ncon], nc1);
 	d = con_de + ncon;
@@ -2032,7 +2078,7 @@ con1ival_ew_ASL(EvalWorkspace *ew, int ncon, const real *X, fint *nerror)
 	else
 		f = eval1(o, ew);
 	ew->ncxval[ncon] = ew->nxval;
-	if (!ew->wantderiv) {	/* no partials: not evaluated for con1grd */
+	if (ew->x0kind & ASL_partials_skipped) { /* not evaluated for con1grd */
 		ew->ncxval[ncon] = ew->nxval - 1;
 		ew->x0kind &= ~ASL_have_conval;
 		}
@@ -2082,7 +2128,7 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 	Jmp_buf err_jmp0, *Jsave;
 	cde *d, *d0;
 	cgrad *gr, **gr0;
-	int *c1, *cm, i, j, j1, k, kv, nc1, *o, *vmi;
+	int *c1, *cm, i, j, j1, k, kv, nc1, *o, skipped, *vmi;
 	real *cscale, f, *vscale, *w;
 
 	asl = (ASL_fg *)ew->asl;
@@ -2121,12 +2167,14 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 	if (!(gr0 = asl->i.Cgrad0))
 		asl->i.Cgrad0 = gr0 = asl->i.Cgrad_;
 	w = ew->w;
+	skipped = 0;
 	for(; j < k; ++j) {
 		i = j;
 		if (cm)
 			i = cm[j];
 		ew->co_index = i;
 		d = d0 + i;
+		ew->x0kind &= ~ASL_partials_skipped;
 		if (c1 && (nc1 = c1[i+1] - c1[i]))
 			com1eval(ew, c1[i], nc1);
 		o = d->o.e;
@@ -2134,8 +2182,17 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f = w[o[1]];
 		else
 			f = eval1(o, ew);
-		if (!ew->wantderiv)	/* no partials: not evaluated for con1grd */
+		if (ew->x0kind & ASL_partials_skipped) {
+			/* not evaluated for con1grd, nor for jac1val: */
+			/* ASL_have_conval goes now, since an error in a */
+			/* later row jumps past the end of the loop and */
+			/* would leave it from an earlier call at this x */
 			ew->ncxval[i] = ew->nxval - 1;
+			ew->x0kind &= ~ASL_have_conval;
+			skipped = 1;
+			}
+		else	/* as by con1ival: con1grd may reuse the row */
+			ew->ncxval[i] = ew->nxval;
 		if (!F)
 			continue;
 		gr = gr0[i];
@@ -2164,10 +2221,11 @@ con1val_ew_ASL(EvalWorkspace *ew, const real *X, real *F, fint *nerror)
 			f *= cscale[j];
 		*F++ = f;
 		}
-	if (ew->wantderiv)
+	/* ASL_have_conval is not tied to the rows of n_conjac that */
+	/* set it: an error that skipped no partials leaves the bit */
+	/* of an earlier call with fewer rows (older, not handled). */
+	if (!skipped)	/* else cleared in the loop */
 		ew->x0kind |= ASL_have_conval;
-	else	/* no partials: not evaluated for jac1val, con1grd */
-		ew->x0kind &= ~ASL_have_conval;
  done:
 	ew->err_jmpw = Jsave;
 	}

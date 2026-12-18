@@ -14,6 +14,7 @@ feat/feat_qpnl1 20261125
 feat/feat_qpnl2 20261125
 feat/feat_rows 20261125
 feat/ind_acpf 20261204
+feat/ind_barevar 20261204
 feat/ind_cancel 20261204
 feat/ind_chain 20261204
 feat/ind_colloc 20261204
@@ -91,6 +92,7 @@ ops/op_atan2_fun 20261125
 ops/op_atan2_funcv 20261125
 ops/op_atan2_funsh 20261125
 ops/op_atan2_funvc 20261125
+ops/op_atan2_if 20261204
 ops/op_atan2_prod 20261125
 ops/op_atan2_sq 20261125
 ops/op_atan2_vc 20261125
@@ -189,6 +191,7 @@ ops/op_plterm_s1 20261125
 ops/op_plterm_s2 20261125
 ops/op_pow 20261125
 ops/op_pow_funfloor 20261125
+ops/op_pow_if 20261204
 ops/op_pow_s1 20261125
 ops/op_pow_s2 20261125
 ops/op_pow_ve 20261125
@@ -222,6 +225,7 @@ ops/op_signpow_funcv 20261125
 ops/op_signpow_funfloor 20261125
 ops/op_signpow_funsh 20261125
 ops/op_signpow_funvc 20261125
+ops/op_signpow_if 20261204
 ops/op_signpow_int 20261204
 ops/op_signpow_neg 20261125
 ops/op_signpow_negbase 20261125

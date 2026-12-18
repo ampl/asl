@@ -3593,8 +3593,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 	  case f_OPCPOW:
 	  case OPPOW:
 		if (!deriv) {
+			k1 = k;
 			k = n_OPPOW0;
-			goto mult0;
+			goto cmult0;
 			}
 		ia = ja = 0;
 		*deriv = 0;
@@ -3681,6 +3682,27 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			jca = rv + 4;
 			}
 		goto have_ijca;
+ cmult0:
+		/* No derivatives (e.g. in the condition of an if): operator */
+		/* k1 of the reader, k of the evaluator. The forms with a */
+		/* constant operand (new_expr) keep the constant in c and the */
+		/* other operand in L.e, and R.e is null: mult0 walked R.e and */
+		/* crashed. */
+		switch(k1) {
+		  case f_OP1POW:
+		  case f_OP1signpow:
+		  case OPatan210:
+			i = ewalk(S, e->L.e, 0, 0);
+			j = ((exprc*)e)->c;
+			goto bret0;
+		  case f_OPCPOW:
+		  case f_OPCsignpow:
+		  case OPatan201:
+			i = ((exprc*)e)->c;
+			j = ewalk(S, e->L.e, 0, 0);
+			goto bret0;
+		  }
+		goto mult0;
 	  case OPLESS:
 		k = n_OPLESS0;
 		if (!deriv)
@@ -3809,8 +3831,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 	  case OPatan210:
 	  case OP_atan2:
 		if (!deriv) {
+			k1 = k;
 			k = OP_atan20;
-			goto mult0;
+			goto cmult0;
 			}
 		ia = ja = 0;
 		*deriv = 0;
@@ -4526,8 +4549,9 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 	  case f_OPCsignpow:
 	  case OPsignpow:
 		if (!deriv) {
+			k1 = k;
 			k = n_OPsignpow0;
-			goto mult0;
+			goto cmult0;
 			}
 		ia = ja = 0;
 		*deriv = 0;

@@ -906,6 +906,13 @@ co_read(EdRead *R, cde *d, int *cexp1_end, int k, int **z, int wd)
 	d += k;
 	d->e = eread(R, wd);
 #ifndef Just_Linear
+	/* A nonlinear part that is a bare variable (e.g. x*exp(0*y) */
+	/* written with presolve 0) has no operation that would make */
+	/* a derp: give it one with derivative 1, as cexp_read does. */
+	/* e->a < nv1 excludes defined variables, whose derps exist, */
+	/* and integer variables under skip_int_derivs (a == nv1). */
+	if (wd && d->e->op == f_OPVARVAL && d->e->a < nv1)
+		new_derp(S, d->e->a, lasta++, &edagread_one);
 	{	int alen;
 		alen = lasta - lasta0;
 		if (imap_len < lasta)

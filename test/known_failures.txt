@@ -363,6 +363,10 @@ scale.ind_acpf.asl-fg.conival
 scale.ind_acpf.asl-fgh.conival
 scale.ind_acpf.asl-pfgh.conival
 scale.ind_acpf.asl2-pfgh.conival
+scale.ind_barevar.asl-fg.conival
+scale.ind_barevar.asl-fgh.conival
+scale.ind_barevar.asl-pfgh.conival
+scale.ind_barevar.asl2-pfgh.conival
 scale.ind_cancel.asl-fg.conival
 scale.ind_cancel.asl-fgh.conival
 scale.ind_cancel.asl-pfgh.conival
@@ -505,6 +509,10 @@ scale.op_atan2_funvc.asl-fg.conival
 scale.op_atan2_funvc.asl-fgh.conival
 scale.op_atan2_funvc.asl-pfgh.conival
 scale.op_atan2_funvc.asl2-pfgh.conival
+scale.op_atan2_if.asl-fg.conival
+scale.op_atan2_if.asl-fgh.conival
+scale.op_atan2_if.asl-pfgh.conival
+scale.op_atan2_if.asl2-pfgh.conival
 scale.op_atan2_sq.asl-fg.conival
 scale.op_atan2_sq.asl-fgh.conival
 scale.op_atan2_sq.asl-pfgh.conival
@@ -785,6 +793,10 @@ scale.op_pow_funfloor.asl-fg.conival
 scale.op_pow_funfloor.asl-fgh.conival
 scale.op_pow_funfloor.asl-pfgh.conival
 scale.op_pow_funfloor.asl2-pfgh.conival
+scale.op_pow_if.asl-fg.conival
+scale.op_pow_if.asl-fgh.conival
+scale.op_pow_if.asl-pfgh.conival
+scale.op_pow_if.asl2-pfgh.conival
 scale.op_pow_s1.asl-fg.conival
 scale.op_pow_s1.asl-fgh.conival
 scale.op_pow_s1.asl-pfgh.conival
@@ -873,6 +885,10 @@ scale.op_signpow_funvc.asl-fg.conival
 scale.op_signpow_funvc.asl-fgh.conival
 scale.op_signpow_funvc.asl-pfgh.conival
 scale.op_signpow_funvc.asl2-pfgh.conival
+scale.op_signpow_if.asl-fg.conival
+scale.op_signpow_if.asl-fgh.conival
+scale.op_signpow_if.asl-pfgh.conival
+scale.op_signpow_if.asl2-pfgh.conival
 scale.op_signpow_int.asl-fg.conival
 scale.op_signpow_int.asl-fgh.conival
 scale.op_signpow_int.asl-pfgh.conival
@@ -1083,6 +1099,9 @@ scale.if_or_s2.asl2-pfgh.lag2
 scale.ind_acpf.asl-fgh.lag2
 scale.ind_acpf.asl-pfgh.lag2
 scale.ind_acpf.asl2-pfgh.lag2
+scale.ind_barevar.asl-fgh.lag2
+scale.ind_barevar.asl-pfgh.lag2
+scale.ind_barevar.asl2-pfgh.lag2
 scale.ind_cancel.asl-fgh.lag2
 scale.ind_cancel.asl-pfgh.lag2
 scale.ind_cancel.asl2-pfgh.lag2
@@ -1189,6 +1208,9 @@ scale.op_atan2_funsh.asl2-pfgh.lag2
 scale.op_atan2_funvc.asl-fgh.lag2
 scale.op_atan2_funvc.asl-pfgh.lag2
 scale.op_atan2_funvc.asl2-pfgh.lag2
+scale.op_atan2_if.asl-fgh.lag2
+scale.op_atan2_if.asl-pfgh.lag2
+scale.op_atan2_if.asl2-pfgh.lag2
 scale.op_atan2_sq.asl-fgh.lag2
 scale.op_atan2_sq.asl-pfgh.lag2
 scale.op_atan2_sq.asl2-pfgh.lag2
@@ -1381,6 +1403,9 @@ scale.op_pow.asl2-pfgh.lag2
 scale.op_pow_funfloor.asl-fgh.lag2
 scale.op_pow_funfloor.asl-pfgh.lag2
 scale.op_pow_funfloor.asl2-pfgh.lag2
+scale.op_pow_if.asl-fgh.lag2
+scale.op_pow_if.asl-pfgh.lag2
+scale.op_pow_if.asl2-pfgh.lag2
 scale.op_pow_s1.asl-fgh.lag2
 scale.op_pow_s1.asl-pfgh.lag2
 scale.op_pow_s1.asl2-pfgh.lag2
@@ -1447,6 +1472,9 @@ scale.op_signpow_funsh.asl2-pfgh.lag2
 scale.op_signpow_funvc.asl-fgh.lag2
 scale.op_signpow_funvc.asl-pfgh.lag2
 scale.op_signpow_funvc.asl2-pfgh.lag2
+scale.op_signpow_if.asl-fgh.lag2
+scale.op_signpow_if.asl-pfgh.lag2
+scale.op_signpow_if.asl2-pfgh.lag2
 scale.op_signpow_int.asl-fgh.lag2
 scale.op_signpow_int.asl-pfgh.lag2
 scale.op_signpow_int.asl2-pfgh.lag2

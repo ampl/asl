@@ -300,6 +300,29 @@ SINGLE_BINARY = {
 }
 SINGLE_BINARY_OPS = ('atan2', 'less', 'mod', 'intdiv', 'signpow')
 
+# The operators with forms of their own for a constant operand in
+# pfgh_read of solvers2, where it walks them without derivatives (it
+# crashed there): in the condition of an if and in the argument of floor
+# and ceil, a constant second operand, a constant first operand and (in
+# a condition) two variables.  The constant 0.2 and the threshold 0.6
+# separate the two operand orders in the whole box: x^0.2 >= 0.87 and
+# atan2(x, 0.2) >= 1.19, but 0.2^x <= 0.45 and atan2(0.2, x) <= 0.38
+# (signpow equals pow there).  So swapped operands select the other
+# branch, and floor(g + 0.5) and ceil(g + 0.5) change by 1, at every
+# point of the box; a wrong value (0, NaN) selects the other branch too.
+IF_OPERAND_OPS = ('pow', 'signpow', 'atan2')
+IF_OPERAND = """\
+minimize o:
+    (if {g_x_k} >= 0.6 then x*y else y^2) + z^2;
+
+s.t. c1: (if {g_k_y} <= 0.6 then x*z else 2*z) + y <= 100;
+s.t. c2: (if {g_x_y} >= 0.1 then y*z else x^2) + x <= 100;
+
+# floor and ceil are 1 here, 0 and 2 with the operands swapped
+s.t. c3: floor({g_x_k} + 0.5)*x
+    + ceil({g_k_y} + 0.5)*y*z <= 100;
+"""
+
 def funnel(g):
     """The funnel context for the expression g, as a model body."""
     return FUNNEL.format(g=g).format()
@@ -765,6 +788,12 @@ def models():
                                 g_xy_zs=g('x*y', 'z + sin(y)'),
                                 g_xy_k=g('x*y', 0.8),
                                 g_k_xy=g(0.8, 'x*y')) + '\n')
+    for name in IF_OPERAND_OPS:
+        g = BINARY[name][0].format
+        write('op_%s_if' % name,
+              SINGLE_HEAD.format(name=g('.', '.'), ctx='if')
+              + IF_OPERAND.format(g_x_k=g('x', 0.2), g_k_y=g(0.2, 'y'),
+                                  g_x_y=g('x', 'y')))
     for name in SINGLE_STEP_OPS:
         f = STEP[name].format
         for ctx, body in SINGLE_STEP.items():

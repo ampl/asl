@@ -3802,12 +3802,39 @@ objectives by the first derivative call for a constraint or for an
 objective, so that a derivative error in them is reported only for
 functions that use them.  An objective or constraint whose value was
 computed with want_deriv = 0 is evaluated again by its derivative
-routine.  When all values at x are computed
-with want_deriv = 0 before the derivatives, this costs one more
-evaluation of the shared defined variables, the price of correct
-derivatives; alternating conival with want_deriv = 0 and congrd row
-by row evaluates each row twice.  Call sequences that do not set
-want_deriv = 0 cost the same as before.
+routine.  Only evaluations that skipped some partial derivative (of
+pow and signpow other than a square, an elementary function other
+than exp, or an imported function) are repeated: those of products,
+sums, quotients, abs, squares (also signpow(x,2)), exp,
+piecewise-linear terms and the like hold their partials anyway and
+are reused, so that, e.g., a quadratic objective costs no second
+evaluation.  For jacval this
+holds for the conval call as a whole:  if one of its rows skipped
+partials, jacval evaluates all rows of n_conjac again; congrd
+evaluates only the rows that skipped some.  When all values at
+x are computed with want_deriv = 0 before the derivatives, this
+costs at most one more evaluation of the shared defined variables
+and of the functions, the price of correct derivatives; alternating
+conival with want_deriv = 0 and congrd row by row evaluates such a
+row twice.  Call sequences that do not set want_deriv = 0 cost the
+same as before.  As before, objgrd, congrd and jacval need
+want_deriv nonzero when they are called:  with want_deriv still 0,
+their own evaluation (at a new x, or again at x) skips the same
+partial derivatives, and they return wrong derivatives without an
+error.
+  solvers2/eval1.c:  fg_read, conval with want_deriv = 0 ended by an
+evaluation error in a row at a point where an earlier conval of fewer
+rows (n_conjac) had succeeded with derivatives:  if a row before the
+error had skipped partial derivatives (e.g., 2^x, whose partial then
+holds 0), the record of the earlier conval stayed in place, so jacval
+and congrd of that row at that point used the missing partials and
+reported no error.  The record is now dropped as soon as a row skips
+partials.  This fixes only that case.  The record is still not tied
+to the rows it covers:  after a conval over a wider n_conjac at the
+same point that ends in an error with no row skipping partials,
+jacval and congrd of the rows it did not complete use partials that
+were not computed there, and report no error.  This is older (present
+in v1.0.2) and not addressed here.
   sphes.c, fullhes.c, duthes.c, pshvprod.c, xp2known.c, obj_adj.c
 (solvers and solvers2):  sphese, fullhese, duthese, hvcompe, hvcompde,
 hvcompse and hvinite of pfgh_read, and their variants for objective
@@ -3968,3 +3995,15 @@ variables:  it read p and wrote hv beyond n_var.  With ASL_cc_simplify
 (mpec_adjust), it left the elements of hv for the added slack
 variables unset; they are now 0.  hvpcompd and hvpcomps with variable
 scaling now allocate their scaled copy of p for all n_var variables.
+  solvers2/pfghread.c:  pfgh_read crashed on x^c, c^x, signpow(x,c),
+signpow(c,x), atan2(x,c) or atan2(c,x) with a constant c in an
+expression read without derivatives, such as the condition of an if
+or the argument of floor:  it took the constant operand, which these
+forms keep apart, for a second expression.
+
+20261218
+  fg_read.c, fgh_read.c:  a constraint or objective whose nonlinear
+part is a single variable (as AMPL writes x*exp(y*0) with presolve 0)
+got no derivative for that variable:  jacval, congrd and objgrd gave
+its linear coefficient (often 0) instead of that coefficient plus 1.
+The pfg and pfgh readers and the solvers2 readers were right.
