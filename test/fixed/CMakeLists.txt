@@ -45,11 +45,11 @@ function(aslFixedMaskTest case stub reader)
 endfunction()
 foreach(case groups common signed variable conditional extrema activity
     aliases endpoints fractional rootcommon reduced branchroot negative
-    origin nested unitpower)
+    origin nested unitpower valuesfirst)
   aslFixedMaskTest(${case} ${FIXED_NL}/${case} pfgh)
 endforeach()
 foreach(case groups common signed variable endpoints fractional rootcommon
-    reduced branchroot negative origin unitpower)
+    reduced branchroot negative origin unitpower valuesfirst)
   aslFixedMaskTest(${case} ${FIXED_NL}/${case} fg)
 endforeach()
 foreach(mode project project1)

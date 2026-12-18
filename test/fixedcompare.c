@@ -4,7 +4,8 @@
  *   fixedcompare stub fg|pfgh [mode]
  * mode: replace (ASL_obj_replace_ineq), rowwise (ASL_rowwise_jac), cc
  * (ASL_cc_simplify, row-wise), ihd0 (ihd_limit 0), threads (hesvecth 4,
- * asl2-mt), threads_hvinit (also sph_opts 256), or the AMPL reduction.
+ * sph_opts 512, asl2-mt), threads_hvinit (also sph_opts 256), or the AMPL
+ * reduction.
  * pfgh also compares duthes, sphes, and hvcomp, hvcompd and hvcomps
  * with every unit direction, those along fixed variables included.
  * Entries a routine leaves alone keep their value (Guard): beyond the
@@ -256,6 +257,8 @@ static int run(const char *stub, const char *reference, int reader, int flags)
 			ihd_limit = 0;
 		else if (!strncmp(variant, "threads", 7)) {
 			((ASL_pfgh*)asl)->P.hesvecth = 4;
+			/* threads also for products of little work */
+			((ASL_pfgh*)asl)->P.sph_opts |= 512;
 			if (variant[7])	/* threads_hvinit */
 				((ASL_pfgh*)asl)->P.sph_opts |= 256;
 			}

@@ -158,7 +158,10 @@ of inverse sine and cosine and releases one variable at the same point.
 The `fractional` case uses a free exponent between zero and one for both
 power functions. The `unitpower` case has a fixed zero base of `signpow`
 with exponent 1, constant and free, where the partials are finite: the
-mask must change no gradient entry. The `rootcommon` case shares a singular square root
+mask must change no gradient entry. In `valuesfirst`, values with
+`want_deriv = 0` precede the gradient at the same point, which `fg`
+reuses when no partials were skipped: its masked `signpow` path must
+record that it skipped them. The `rootcommon` case shares a singular square root
 through a Hessian funnel. The `reduced` case combines `q^1.852`,
 `x*sqrt(q)` and `x*q*abs(q)^0.852`. It checks the mixed second derivative
 for a direction along a single free variable and changes the fixed value

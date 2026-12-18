@@ -1,8 +1,8 @@
 # GH-55 · Fixed variables in ASL2 derivative evaluation
 
-Review · Codex, revised by Claude · 2026-12-17 UTC
+Review · Codex, revised by Claude · 2026-12-18 UTC
 
-[ampl/asl issue 55](https://github.com/ampl/asl/issues/55) · [PR 66](https://github.com/ampl/asl/pull/66) · [Base PR 72](https://github.com/ampl/asl/pull/72) · [Contract, section 2.9](../../../specifications.md#29-fixed-variables-in-asl2-derivative-evaluation)
+[ampl/asl issue 55](https://github.com/ampl/asl/issues/55) · [PR 66](https://github.com/ampl/asl/pull/66) · [Base PR 75](https://github.com/ampl/asl/pull/75) · [Contract, section 2.9](../../../specifications.md#29-fixed-variables-in-asl2-derivative-evaluation)
 
 ## Goal and scope
 
@@ -68,20 +68,25 @@ the signpow range; `unitpower` is added. A second round of review changes follow
 The tests were then cut back to the design of the PR commit: analytic
 cases, the comparison with no mask on six fixtures and the AMPL
 reduction, with a few variants and a sweep of masks over the operator
-models, in place of a comparison on every fixture of the suite. Open:
+models, in place of a comparison on every fixture of the suite.
+All of it was then rebased onto `task-053/eval-followups` (PR 75) at
+`543f536`. PR 75 lets fg reuse values computed with `want_deriv = 0`
+when they skipped no partials (`Partials` in `eval1.c`): the masked
+shortcuts of `eval1.c` test `Partials` where they tested `wd`, so that
+the masked `signpow` path records the partials it skips (case
+`valuesfirst`). PR 73 keeps small products serial: the thread variants
+set `sph_opts` 512, and section 2.9 describes the shared workspace.
+Open:
 
 - `whole.nl` and `eliminated.nl` need `gen/ampl_version.txt` entries and
   `models/compare.mod` the documented options; both need AMPL to
   regenerate the pair.
-- After a rebase onto PR 74: `sph_opts` 512 in the `threads` variants
-  (PR 73 keeps small products serial) and the thread wording of
-  section 2.9.
 - Update the pull request and reply to the review.
 
 ## Delivery and recovery
 
 - Branch `asl2-fixed-variables` of `alglib-project/asl` is the head of
-  PR 66: the PR commit, rebased onto PR 72, and the follow-up commits.
+  PR 66: the PR commit, rebased onto PR 75, and the follow-up commits.
 - Library: `src/solvers2` (`fixedmask.c`, `fixedmask1.c`,
   `fixedmask.h` and the callers). Tests: `test/fixed`,
   `test/fixedmask.c`, `test/fixedcompare.c`, `test/fixedsweep.c`.
@@ -91,15 +96,14 @@ models, in place of a comparison on every fixture of the suite. Open:
 - Release build, Linux x86-64, `BUILD_ASL_TESTS=ON`,
   `BUILD_MT_LIBS=ON`, `USE_LTO=OFF`: the rebased commit before the
   review changes passed all 43454 tests of `ctest -LE known-failure`.
-- With the review changes and the tests cut back, same configuration:
-  `ctest -LE known-failure` ran 43480 tests, 68 of them `fixed` (before
-  `fixedcmp.drv_objrep_v.asl2-pfgh.replace` was added); 43186 passed and
-  294 `hvthreads` were skipped, none failed. The strict known-failure check
-  was clean: 1822 listed tests run, 1712 failed as listed, 110 flaky
+- Rebased onto PR 75 with all follow-up commits, same configuration:
+  `ctest -LE known-failure` ran 44260 tests; 43966 passed and 294
+  `hvthreads` were skipped, none failed. The strict known-failure check
+  was clean: 1835 listed tests run, 1725 failed as listed, 110 flaky
   passed, no listed test passed and no unlisted test failed.
-- The `fixed` area alone (69 tests, 6 of them `mt`) passed in that
-  build and with `-DWANT_INFNAN`. In a Debug build without MT (63
-  tests) with AddressSanitizer, LeakSanitizer and
+- The `fixed` area alone (71 tests, 6 of them `mt`, which use 4 threads)
+  passed in that build and with `-DWANT_INFNAN`. In a Debug build
+  without MT (65 tests) with AddressSanitizer, LeakSanitizer and
   UndefinedBehaviorSanitizer without the alignment check, it failed
   only on `fixedmask.reduced.asl2-pfgh.project1`, where UBSan reports,
   in base code, `vscale - Fortran` on a null pointer in `sphes.c`.
@@ -107,8 +111,9 @@ models, in place of a comparison on every fixture of the suite. Open:
   (`fixedsweep.func_strexpr`), the n of the dense Hessians
   (`fixedcmp.feat_compl.asl2-pfgh.cc`), the direction projection and
   the `hv` reset (the `pfgh` comparisons), the second zeroing of
-  `objgrd_adj` (`fixedcmp.drv_objrep_v.asl2-fg.replace`) and the
-  signpow range (`fixedmask.unitpower.asl2-fg`).
+  `objgrd_adj` (`fixedcmp.drv_objrep_v.*.replace`), the signpow range
+  (`fixedmask.unitpower.asl2-fg`) and `Partials` in the masked signpow
+  path (`fixedmask.valuesfirst.asl2-fg`).
   No test can see the guarded copy of `Lastx` onto itself:
   AddressSanitizer checks `memcpy` for overlap only between different
   addresses.
@@ -124,5 +129,5 @@ models, in place of a comparison on every fixture of the suite. Open:
 - Under objective replacement, `hvcompd` and `hvcomps` take and return
   the internal numbering of variables, without the map of the other
   Hessian routines (`obj_adj.c`), and write past `n_var` with no mask;
-  also with PR 74. The comparison leaves them out there.
+  also on PR 75. The comparison leaves them out there.
 - Native Windows builds were not run on this revision.

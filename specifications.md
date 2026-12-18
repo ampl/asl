@@ -214,10 +214,10 @@ multipliers.
 The added pointer changes the size of `EvalWorkspace`. Build clients
 with matching headers and libraries. Custom source lists for ASL2 must
 include `src/solvers2/fixedmask.c` and `src/solvers2/fixedmask1.c`.
-In MT builds, `hesvecth` may be set for any masked workspace. The
-helper threads of `hvcomp` work on copies of the caller's workspace,
-made after its masked second-derivative data and the projected
-direction are in place, and they never evaluate functions.
+In MT builds, `hesvecth` may be set for any masked workspace. Threads
+of `hvcomp` share the caller's workspace and read only its stored range
+Hessians, after its masked second-derivative data and the projected
+direction are in place; they never evaluate functions.
 
 The mask leaves the existing caller buffer requirements and upstream
 limitations in place. For this version of `hvcomps`, supply a non-null

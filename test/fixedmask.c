@@ -481,6 +481,31 @@ static int unitpower(ASL *asl)
 	return 0;
 	}
 
+/* f = x*signpow(q,r) + x^2, q fixed: at q = 0 with 0 < r < 1 the fixed
+ * zero base takes fg's masked path, the only operation here whose
+ * partials want_deriv = 0 skips.  Values with want_deriv = 0, then the
+ * gradient at the same point: fg reuses the values unless partials were
+ * skipped, so the masked path must record that it skipped them.  The
+ * point before, q = 2, leaves a nonzero partial for r. */
+static int valuesfirst(ASL *asl)
+{
+	unsigned char mask[] = {1,0,0};
+	real x[] = {0.,2.,.5}, x1[] = {2.,2.,.5}, g[3];
+	fint err = 0;
+
+	CHECK(n_var == 3 && n_con == 0 && n_obj == 1);
+	setfixedmask(mask, 0);
+	objgrd(0, x1, g, &err);
+	CHECK(!err && g[2] != 0.);
+	want_deriv = 0;
+	objval(0, x, &err);
+	CHECK(!err);
+	want_deriv = 1;
+	objgrd(0, x, g, &err);
+	CHECK(!err && near_value(g[1], 4.) && g[2] == 0.);
+	return 0;
+	}
+
 int main(int argc, char **argv)
 {
 	ASL *asl;
@@ -523,6 +548,11 @@ int main(int argc, char **argv)
 		}
 	if (!strcmp(argv[2], "unitpower")) {
 		CHECK(!unitpower(asl));
+		ASL_free(&asl);
+		return 0;
+		}
+	if (!strcmp(argv[2], "valuesfirst")) {
+		CHECK(!valuesfirst(asl));
 		ASL_free(&asl);
 		return 0;
 		}
