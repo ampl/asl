@@ -169,7 +169,7 @@ ASL is public source; its license notices are in the repository. Models and deri
 
 **Proposed acceptance:** intended standalone targets/variants compile and install; public client examples link; relevant model reads and result writes behave as documented; and reference value/derivative cases satisfy declared tolerances and structure/indexing checks. Build passes and numerical validation passes must be recorded separately.
 
-Track tested families, read modes, platforms, variants, passed/failed cases, numerical discrepancies, and performance changes with reproducible metadata. Establish evaluation-time/memory baselines for performance work before choosing thresholds. Global coverage, latency targets, API/ABI guarantees, and numerical tolerance policies remain open decisions.
+Track tested families, read modes, platforms, variants, passed/failed cases, numerical discrepancies, and performance changes with reproducible metadata. Establish evaluation-time/memory baselines for performance work before choosing thresholds. **Current:** the opt-in driver `test/perf/aslperf` (CMake option `ASL_TEST_PERF`, default off) measures read and evaluation times and memory per library and reader, including solver-shaped call sequences, and compares two evaluation paths of one result within a process; its smoke tests (label `perf`) check only that it works. Timings are compared between builds measured in the same session, not against stored values, and are not part of CI. Global coverage, latency targets, API/ABI guarantees, and numerical tolerance policies remain open decisions.
 
 ## 6. Milestones
 

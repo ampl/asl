@@ -185,6 +185,7 @@ groups that follow what a solver can meet. Each has its own
 | `feat/` | `feat` | model features: every kind of constraint and bound (`feat_rows`), integer variables in each class of the variable ordering (`feat_int`), several objectives with both senses and constants (`feat_objs`), network nodes and arcs (`feat_net`), complementarity (`feat_compl`), a linear program (`feat_lp`, also through `f_read`), quadratic functions (`feat_qp`), many linear variables after two nonlinear ones (`feat_manylin`); industrial nonlinear models (`ind_*`): flash, AC power flow, gas networks small and large, heat exchanger network, pooling, collocation, portfolio, structures, water network, reactor kinetics with three objectives, a 30-stage recurrence of defined variables (`ind_chain`), one linear form scaled and shifted in many functions (`ind_linarg`) and many two-variable linear forms used twice (`ind_lahash`), balance residuals that vanish once a defined variable is substituted (`ind_cancel`), quadratic tracking over defined positions with squared sums that cancel (`ind_qpdv`), and the structures behind found defects: piecewise-linear terms of linear defined variables (`ind_plcost`, `ind_pldv`), a defined variable split into a linear and a nonlinear part (`ind_split`, `ind_dvbare`), duplicate and reordered subexpressions (`ind_dup`, `ind_order`) |
 | `svc/` | `svc` | the services around evaluation, through `svccheck` (a small driver) and `numcheck`: option processing (`getstops`, every keyword function of `getstub.h`, `$svccheck_options`, bad values, unknown keywords, `-=`, `-?`); names with and without `.row`/`.col` (`var_name`, `con_name`, `lcon_name`, `obj_name`); incoming suffixes of every kind, declared or kept (`ASL_keep_all_suffixes`), text and binary files; `write_sol` with output suffixes of every kind, `objno`, `solve_result_num`, `wantsol`, binary `.sol`, and `read_sol`; `suf_sos` with each flag and the `.sol` written after it; `mip_pri`; `g_fmt`, `g_fmtp`, `g_fmtop`, `strtod`, `Sprintf`, `Snprintf` |
 | `read/` | `read` | variants of AMPL-written files (`gen/gen_variants.py`): `nl/` holds files a reader must treat like the base file (comments on every line, CR LF, blanks at line ends, 17-digit numbers), compared with the base file's `derivcheck` records and AMPL values; `bad/` holds damaged files (truncated, a wrong count, an index out of range, an unknown operator or segment) that every reader must reject with status 1 (or 5) after a message and, with `ASL_return_read_err`, the code `ASL_readerr_corrupt`; `dump/` holds what the readers deliver (`nldump`), the same for every reader, storage layout and pre-set field |
+| `perf/` | `perf` | only with `-DASL_TEST_PERF=ON`: the speed and memory driver `aslperf` (times of reading and of each evaluation routine, process and library memory) with smoke tests that check it works on three fixtures, and AMPL generators of large models for timing campaigns; timing itself is not a test (see [perf/README.md](perf/README.md)) |
 
 In `svc/`, `nl/` holds the files with their `.row` and `.col` files and
 the listings AMPL wrote with them: `*.names` and `*.nonames` (the names
@@ -301,6 +302,7 @@ the counts below are approximate and grow as tests are added):
 | `BUILD_ASL_TESTS` | `OFF` | `ON` defines the suite (about 37,000 tests with the other defaults). |
 | `BUILD_MT_LIBS` | `OFF` | `ON` builds `asl-mt` and `asl2-mt` and adds about 2,300 tests for them (about 39,000 in all), see below. |
 | `ASL_TEST_MT` | `ON` | `OFF` leaves out the tests of the multithreaded libraries even when they are built. |
+| `ASL_TEST_PERF` | `OFF` | `ON` builds the speed and memory driver `aslperf` for each library and adds its 27 smoke tests (label `perf`: 18 runs, 9 refusals), see [perf/README.md](perf/README.md). |
 | `BUILD_ASL_LIB`, `BUILD_ASL2_LIB` | `ON` | `OFF` leaves out one library and its tests (about 20,000 tests for ASL1 alone, 17,000 for ASL2 alone). |
 
 The tests of damaged files with a negative count of common expressions
@@ -418,8 +420,15 @@ release tag:
    both builds on a quiet machine, alternating the builds, and compare
    ratios rather than absolute times. For memory, compare ASL's own
    count of reader memory (`tot_M1z_bytes` after reading, exact and
-   repeatable) and the peak memory of the process.
-7. **Changelog.** List the user-visible changes and the defects fixed,
+   repeatable) and the peak memory of the process. The driver `aslperf`
+   (`-DASL_TEST_PERF=ON`) does both; [perf/README.md](perf/README.md)
+   describes it and how to compare two builds.
+7. **Comments.** Review the comments of all library changes since the
+   last release tag (`git diff <tag> -- src`): missing comments on
+   intent, invariants and non-obvious decisions, and stale or
+   misleading ones that the changes left behind. Fix them before
+   tagging.
+8. **Changelog.** List the user-visible changes and the defects fixed,
    with the issues they close.
 
 ## Known failures

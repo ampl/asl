@@ -13,6 +13,13 @@
 - Update the specification when an authorized change affects documented behavior, public interfaces, compatibility guarantees, or significant design decisions.
 - Keep documentation and development instructions self-contained for an independent checkout. Do not reference private consuming repositories or require access to their specifications or infrastructure.
 
+## Code quality
+
+- New and changed code carries comments that explain intent, invariants, and non-obvious decisions (units, platform differences, why an alternative was not taken), in the existing style of the file; avoid comments that only repeat the code.
+- Keep functions focused; extract a cohesive helper where a function does several things, not only to shorten it.
+- Test code needs at least the comments a reader needs to know what a test checks and why.
+- When preparing a pull request, review the comments of the changed code for missing, stale, or misleading ones, and list the outcome in the pull request description.
+
 ## Changes and validation
 
 - Preserve unrelated local changes and generated artifacts. Follow existing conventions and keep changes scoped to the task.

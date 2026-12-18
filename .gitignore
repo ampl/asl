@@ -1,1 +1,3 @@
 build
+# NL files written by test/perf/models/make_nl.run
+/test/perf/models/*.nl
