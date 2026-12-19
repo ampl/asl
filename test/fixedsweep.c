@@ -1,3 +1,4 @@
+/* Contributed by Sergei Bochkanov, 2026. */
 /* fixedsweep fg|pfgh dir name...
  *
  * Reads each model dir/name and sets fixed-variable masks on it

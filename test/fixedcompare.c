@@ -1,3 +1,4 @@
+/* Contributed by Sergei Bochkanov, 2026. */
 /* Compare a masked model with an AMPL reduction or with the unmasked
  * model at a regular point. These small fixtures have at most 12 rows
  * and 12 columns. The Jacobian below is expanded by constraint.

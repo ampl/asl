@@ -1,3 +1,4 @@
+# Contributed by Sergei Bochkanov, 2026.
 option presolve 0;
 option substout 0;
 option auxfiles 'rc';

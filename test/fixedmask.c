@@ -1,3 +1,4 @@
+/* Contributed by Sergei Bochkanov, 2026. */
 /* ASL2 fg and pfgh. Exercise fixed operands with normal reader settings. */
 #include <math.h>
 #include <stdio.h>

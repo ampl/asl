@@ -1,3 +1,6 @@
+/* Contributed by Sergei Bochkanov, 2026.
+ * mask_fwd is adapted from the instruction walk in sphes.c, which
+ * starts with the following copyright notice. */
 /*******************************************************************
 Copyright (C) 2017, 2018, 2019, 2020 AMPL Optimization, Inc.; written by David M. Gay.
 

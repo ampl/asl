@@ -1,3 +1,4 @@
+/* Contributed by Sergei Bochkanov, 2026. */
 /* Dependency list of the fixed-variable mask for fg_read (fixedmask.c
  * has the pfgh one and the rest of the mask). The fg reader keeps one
  * stream of scalar instructions, which compute the values and the

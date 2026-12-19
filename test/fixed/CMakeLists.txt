@@ -1,3 +1,4 @@
+# Contributed by Sergei Bochkanov, 2026.
 # The fixed-variable mask of solvers2 (setfixedmask, specifications.md
 # section 2.9), label "fixed".
 #

@@ -1,3 +1,4 @@
+/* Contributed by Sergei Bochkanov, 2026. */
 /* Private fixed-variable state shared by the ASL2 evaluators
  * (setfixedmask, specifications.md section 2.9). */
 #ifndef ASL_FIXEDMASK_H
