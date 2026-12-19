@@ -17,6 +17,7 @@ of or in connection with the use or performance of this software.
 *******************************************************************/
 
 #include "asl_pfgh.h"
+#include "fixedmask.h"
 
  static void
 add_op(real *w, real *H, psg_elem *g, real t)
@@ -133,12 +134,17 @@ duthes_ew_ASL(EvalWorkspace *ew, real *H, int nobj, const real *ow, const real *
 					if ((g2 = w[g->gm + 2]))
 						add_op(w, H, g, t*g2);
 		}
+	/* The scaling below advances H; keep the start of the triangle */
+	/* for the projection after it. */
+	Hj = H;
 	if ((s = asl->i.vscale))
 		for(i = 0; i < n; i++) {
 			t = s[i];
 			for(j = 0; j <= i; j++)
 				*H++ *= t * s[j];
 			}
+	if (fixed_zero(ew))
+		fixed_dense_ASL(ew, Hj, n, 0);
 	}
 
 /* Variant of duthes that has a final nerror argument, working

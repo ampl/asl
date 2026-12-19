@@ -133,6 +133,83 @@ derivative has a nonzero weight (built with `WANT_INFNAN`: never for `pow"`;
 `sqrt'` still reports). It runs on
 `hes2err1`, `hes2err3`, `hes2err4` and `owerr1`.
 
+`fixedmask-asl2`, `fixedcompare-asl2` and `fixedsweep-asl2` exercise the
+optional `fg` and `pfgh` fixed-variable mask (label `fixed`: `ctest -L fixed`).
+The text NL models in `fixed/nl` need no AMPL installation; all but
+`whole.nl` and `eliminated.nl` are written by hand, each to reduce to a
+known function when its fixed variables are zero. `fixedmask-asl2`
+(`fixedmask.<case>.asl2-<reader>[.<variant>]`) compares
+analytic results with a tolerance of `1e-11 * (1 + abs(expected))`.
+These models exercise nonlinear groups,
+a shared expression with a Hessian funnel, signed powers, free exponents
+and static activity across conditional branches. The `extrema` case
+checks lazy compilation and program reuse, including reset and reactivation.
+At a tie it frees each operand of `min` and `max` separately to verify
+that the compiled program retains every dependency. The `activity` case
+checks both operands of a product, its result and a two-operation group
+in a model without powers. The `badop` case replaces a derivative opcode
+in memory after reading `activity.nl` and checks that the walker reports
+the opcode and terminates the test process. The `aliases` case checks that
+two alternative definitions of a temporary retain both dependencies after
+mask changes.
+The `endpoints` case evaluates six functions with singular first derivatives
+in ordinary expressions and nonlinear groups. It checks both endpoints
+of inverse sine and cosine and releases one variable at the same point.
+The `fractional` case uses a free exponent between zero and one for both
+power functions. The `unitpower` case has a fixed zero base of `signpow`
+with exponent 1, constant and free, where the partials are finite: the
+mask must change no gradient entry. In `valuesfirst`, values with
+`want_deriv = 0` precede the gradient at the same point, which `fg`
+reuses when no partials were skipped: its masked `signpow` path must
+record that it skipped them. The `rootcommon` case shares a singular square root
+through a Hessian funnel. The `reduced` case combines `q^1.852`,
+`x*sqrt(q)` and `x*q*abs(q)^0.852`. It checks the mixed second derivative
+for a direction along a single free variable and changes the fixed value
+from zero to four.
+
+At fixed `q = 0` (and `r = 0` where present), the groups, common, signed,
+variable, fractional, rootcommon and reduced models reduce to `f = x*x + x*y` and
+`c = x*x + y*y`. With unit weights their free Hessian is
+`[[4,1],[1,2]]`. The checker compares all matrix representations and
+products, switches masks at the same point and checks workspace isolation.
+Repeating a mask must preserve the known point, Hessian cache state and
+pending derivative errors. This includes a separate copy of the same
+mask, equivalent nonzero bytes and both ways to clear the mask.
+Two existing fixtures cover a Hessian as the first call at the starting
+point (`hes2err1`) and the distinction between a singular square root
+derivative at zero and a value error below zero (`evalerr_03_objsqrt_lincons`).
+
+The `project` cases check both output policies, all three sparse
+triangles with zero-based and one-based indices, packed and padded
+dense matrices, and sparse product values. The `negative` and
+`origin` cases exercise mixed operands of powers and `atan2`. The
+`branchroot` case keeps both alternatives active for a square root of
+a conditional or minimum. In `nested`, a free `x` at zero must retain
+the singularity of `(x^1.2)^1.2` even though the inner slope is zero.
+
+`fixedcompare-asl2` (`fixedcmp.<fixture>.asl2-<reader>[.<variant>]`)
+compares `whole.nl` with `q` masked at zero against
+`eliminated.nl`, written by AMPL after `fix q := 0;`. To regenerate this
+pair, run `ampl compare.mod` in `fixed/models`. Both readers check function
+values, objective gradients and Jacobians. The `pfgh` reader also checks
+the Hessian. On regular fixtures the checker compares free entries
+bit for bit with the unmasked evaluation and checks for positive zero
+when requested. It uses the empty and full masks and 16 deterministic
+pseudorandom masks. With `pfgh` it also compares `duthes`, `sphes`, and
+`hvcomp`, `hvcompd` and `hvcomps` with every unit direction, those along
+fixed variables included; entries a routine leaves alone (beyond the
+`n` by `n` block of `fullhes` and `duthes`, outside the sparse
+structures, after a product) must keep their value.
+Cases include variable scaling, row-wise Jacobians,
+objective replacement, `ASL_cc_simplify`, `ihd_limit 0`, helper threads
+(`asl2-mt`, label `mt`), shared defined variables, groups and funnels.
+
+`fixedsweep-asl2` (`fixedsweep.<set>.asl2-<reader>`) reads every operator
+model of `ops/nl` and sets masks without evaluating, so that a reader
+instruction the mask's walkers do not know stops the test;
+`fixedsweep.func_strexpr.asl2-pfgh` does the same for a string argument
+next to an expression (issue 47, part 2).
+
 The `selftest.*` tests check the comparisons of `sphcheck` and `hesmatrix`:
 with `N` they put a NaN into a result, which must be reported as a
 difference (a test of the form `difference > tolerance` is false for a NaN).
@@ -186,6 +263,7 @@ groups that follow what a solver can meet. Each has its own
 | `svc/` | `svc` | the services around evaluation, through `svccheck` (a small driver) and `numcheck`: option processing (`getstops`, every keyword function of `getstub.h`, `$svccheck_options`, bad values, unknown keywords, `-=`, `-?`); names with and without `.row`/`.col` (`var_name`, `con_name`, `lcon_name`, `obj_name`); incoming suffixes of every kind, declared or kept (`ASL_keep_all_suffixes`), text and binary files; `write_sol` with output suffixes of every kind, `objno`, `solve_result_num`, `wantsol`, binary `.sol`, and `read_sol`; `suf_sos` with each flag and the `.sol` written after it; `mip_pri`; `g_fmt`, `g_fmtp`, `g_fmtop`, `strtod`, `Sprintf`, `Snprintf` |
 | `read/` | `read` | variants of AMPL-written files (`gen/gen_variants.py`): `nl/` holds files a reader must treat like the base file (comments on every line, CR LF, blanks at line ends, 17-digit numbers), compared with the base file's `derivcheck` records and AMPL values; `bad/` holds damaged files (truncated, a wrong count, an index out of range, an unknown operator or segment) that every reader must reject with status 1 (or 5) after a message and, with `ASL_return_read_err`, the code `ASL_readerr_corrupt`; `dump/` holds what the readers deliver (`nldump`), the same for every reader, storage layout and pre-set field |
 | `perf/` | `perf` | only with `-DASL_TEST_PERF=ON`: the speed and memory driver `aslperf` (times of reading and of each evaluation routine, process and library memory) with smoke tests that check it works on three fixtures, and AMPL generators of large models for timing campaigns; timing itself is not a test (see [perf/README.md](perf/README.md)) |
+| `fixed/` | `fixed` | the fixed-variable mask of solvers2 (`setfixedmask`): models that reduce to known functions with their fixed variables at zero (`nl/`), an AMPL reduction (`models/compare.mod`), masked against unmasked evaluation on a few fixtures (`fixedcmp.*`), and masks set on every operator model (`fixedsweep.*`) |
 
 In `svc/`, `nl/` holds the files with their `.row` and `.col` files and
 the listings AMPL wrote with them: `*.names` and `*.nonames` (the names

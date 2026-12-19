@@ -17,6 +17,7 @@ of or in connection with the use or performance of this software.
 *******************************************************************/
 
 #include "asl_pfgh.h"
+#include "fixedmask.h"
 #include "opno2.h"
 #include "obj_adj.h"
 #ifdef X64_bit_pointers
@@ -2671,6 +2672,8 @@ sphes_ew_ASL(EvalWorkspace *ew, SputInfo **pspi, real *H, int nobj, const real *
 				}
 			H[j] = t;
 			}
+	if (fixed_zero(ew))
+		fixed_sparse_ASL(ew, H, spi);
 	}
 
 /* Variant of sphes that has a final nerror argument, working

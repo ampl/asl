@@ -4007,3 +4007,20 @@ part is a single variable (as AMPL writes x*exp(y*0) with presolve 0)
 got no derivative for that variable:  jacval, congrd and objgrd gave
 its linear coefficient (often 0) instead of that coefficient plus 1.
 The pfg and pfgh readers and the solvers2 readers were right.
+  solvers2 (fg_read, pfgh_read):  new setfixedmask(fixed,flags) and
+setfixedmask_ew(ew,fixed,flags) take n_var bytes in x order, nonzero for
+fixed variables.  A null pointer clears the mask.  A repeated fixed set
+preserves cached evaluations.  For arguments depending only on fixed
+variables, avoid singular derivatives at the endpoints of sqrt, asin,
+acos and acosh and at zero bases of positive fractional powers and
+signpow.  Use the derivatives for free variables and the free-free
+Hessian block.  The size of EvalWorkspace changed.  Include fixedmask.c
+and fixedmask1.c when building solvers2 with a custom source list.
+  ASL_fixed_zero requests zeros for fixed positions in all derivative
+outputs.  With flags 0 the caller must ignore those positions.
+Hessian-vector products take the fixed components of the direction as
+zero; the caller's direction is not changed.  Clearing the mask
+retains the compiled dependencies and last activity array.
+  In both readers, handle negative bases with fixed integer exponents
+and skip singular atan2 derivatives at the origin when both operands
+are fixed and value evaluation succeeded.

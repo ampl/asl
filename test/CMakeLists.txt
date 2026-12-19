@@ -866,6 +866,7 @@ add_subdirectory(ops)
 add_subdirectory(feat)
 add_subdirectory(svc)
 add_subdirectory(read)
+add_subdirectory(fixed)
 
 # Speed and memory driver aslperf and its smoke tests (label perf, see
 # perf/README.md).  Off by default: with it off, nothing is added.

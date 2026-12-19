@@ -17,6 +17,7 @@ of or in connection with the use or performance of this software.
 *******************************************************************/
 
 #include "asl_pfgh.h"
+#include "fixedmask.h"
 
  static void
 add_op(real *w, real *H, psg_elem *g, real t, fint n)
@@ -160,6 +161,8 @@ fullhes_ew_ASL(EvalWorkspace *ew, real *H, fint LH, int nobj, const real *ow, co
 			Hi += LH;
 			}
 		}
+	if (fixed_zero(ew))
+		fixed_dense_ASL(ew, H, n, LH);
 	}
 
 /* Variant of fullhes() that has a final nerror argument, working

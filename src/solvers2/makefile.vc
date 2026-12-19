@@ -77,6 +77,8 @@ a = \
 	f_read.obj \
 	fg_read.obj \
 	fg_write.obj \
+	fixedmask.obj \
+	fixedmask1.obj \
 	fpecatch.obj \
 	fpinit.obj \
 	fullhes.obj \
@@ -149,6 +151,9 @@ bscanf.obj conscale.obj degree.obj derprop.obj duthes.obj dynlink.obj eval1.obj 
 	obj_adj0.obj obj_prec.obj objval_.obj objconst.obj pfghread.obj pshvprod.obj \
 	repwhere.obj sigcatch.obj sjac0dim.obj sos_add.obj sphes.obj studchk0.obj \
 	suf_sos.obj value.obj writesol.obj wrtsol_.obj xp2known.obj: $(Aslh)
+fixedmask1.obj: $(Aslh) nlp.h opno.hd fixedmask.h
+fixedmask.obj eval1.obj eval2.obj sphes.obj pshvprod.obj fullhes.obj duthes.obj obj_adj.obj: fixedmask.h
+fixedmask.obj: $(Aslh) asl_pfgh.h psinfo.h nlp.h nlp2.h opno2.h
 degree.obj: nlp.h nlp2.h asl_pfg.h asl_pfgh.h obj_adj.h opno.hd opno2.h
 dtoa1.obj: arith.h dtoa.c
 duthes.obj fullhes.obj indic_cons.obj mqpcheckv.obj sphes.obj suf_sos.obj: \
