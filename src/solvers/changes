@@ -4007,3 +4007,10 @@ part is a single variable (as AMPL writes x*exp(y*0) with presolve 0)
 got no derivative for that variable:  jacval, congrd and objgrd gave
 its linear coefficient (often 0) instead of that coefficient plus 1.
 The pfg and pfgh readers and the solvers2 readers were right.
+
+20261221
+  solvers2/pfghread.c:  the Hessian routines, or pfgh_read itself, ended
+the program ("bad *o = 119") when an imported function had a string
+argument next to a numeric argument with derivatives other than a plain
+variable, such as sel('sq', x*y):  the string was recorded among the
+operations that the derivative passes visit (github issue #47, part 2).

@@ -1777,16 +1777,6 @@ func.func_funnel.asl2-fg
 func.func_ind_nested.asl2-fg
 func.func_ind_thermo.asl2-fg
 
-# solvers2 pfgh_read: Hessian stops on a string argument next to an
-# expression argument (bad *o in hv_fwd).
-# Issue #47, part 2.
-func.func_basic.asl2-pfgh
-func.func_basic.asl2-pfgh.binary
-func.func_basic_s1.asl2-pfgh
-func.func_basic_s2.asl2-pfgh
-func.func_ind_thermo.asl2-pfgh
-func.func_strexpr.asl2-pfgh
-
 # fullhes after ASL_obj_replace_*: writes past n_var*n_var (c_vars and
 # o_vars not updated); the Hessian is wrong.
 # Issue #45, part 3.

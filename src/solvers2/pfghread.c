@@ -4532,6 +4532,11 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		break;
 
 	  case f_OPHOL:
+		/* A string argument comes after the numeric ones; if one of */
+		/* these has a derivative, the jump that f_OPFUNCALL opened */
+		/* around operations without derivatives is already closed. */
+		if (!S->dop)
+			new_dop(S);
 		eh = (expr_nv*)e;
 		ia = strlen(wd = (char*)(eh+1));
 		op = nextop(S, k = 4 + ia/sizeof(int));
