@@ -4479,9 +4479,11 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		args  = e->L.ep;
 		argse = e->R.ep;
 		n = argse - args;
+		/* opg[n], ..., opg[2n-1]: room for the terms that are */
+		/* computed but have no derivatives */
 		opg = opg0;
-		if (n > 8)
-			opg = (int*)new_mblk(htcl(n*sizeof(int)));
+		if (n > 4)
+			opg = (int*)new_mblk(htcl(2*n*sizeof(int)));
 		if (atop)
 			kaf = 0;
 		else
@@ -4489,7 +4491,7 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		atop2 = atop;
 		af = S->afirst;
 		ica = S->one;
-		for(i = k2 = 0; i < n; ++i) {
+		for(i = k2 = k3 = 0; i < n; ++i) {
 			ia = 0;
 			opg[i] = ewalk(S, args[i], &ia, atop2);
 			if (ia) {
@@ -4502,8 +4504,52 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 						free_a(S, ia);
 					}
 				}
+			else if (opg[i] >= 0)
+				opg[n + k3++] = i;
 			}
 		rv = wlast;
+		if (k2 && k3) {
+			/* OPSUMLIST1 takes each term with an index >= 0 for */
+			/* an Eresult, but the terms in opg[n], ..., opg[n+k3-1] */
+			/* have one cell only.  Sum them apart, without */
+			/* derivatives, and add that sum with OPPLUS10. */
+			for(i = j = i1 = 0; i < n; ++i)
+				if (i1 < k3 && opg[n + i1] == i)
+					opg[n + i1++] = opg[i];
+				else
+					opg[j++] = opg[i];
+			if (k3 == 1)
+				k1 = opg[n];
+			else {
+				if (!S->dop)
+					new_dop(S);
+				op = nextop(S, k3 + 3);
+				op[0] = OPSUMLIST0;
+				op[1] = k1 = wlast++;
+				op[2] = k3;
+				memcpy(op+3, opg + n, k3*sizeof(int));
+				}
+			if (j == 1)
+				i = opg[0];
+			else {
+				op = nextopp(S, j + 4);
+				op[0] = OPSUMLIST1;
+				op[2] = i = wlast;
+				wlast += 4;
+				op[3] = j;
+				memcpy(op+4, opg, j*sizeof(int));
+				}
+			op = nextopp(S, 5);
+			op[0] = OPPLUS10;
+			op[2] = rv = wlast;
+			wlast += 4;
+			op[3] = i;
+			op[4] = k1;
+			*deriv = atop;
+			if (opg != opg0)
+				del_mblk(opg);
+			break;
+			}
 		if (k2) {
 			wlast = rv + 4;
 			*deriv = atop;

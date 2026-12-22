@@ -4014,3 +4014,12 @@ the program ("bad *o = 119") when an imported function had a string
 argument next to a numeric argument with derivatives other than a plain
 variable, such as sel('sq', x*y):  the string was recorded among the
 operations that the derivative passes visit (github issue #47, part 2).
+
+20261222
+  solvers2/pfghread.c:  wrong Hessians, without a message, of a sum of
+three or more terms when one of them was computed but had no
+derivatives, as floor(y) in (floor(y) + sin(x) + x*y)*z, and the sum
+was used where its second derivatives matter (seen times a variable,
+in a defined variable used nonlinearly, and in a max):  the Hessian
+routines took that term for a result with derivatives and read and
+changed the cells that follow it.

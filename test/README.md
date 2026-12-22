@@ -525,7 +525,8 @@ written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
 power written first (AMPL writes `d` first). `plsos1.nl` was written with
 `pl_linearize` on (the default), so that it holds the SOS2 sets of its
-piecewise-linear term.
+piecewise-linear term. `sumnd1.nl` was written by hand from
+`sumnd1.mod`, in the form AMPL writes, without AMPL at hand.
 
 | Fixtures | Subject |
 |---|---|
@@ -542,6 +543,7 @@ piecewise-linear term.
 | `plsos1` | SOS2 sets of a piecewise-linear term next to ranges and constraint groups: `suf_sos` removes their variables and constraints after Hessian-vector products with helper threads (`hvthreads` case q) |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
+| `sumnd1` | a sum of three or more terms, some computed without derivatives (`floor`, `ceil`, `3*floor`), times a variable, in a defined variable used nonlinearly by two constraints, and in a `max`: solvers2 `pfgh_read` took those terms for results with derivatives, and the Hessian routines read and changed the cells that follow them |
 | `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |
 | `dvcon1`, `dvif1`..`dvif3` | shared defined variables: next to a constraint without them, in `if` branches, with another defined variable as body; in `dvif3` the conditions switch between the `hvseq` points |
 | `dvlin1`..`dvlin3` | a shared defined variable whose product has a factor with a linear argument (`sin(x+y)`, `(x+y)^2`) |
