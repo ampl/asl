@@ -525,8 +525,8 @@ written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
 power written first (AMPL writes `d` first). `plsos1.nl` was written with
 `pl_linearize` on (the default), so that it holds the SOS2 sets of its
-piecewise-linear term. `sumnd1.nl` was written by hand from
-`sumnd1.mod`, in the form AMPL writes, without AMPL at hand.
+piecewise-linear term. `sumnd1.nl` and `ifnd1.nl` were written by
+hand from their models, in the form AMPL writes, without AMPL at hand.
 
 | Fixtures | Subject |
 |---|---|
@@ -540,6 +540,7 @@ piecewise-linear term. `sumnd1.nl` was written by hand from
 | `ifcst1` | `if` with a constant branch next to other uses of that constant |
 | `ifvar1` | `if` with a plain-variable branch and a constant branch, times another variable (Hessian) |
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
+| `ifnd1` | an `if` between numbers, as the `then` branch of an `if` and as an operand of `+`, `-`, `min`, `max` and a sum: solvers2 `pfgh_read` freed the derivative index that the enclosing expression had lent it and gave it out again (wrong gradients and Jacobians) |
 | `plsos1` | SOS2 sets of a piecewise-linear term next to ranges and constraint groups: `suf_sos` removes their variables and constraints after Hessian-vector products with helper threads (`hvthreads` case q) |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |

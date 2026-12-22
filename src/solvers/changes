@@ -4023,3 +4023,9 @@ was used where its second derivatives matter (seen times a variable,
 in a defined variable used nonlinearly, and in a max):  the Hessian
 routines took that term for a result with derivatives and read and
 changed the cells that follow it.
+  solvers2/pfghread.c:  wrong gradients and Jacobians, without a
+message, when an if with no derivatives in either branch (as
+if x < 2 then 1.5 else 0.5) was the then branch of another if or an
+operand of +, -, min, max or a sum:  pfgh_read freed the derivative
+index that the enclosing expression had lent it, and gave it out
+again.  Values and Hessians were right.

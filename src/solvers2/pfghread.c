@@ -4218,7 +4218,8 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 				cp0[0].db = db_save(S, &dbsave);
 			}
 		else if (!ia) {
-			if (ka > af)
+			/* ka == atop belongs to the caller */
+			if (ka > af && ka != atop)
 				free_a(S, ka);
 			ka = 0;
 			}
