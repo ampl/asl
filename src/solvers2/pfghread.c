@@ -921,7 +921,13 @@ eread(EdRead *R)
 				}
 			if (symargs && !(fi->ftype & 1))
 				fscream(R, fi->name, symargs, "symbolic ");
-			if (k && k < numargs)
+			/* ewalk copies the call's wd flags to S->digc when */
+			/* an argument has no derivative.  It decides that by */
+			/* reading the arguments: besides numbers, e.g. floor(x) */
+			/* or an if of numbers has none, which k counts here as */
+			/* having one.  So reserve the room whenever an argument */
+			/* is not a number; with numbers only, nothing is copied. */
+			if (k)
 				S->diglen += numargs;
 			if (asl->i.ra_max < numargs)
 				asl->i.ra_max = numargs;

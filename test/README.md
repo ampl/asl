@@ -737,7 +737,10 @@ whatever they met first.
 `gen/gen_calls.py` regenerates `svc/drv` and `feat/func` with AMPL.
 The latter stores the text and binary fixtures, their equivalent models,
 and expected starting values where the functions have an equivalent
-expression.
+expression. `func_noderiv2` was written by hand from its model, in the
+form AMPL writes, without AMPL at hand: its text file, its equivalent
+model and its expected values, computed from the formulas; it has no
+binary file.
 
 More `read/` variants (`gen/gen_variants.py`): `feat_rows__junk`
 (letters right after the numbers of constants and starting values, where

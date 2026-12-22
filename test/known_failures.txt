@@ -1757,6 +1757,7 @@ func.func_ind_nested.asl-fgh
 func.func_ind_linarg.asl-fgh
 func.func_ind_thermo.asl-fgh
 func.func_noderiv.asl-fgh
+func.func_noderiv2.asl-fgh
 func.func_two.asl-fgh
 func.func_two_s2.asl-fgh
 

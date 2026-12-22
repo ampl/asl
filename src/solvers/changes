@@ -4043,3 +4043,9 @@ expression; also when such an if without derivatives was followed by
 an if or a min or max with derivatives, as in
 floor(if z then x else y) + max(x*y, sin(x)):  the operations after it
 were chained back to a null pointer.
+  solvers2/pfghread.c:  pfgh_read wrote past the end of a buffer, which
+could crash or give wrong values later, when an imported function had
+an argument without derivatives that is not a number, as floor(x*y) in
+xexpy(floor(x*y), z), next to one with derivatives, and no argument
+that is a number:  the room for the derivative flags of the call was
+reserved only when an argument was a number.
