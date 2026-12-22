@@ -4130,6 +4130,18 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 	  case OPIFnl:
 		eif = (expr_if*)e;
 		k = ewalk(S, eif->test, 0, 0);
+		/* S->opprev is null until the first block of operations */
+		/* is opened (new_opblock): here when nothing precedes */
+		/* the if and its test records nothing (a variable or a */
+		/* number).  The branches are chained back to oprev[0], */
+		/* and an if without derivatives restores it on exit. */
+		/* Open the block now, as for min and max, but also */
+		/* without derivatives: a restored null would make a */
+		/* later if or min/max think no block is open yet. */
+		if (!S->opprev) {
+			op = nextop(S, 1);
+			opnext = op;
+			}
 		oprev[0] = S->opprev;
 		ia = ja = ka = 0;
 		db = 0;

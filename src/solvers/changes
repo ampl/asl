@@ -4036,3 +4036,10 @@ came after a part with derivatives; with such a min or max in a
 defined variable used nonlinearly, pfgh_read itself did:  the min or
 max was recorded among the operations that the derivative passes
 visit.
+  solvers2/pfghread.c:  the Hessian routines crashed when an if whose
+condition is a variable, a defined variable or a number, as in
+(if z then x*z else sin(x*y))*y, had nothing computed before it in its
+expression; also when such an if without derivatives was followed by
+an if or a min or max with derivatives, as in
+floor(if z then x else y) + max(x*y, sin(x)):  the operations after it
+were chained back to a null pointer.

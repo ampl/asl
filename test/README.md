@@ -525,9 +525,11 @@ written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
 power written first (AMPL writes `d` first). `plsos1.nl` was written with
 `pl_linearize` on (the default), so that it holds the SOS2 sets of its
-piecewise-linear term. `sumnd1.nl`, `ifnd1.nl` and `mxnd4.nl` were
-written by hand from their models, in the form AMPL writes, without
-AMPL at hand.
+piecewise-linear term. `sumnd1.nl`, `ifnd1.nl`, `mxnd4.nl` and
+`ifcond2.nl` were written by hand from their models, in the form AMPL
+writes, without AMPL at hand. `ifcond2.nl` writes its conditions as they
+stand in the model (a variable, a defined variable, a number): AMPL may
+fold or rewrite them, but files of other writers may hold them.
 
 | Fixtures | Subject |
 |---|---|
@@ -548,6 +550,7 @@ AMPL at hand.
 | `mxnd4` | `min`/`max` of plain variables and numbers, used only for its value (`floor`, `ceil`) after a part with derivatives, also in a defined variable that two constraints use: solvers2 `pfgh_read` recorded it among the operations that the derivative passes visit, and the Hessian routines, or `pfgh_read` itself, ended the program (`bad *o = 30` or `32`) |
 | `sumnd1` | a sum of three or more terms, some computed without derivatives (`floor`, `ceil`, `3*floor`), times a variable, in a defined variable used nonlinearly by two constraints, and in a `max`: solvers2 `pfgh_read` took those terms for results with derivatives, and the Hessian routines read and changed the cells that follow them |
 | `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |
+| `ifcond2` | `if` conditions that record no operation (a variable, a defined variable, a number), with nothing before the `if` in its expression, also as the condition of another `if` and in `floor` before a `max`: solvers2 `pfgh_read` chained the operations that follow back to a null pointer, and the Hessian routines crashed |
 | `dvcon1`, `dvif1`..`dvif3` | shared defined variables: next to a constraint without them, in `if` branches, with another defined variable as body; in `dvif3` the conditions switch between the `hvseq` points |
 | `dvlin1`..`dvlin3` | a shared defined variable whose product has a factor with a linear argument (`sin(x+y)`, `(x+y)^2`) |
 | `dvfirst1`..`dvfirst3` | a defined variable holding a `max`, shared by constraints only, of one constraint, or shared by objectives other than 0: a product for another function, as the first call of the run, must not visit it |
