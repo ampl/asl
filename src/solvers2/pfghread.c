@@ -4062,6 +4062,10 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 				}
 			}
 		else {
+			/* as in other cases without derivatives: */
+			/* keep the operation out of the derivative passes */
+			if (!S->dop)
+				new_dop(S);
 			for(j = 0; j < n; ++j)
 				opg[j] = ewalk(S, args[j], 0, 0);
 			}

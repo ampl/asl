@@ -4029,3 +4029,10 @@ if x < 2 then 1.5 else 0.5) was the then branch of another if or an
 operand of +, -, min, max or a sum:  pfgh_read freed the derivative
 index that the enclosing expression had lent it, and gave it out
 again.  Values and Hessians were right.
+  solvers2/pfghread.c:  the Hessian routines ended the program ("bad
+*o = 30" or "32") when a min or max of plain variables and numbers,
+used only for its value (as in sin(x*y) + floor(max(x, y, 0.5))),
+came after a part with derivatives; with such a min or max in a
+defined variable used nonlinearly, pfgh_read itself did:  the min or
+max was recorded among the operations that the derivative passes
+visit.
