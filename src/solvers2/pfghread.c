@@ -4182,6 +4182,17 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			}
 		else {
 			pia = pja = 0;
+			/* As in other cases without derivatives: keep the */
+			/* if out of the derivative passes.  After an */
+			/* operation with derivatives no jump is pending, */
+			/* and a condition that records nothing (a variable, */
+			/* a number) opened none.  With none pending, the */
+			/* exit below sets S->dop = dop[1]: this jump stays */
+			/* open for the next operation with derivatives. */
+			if (!S->dop) {
+				new_dop(S);
+				dop[1] = S->dop;
+				}
 			op = nextop(S, 3 + 2*sizeof(int*)/sizeof(int));
 			if (needalign(op,2))
 				pop = (int**)&op[3];

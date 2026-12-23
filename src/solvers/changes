@@ -4062,3 +4062,10 @@ uses (classes c1 and o1 of the NL header):  the gradient of that
 defined variable was added.  Its derivative records were left for the
 function, and the gradient routines started from the first of them,
 taking it for the function's own.
+  solvers2/pfghread.c:  the Hessian routines ended the program ("bad
+*o = 49 in hv_fwd", or 169) when an if read without derivatives (in
+floor or ceil) had a variable, a defined variable or a number as its
+condition and came after a part with derivatives, as in
+(x + 3)*floor(if z then x else y); with such an if in a defined
+variable used nonlinearly, pfgh_read itself did ("in heswork"):  the
+if was recorded among the operations that the derivative passes visit.
