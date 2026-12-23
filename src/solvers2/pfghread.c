@@ -5709,7 +5709,7 @@ Psb_walk(Static *S, Psbinfo *pi)
 	ASLTYPE *asl;
 	cexp *cx0, *cx;
 	derpblock *db, **pdb;
-	int *ce, *cee, *ci, *cz, i, ica, j, k, mxv;
+	int *ce, *cee, *ci, *cz, i, ica, j, jd, k, mxv;
 	int ndb, nlp, nv, nz, tno, *vr;
 	linarg *la, **lap, **larep, *tl;
 	psb_elem *b, *be;
@@ -5729,18 +5729,34 @@ Psb_walk(Static *S, Psbinfo *pi)
 		ja = new_a(S);
 		af = S->afirst;
 		ica = S->one;
+		jd = 0;
 		for(; b < be; b++) {
 			ia = 0;
 			ewalk1(S, (expr*)b->o.e, &ia, &b->o);
 			if (ia) {
+				jd = 1;
 				new_derp(S, ia, ja, ica);
 				if (ia > af)
 					free_a(S, ia);
 				}
 			}
+		if (!jd) {
+			free_a(S, ja);
+			ja = 0;
+			}
 		}
 	else if (b < be)
 		ewalk1(S, (expr*)b->o.e, &ja, &b->o);
+	/* ja == 0: no element has derivatives.  Records may still be */
+	/* pending: those of the defined variables that only this */
+	/* function uses, which co_walkloop walks just before, and */
+	/* which have no block of their own when no group uses them. */
+	/* psderprop seeds the first record of the block, taking it for */
+	/* the function's own: it would be one of a defined variable, */
+	/* whose gradient would be added to the function's.  Nothing */
+	/* reaches these records: drop them. */
+	if (!ja)
+		db_reset(S);
 	nz = nzc;
 	nzc = 0;
 	if (!(db = db_finish(S,&ja))) {

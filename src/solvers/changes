@@ -4055,3 +4055,10 @@ sum, a difference or a defined variable was a term of an objective or
 constraint, as in floor(x + y) + sin(x*z) or 2*floor(d), also under
 abs or sin, as in sin(floor(y + z)):  such a term was made a group,
 whose functions must have derivatives.
+  solvers2/pfghread.c:  wrong gradients and Jacobians, without a
+message, of an objective or constraint whose nonlinear part has no
+derivatives, as floor(d*y) + x, over a defined variable that only it
+uses (classes c1 and o1 of the NL header):  the gradient of that
+defined variable was added.  Its derivative records were left for the
+function, and the gradient routines started from the first of them,
+taking it for the function's own.
