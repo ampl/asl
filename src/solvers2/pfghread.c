@@ -2870,9 +2870,18 @@ getgroup(Static *S, real scale, expr *e, PSfind *p)
 	int i, nb, nzc1, *ov, *ove, *zc1, *zci1;
 	ASL *asl = S->a;
 
+	/* The group functions are the chain of unary operations above */
+	/* the sum, which ewalkg records; it knows only functions with */
+	/* derivatives.  So floor, ceil and not (unary, as abs is) end */
+	/* the chain: at its top, there is no chain; below, as in */
+	/* sin(floor(x + y)), might_expand rejects floor.  Either way */
+	/* the term is an ordinary element, as floor(x*y) is. */
 	e0 = 0;
-	for(e1 = e; (optype[e1->op] & ~2) == 1; e1 = e1->L.e)
+	for(e1 = e; (optype[e1->op] & ~2) == 1; e1 = e1->L.e) {
+		if (e1->op == FLOOR || e1->op == CEIL || e1->op == OPNOT)
+			break;
 		e0 = e1;
+		}
 	if (!e0 || !might_expand(S, e1))
 		return 0;
 	PSfind_init(S, &f1, &p1, 0);

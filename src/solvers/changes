@@ -4049,3 +4049,9 @@ an argument without derivatives that is not a number, as floor(x*y) in
 xexpy(floor(x*y), z), next to one with derivatives, and no argument
 that is a number:  the room for the derivative flags of the call was
 reserved only when an argument was a number.
+  solvers2/pfghread.c:  pfgh_read ended the program ("bad e->op = 13
+in ewalkg", 14 for ceil, 34 for not) when floor, ceil or not of a
+sum, a difference or a defined variable was a term of an objective or
+constraint, as in floor(x + y) + sin(x*z) or 2*floor(d), also under
+abs or sin, as in sin(floor(y + z)):  such a term was made a group,
+whose functions must have derivatives.
