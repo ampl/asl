@@ -921,7 +921,13 @@ eread(EdRead *R)
 				}
 			if (symargs && !(fi->ftype & 1))
 				fscream(R, fi->name, symargs, "symbolic ");
-			if (k && k < numargs)
+			/* ewalk copies the call's wd flags to S->digc when */
+			/* an argument has no derivative.  It decides that by */
+			/* reading the arguments: besides numbers, e.g. floor(x) */
+			/* or an if of numbers has none, which k counts here as */
+			/* having one.  So reserve the room whenever an argument */
+			/* is not a number; with numbers only, nothing is copied. */
+			if (k)
 				S->diglen += numargs;
 			if (asl->i.ra_max < numargs)
 				asl->i.ra_max = numargs;
@@ -2864,9 +2870,18 @@ getgroup(Static *S, real scale, expr *e, PSfind *p)
 	int i, nb, nzc1, *ov, *ove, *zc1, *zci1;
 	ASL *asl = S->a;
 
+	/* The group functions are the chain of unary operations above */
+	/* the sum, which ewalkg records; it knows only functions with */
+	/* derivatives.  So floor, ceil and not (unary, as abs is) end */
+	/* the chain: at its top, there is no chain; below, as in */
+	/* sin(floor(x + y)), might_expand rejects floor.  Either way */
+	/* the term is an ordinary element, as floor(x*y) is. */
 	e0 = 0;
-	for(e1 = e; (optype[e1->op] & ~2) == 1; e1 = e1->L.e)
+	for(e1 = e; (optype[e1->op] & ~2) == 1; e1 = e1->L.e) {
+		if (e1->op == FLOOR || e1->op == CEIL || e1->op == OPNOT)
+			break;
 		e0 = e1;
+		}
 	if (!e0 || !might_expand(S, e1))
 		return 0;
 	PSfind_init(S, &f1, &p1, 0);
@@ -4062,6 +4077,10 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 				}
 			}
 		else {
+			/* as in other cases without derivatives: */
+			/* keep the operation out of the derivative passes */
+			if (!S->dop)
+				new_dop(S);
 			for(j = 0; j < n; ++j)
 				opg[j] = ewalk(S, args[j], 0, 0);
 			}
@@ -4126,6 +4145,18 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 	  case OPIFnl:
 		eif = (expr_if*)e;
 		k = ewalk(S, eif->test, 0, 0);
+		/* S->opprev is null until the first block of operations */
+		/* is opened (new_opblock): here when nothing precedes */
+		/* the if and its test records nothing (a variable or a */
+		/* number).  The branches are chained back to oprev[0], */
+		/* and an if without derivatives restores it on exit. */
+		/* Open the block now, as for min and max, but also */
+		/* without derivatives: a restored null would make a */
+		/* later if or min/max think no block is open yet. */
+		if (!S->opprev) {
+			op = nextop(S, 1);
+			opnext = op;
+			}
 		oprev[0] = S->opprev;
 		ia = ja = ka = 0;
 		db = 0;
@@ -4151,6 +4182,17 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 			}
 		else {
 			pia = pja = 0;
+			/* As in other cases without derivatives: keep the */
+			/* if out of the derivative passes.  After an */
+			/* operation with derivatives no jump is pending, */
+			/* and a condition that records nothing (a variable, */
+			/* a number) opened none.  With none pending, the */
+			/* exit below sets S->dop = dop[1]: this jump stays */
+			/* open for the next operation with derivatives. */
+			if (!S->dop) {
+				new_dop(S);
+				dop[1] = S->dop;
+				}
 			op = nextop(S, 3 + 2*sizeof(int*)/sizeof(int));
 			if (needalign(op,2))
 				pop = (int**)&op[3];
@@ -4218,7 +4260,8 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 				cp0[0].db = db_save(S, &dbsave);
 			}
 		else if (!ia) {
-			if (ka > af)
+			/* ka == atop belongs to the caller */
+			if (ka > af && ka != atop)
 				free_a(S, ka);
 			ka = 0;
 			}
@@ -4479,9 +4522,11 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		args  = e->L.ep;
 		argse = e->R.ep;
 		n = argse - args;
+		/* opg[n], ..., opg[2n-1]: room for the terms that are */
+		/* computed but have no derivatives */
 		opg = opg0;
-		if (n > 8)
-			opg = (int*)new_mblk(htcl(n*sizeof(int)));
+		if (n > 4)
+			opg = (int*)new_mblk(htcl(2*n*sizeof(int)));
 		if (atop)
 			kaf = 0;
 		else
@@ -4489,7 +4534,7 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		atop2 = atop;
 		af = S->afirst;
 		ica = S->one;
-		for(i = k2 = 0; i < n; ++i) {
+		for(i = k2 = k3 = 0; i < n; ++i) {
 			ia = 0;
 			opg[i] = ewalk(S, args[i], &ia, atop2);
 			if (ia) {
@@ -4502,8 +4547,52 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 						free_a(S, ia);
 					}
 				}
+			else if (opg[i] >= 0)
+				opg[n + k3++] = i;
 			}
 		rv = wlast;
+		if (k2 && k3) {
+			/* OPSUMLIST1 takes each term with an index >= 0 for */
+			/* an Eresult, but the terms in opg[n], ..., opg[n+k3-1] */
+			/* have one cell only.  Sum them apart, without */
+			/* derivatives, and add that sum with OPPLUS10. */
+			for(i = j = i1 = 0; i < n; ++i)
+				if (i1 < k3 && opg[n + i1] == i)
+					opg[n + i1++] = opg[i];
+				else
+					opg[j++] = opg[i];
+			if (k3 == 1)
+				k1 = opg[n];
+			else {
+				if (!S->dop)
+					new_dop(S);
+				op = nextop(S, k3 + 3);
+				op[0] = OPSUMLIST0;
+				op[1] = k1 = wlast++;
+				op[2] = k3;
+				memcpy(op+3, opg + n, k3*sizeof(int));
+				}
+			if (j == 1)
+				i = opg[0];
+			else {
+				op = nextopp(S, j + 4);
+				op[0] = OPSUMLIST1;
+				op[2] = i = wlast;
+				wlast += 4;
+				op[3] = j;
+				memcpy(op+4, opg, j*sizeof(int));
+				}
+			op = nextopp(S, 5);
+			op[0] = OPPLUS10;
+			op[2] = rv = wlast;
+			wlast += 4;
+			op[3] = i;
+			op[4] = k1;
+			*deriv = atop;
+			if (opg != opg0)
+				del_mblk(opg);
+			break;
+			}
 		if (k2) {
 			wlast = rv + 4;
 			*deriv = atop;
@@ -4532,6 +4621,11 @@ ewalk(Static *S, expr *e, uint *deriv, uint atop)
 		break;
 
 	  case f_OPHOL:
+		/* A string argument comes after the numeric ones; if one of */
+		/* these has a derivative, the jump that f_OPFUNCALL opened */
+		/* around operations without derivatives is already closed. */
+		if (!S->dop)
+			new_dop(S);
 		eh = (expr_nv*)e;
 		ia = strlen(wd = (char*)(eh+1));
 		op = nextop(S, k = 4 + ia/sizeof(int));
@@ -5626,7 +5720,7 @@ Psb_walk(Static *S, Psbinfo *pi)
 	ASLTYPE *asl;
 	cexp *cx0, *cx;
 	derpblock *db, **pdb;
-	int *ce, *cee, *ci, *cz, i, ica, j, k, mxv;
+	int *ce, *cee, *ci, *cz, i, ica, j, jd, k, mxv;
 	int ndb, nlp, nv, nz, tno, *vr;
 	linarg *la, **lap, **larep, *tl;
 	psb_elem *b, *be;
@@ -5646,18 +5740,34 @@ Psb_walk(Static *S, Psbinfo *pi)
 		ja = new_a(S);
 		af = S->afirst;
 		ica = S->one;
+		jd = 0;
 		for(; b < be; b++) {
 			ia = 0;
 			ewalk1(S, (expr*)b->o.e, &ia, &b->o);
 			if (ia) {
+				jd = 1;
 				new_derp(S, ia, ja, ica);
 				if (ia > af)
 					free_a(S, ia);
 				}
 			}
+		if (!jd) {
+			free_a(S, ja);
+			ja = 0;
+			}
 		}
 	else if (b < be)
 		ewalk1(S, (expr*)b->o.e, &ja, &b->o);
+	/* ja == 0: no element has derivatives.  Records may still be */
+	/* pending: those of the defined variables that only this */
+	/* function uses, which co_walkloop walks just before, and */
+	/* which have no block of their own when no group uses them. */
+	/* psderprop seeds the first record of the block, taking it for */
+	/* the function's own: it would be one of a defined variable, */
+	/* whose gradient would be added to the function's.  Nothing */
+	/* reaches these records: drop them. */
+	if (!ja)
+		db_reset(S);
 	nz = nzc;
 	nzc = 0;
 	if (!(db = db_finish(S,&ja))) {

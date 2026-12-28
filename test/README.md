@@ -525,7 +525,13 @@ written from with `option presolve 0, pl_linearize 0, auxfiles '';` and
 `dvmerge2.nl` is `dvmerge1.nl` with `x^3 + d` in place of `x^3 - d`, the
 power written first (AMPL writes `d` first). `plsos1.nl` was written with
 `pl_linearize` on (the default), so that it holds the SOS2 sets of its
-piecewise-linear term.
+piecewise-linear term. `sumnd1.nl`, `ifnd1.nl`, `mxnd4.nl`,
+`ifcond2.nl`, `grpnd1.nl`, `dvnd1.nl` and `ifcond3.nl` were written by
+hand from their models, in the form AMPL writes, without AMPL at hand.
+`ifcond2.nl` and `ifcond3.nl` write their conditions as they stand in
+the model (a variable, a defined variable, a number): AMPL may fold or
+rewrite them, but files of other writers may hold them. `grpnd1.nl` has
+`not` as a term, which AMPL may not accept.
 
 | Fixtures | Subject |
 |---|---|
@@ -539,10 +545,17 @@ piecewise-linear term.
 | `ifcst1` | `if` with a constant branch next to other uses of that constant |
 | `ifvar1` | `if` with a plain-variable branch and a constant branch, times another variable (Hessian) |
 | `ifnest1`, `ifnest2` | `if` in the `else` branch of an `if` whose `then` branch has derivatives; in `ifnest2` both conditions switch between the `hvseq` points |
+| `ifnd1` | an `if` between numbers, as the `then` branch of an `if` and as an operand of `+`, `-`, `min`, `max` and a sum: solvers2 `pfgh_read` freed the derivative index that the enclosing expression had lent it and gave it out again (wrong gradients and Jacobians) |
 | `plsos1` | SOS2 sets of a piecewise-linear term next to ranges and constraint groups: `suf_sos` removes their variables and constraints after Hessian-vector products with helper threads (`hvthreads` case q) |
 | `mxnd1`, `mxnd2` | `min`/`max` without an operand that has derivatives, after other terms, also in defined variables used linearly |
 | `mxnd3` | a term without derivatives (`floor(y)`, or such a `min`/`max`) added at the top level of a quadratic function: `degree_ASL` (solvers2) followed the jump that `hvcomp` takes over it and read its result slot unwritten (it called `y*y + floor(y)` quadratic, which `mqpcheckv` rejects); `o` and `c2` are decided before that jump |
+| `mxnd4` | `min`/`max` of plain variables and numbers, used only for its value (`floor`, `ceil`) after a part with derivatives, also in a defined variable that two constraints use: solvers2 `pfgh_read` recorded it among the operations that the derivative passes visit, and the Hessian routines, or `pfgh_read` itself, ended the program (`bad *o = 30` or `32`) |
+| `sumnd1` | a sum of three or more terms, some computed without derivatives (`floor`, `ceil`, `3*floor`), times a variable, in a defined variable used nonlinearly by two constraints, and in a `max`: solvers2 `pfgh_read` took those terms for results with derivatives, and the Hessian routines read and changed the cells that follow them |
 | `ifcond1` | `min`/`max` and piecewise-linear terms in `if` conditions, read without derivatives: the `solvers` `fgh_read` and `pfg_read` left derivative fields of them unset and used one as an index (seen by MemorySanitizer) |
+| `ifcond2` | `if` conditions that record no operation (a variable, a defined variable, a number), with nothing before the `if` in its expression, also as the condition of another `if` and in `floor` before a `max`: solvers2 `pfgh_read` chained the operations that follow back to a null pointer, and the Hessian routines crashed |
+| `grpnd1` | `floor`, `ceil` and `not` of a sum, a difference or a defined variable, as a term of an objective or constraint: alone, times a number, subtracted, under `abs` or `sin`, and `floor` of `sin` of a sum: solvers2 `pfgh_read` made such a term a group with `floor`, `ceil` or `not` among its functions, and stopped (`bad e->op = 13 in ewalkg`) |
+| `dvnd1` | objectives and constraints whose nonlinear part has no derivatives (`floor`, `ceil`), over defined variables that only they use (classes c1 and o1), next to linear terms, two such terms in one constraint, one over a defined variable of another: solvers2 `pfgh_read` added the gradient of such a defined variable to the gradient or Jacobian row, without a message (`c3`, with a part with derivatives, was right) |
+| `ifcond3` | `if` conditions that record no operation (a variable, a defined variable, a number), in an `if` read without derivatives (`floor`, `ceil`, `x + if` under `floor`) after a part with derivatives, also in a defined variable that two constraints use: solvers2 `pfgh_read` recorded the `if` among the operations that the derivative passes visit, and the Hessian routines, or `pfgh_read` itself, ended the program (`bad *o = 49` or `169`) |
 | `dvcon1`, `dvif1`..`dvif3` | shared defined variables: next to a constraint without them, in `if` branches, with another defined variable as body; in `dvif3` the conditions switch between the `hvseq` points |
 | `dvlin1`..`dvlin3` | a shared defined variable whose product has a factor with a linear argument (`sin(x+y)`, `(x+y)^2`) |
 | `dvfirst1`..`dvfirst3` | a defined variable holding a `max`, shared by constraints only, of one constraint, or shared by objectives other than 0: a product for another function, as the first call of the run, must not visit it |
@@ -625,8 +638,7 @@ piecewise-linear term.
     loop is gone, in `hvcomp` of a Lagrangian without the objective that
     holds the funnel, before that objective is evaluated (`hvseq` modes
     `Q` and `R`);
-  - `floor` with defined variables: `pfgh_read` may stop with
-    `bad e->op = 13 in ewalkg`, and some such models crash the
+  - `floor` with defined variables: some such models crash the
     Hessian-vector products;
   - `pfgh_read`: a defined variable split into several terms (used
     linearly in a function) can get wrong derivatives, e.g. when another
@@ -729,7 +741,10 @@ whatever they met first.
 `gen/gen_calls.py` regenerates `svc/drv` and `feat/func` with AMPL.
 The latter stores the text and binary fixtures, their equivalent models,
 and expected starting values where the functions have an equivalent
-expression.
+expression. `func_noderiv2` was written by hand from its model, in the
+form AMPL writes, without AMPL at hand: its text file, its equivalent
+model and its expected values, computed from the formulas; it has no
+binary file.
 
 More `read/` variants (`gen/gen_variants.py`): `feat_rows__junk`
 (letters right after the numbers of constants and starting values, where

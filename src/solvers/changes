@@ -4007,3 +4007,65 @@ part is a single variable (as AMPL writes x*exp(y*0) with presolve 0)
 got no derivative for that variable:  jacval, congrd and objgrd gave
 its linear coefficient (often 0) instead of that coefficient plus 1.
 The pfg and pfgh readers and the solvers2 readers were right.
+
+20261221
+  solvers2/pfghread.c:  the Hessian routines, or pfgh_read itself, ended
+the program ("bad *o = 119") when an imported function had a string
+argument next to a numeric argument with derivatives other than a plain
+variable, such as sel('sq', x*y):  the string was recorded among the
+operations that the derivative passes visit (github issue #47, part 2).
+
+20261222
+  solvers2/pfghread.c:  wrong Hessians, without a message, of a sum of
+three or more terms when one of them was computed but had no
+derivatives, as floor(y) in (floor(y) + sin(x) + x*y)*z, and the sum
+was used where its second derivatives matter (seen times a variable,
+in a defined variable used nonlinearly, and in a max):  the Hessian
+routines took that term for a result with derivatives and read and
+changed the cells that follow it.
+  solvers2/pfghread.c:  wrong gradients and Jacobians, without a
+message, when an if with no derivatives in either branch (as
+if x < 2 then 1.5 else 0.5) was the then branch of another if or an
+operand of +, -, min, max or a sum:  pfgh_read freed the derivative
+index that the enclosing expression had lent it, and gave it out
+again.  Values and Hessians were right.
+  solvers2/pfghread.c:  the Hessian routines ended the program ("bad
+*o = 30" or "32") when a min or max of plain variables and numbers,
+used only for its value (as in sin(x*y) + floor(max(x, y, 0.5))),
+came after a part with derivatives; with such a min or max in a
+defined variable used nonlinearly, pfgh_read itself did:  the min or
+max was recorded among the operations that the derivative passes
+visit.
+  solvers2/pfghread.c:  the Hessian routines crashed when an if whose
+condition is a variable, a defined variable or a number, as in
+(if z then x*z else sin(x*y))*y, had nothing computed before it in its
+expression; also when such an if without derivatives was followed by
+an if or a min or max with derivatives, as in
+floor(if z then x else y) + max(x*y, sin(x)):  the operations after it
+were chained back to a null pointer.
+  solvers2/pfghread.c:  pfgh_read wrote past the end of a buffer, which
+could crash or give wrong values later, when an imported function had
+an argument without derivatives that is not a number, as floor(x*y) in
+xexpy(floor(x*y), z), next to one with derivatives, and no argument
+that is a number:  the room for the derivative flags of the call was
+reserved only when an argument was a number.
+  solvers2/pfghread.c:  pfgh_read ended the program ("bad e->op = 13
+in ewalkg", 14 for ceil, 34 for not) when floor, ceil or not of a
+sum, a difference or a defined variable was a term of an objective or
+constraint, as in floor(x + y) + sin(x*z) or 2*floor(d), also under
+abs or sin, as in sin(floor(y + z)):  such a term was made a group,
+whose functions must have derivatives.
+  solvers2/pfghread.c:  wrong gradients and Jacobians, without a
+message, of an objective or constraint whose nonlinear part has no
+derivatives, as floor(d*y) + x, over a defined variable that only it
+uses (classes c1 and o1 of the NL header):  the gradient of that
+defined variable was added.  Its derivative records were left for the
+function, and the gradient routines started from the first of them,
+taking it for the function's own.
+  solvers2/pfghread.c:  the Hessian routines ended the program ("bad
+*o = 49 in hv_fwd", or 169) when an if read without derivatives (in
+floor or ceil) had a variable, a defined variable or a number as its
+condition and came after a part with derivatives, as in
+(x + 3)*floor(if z then x else y); with such an if in a defined
+variable used nonlinearly, pfgh_read itself did ("in heswork"):  the
+if was recorded among the operations that the derivative passes visit.
